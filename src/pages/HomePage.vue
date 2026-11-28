@@ -95,7 +95,7 @@ function applyPreset(preset: SavedFilterPreset) {
   <div class="page-container">
     <!-- Hero Directory Search -->
     <section
-      class="card border border-base-300 bg-gradient-to-br from-base-100 via-primary/5 to-secondary/10 shadow-sm"
+      class="card border border-base-300 bg-linear-to-br from-base-100 via-primary/5 to-secondary/10 shadow-sm"
     >
       <div class="card-body gap-5 p-6 sm:p-9">
         <div class="flex flex-wrap items-center justify-between gap-2">

@@ -122,7 +122,7 @@ const shortcuts = [
     <Breadcrumbs :items="[{ label: 'Home', to: '/' }, { label: 'Help & Safety Center' }]" />
 
     <!-- Hero -->
-    <section class="card border border-base-300 bg-gradient-to-br from-base-100 to-primary/10 shadow-sm">
+    <section class="card border border-base-300 bg-linear-to-br from-base-100 to-primary/10 shadow-sm">
       <div class="card-body p-6 sm:p-8 gap-4">
         <span class="badge badge-primary badge-soft font-semibold w-fit gap-1">
           <span class="material-symbols-outlined text-[16px]">shield</span>

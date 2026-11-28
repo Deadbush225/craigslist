@@ -212,7 +212,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleGlobalKeydown)
           aria-label="Choose location"
         >
           <span class="material-symbols-outlined text-[18px] text-primary">location_on</span>
-          <span class="max-w-[110px] truncate">{{ store.state.selectedCity }}</span>
+          <span class="max-w-27.5 truncate">{{ store.state.selectedCity }}</span>
           <span class="material-symbols-outlined text-[16px]">expand_more</span>
         </button>
         <ul
@@ -276,7 +276,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleGlobalKeydown)
               </span>
             </div>
           </div>
-          <span class="hidden xl:inline max-w-[110px] truncate text-sm font-semibold">
+          <span class="hidden xl:inline max-w-27.5 truncate text-sm font-semibold">
             {{ store.currentUser.value?.name ?? 'Guest' }}
           </span>
         </button>

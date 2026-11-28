@@ -268,7 +268,7 @@ function exportCsvReport() {
               <tbody>
                 <tr v-for="listing in filteredMyListings" :key="listing.id">
                   <td>
-                    <div class="flex items-center gap-3 min-w-[220px]">
+                    <div class="flex items-center gap-3 min-w-55">
                       <img
                         :src="listing.image"
                         :alt="listing.title"

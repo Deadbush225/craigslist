@@ -196,7 +196,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown))
         <div class="space-y-6 min-w-0">
           <!-- Photo Carousel & Header Card -->
           <section class="card bg-base-100 border border-base-300 shadow-sm overflow-hidden">
-            <figure class="relative h-[320px] sm:h-[400px] bg-base-200">
+            <figure class="relative h-80 sm:h-100 bg-base-200">
               <img :src="currentPhoto" :alt="listing.title" class="h-full w-full object-cover" />
 
               <div

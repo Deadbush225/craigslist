@@ -160,7 +160,7 @@ watch(
     <template v-else>
       <!-- Hero Banner Card -->
       <section class="card bg-base-100 border border-base-300 shadow-sm overflow-hidden">
-        <div class="h-32 sm:h-40 bg-gradient-to-r from-primary/20 via-secondary/15 to-accent/15"></div>
+        <div class="h-32 sm:h-40 bg-linear-to-r from-primary/20 via-secondary/15 to-accent/15"></div>
 
         <div class="card-body pt-0 px-5 sm:px-7 pb-6">
           <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 -mt-12">
@@ -431,7 +431,7 @@ watch(
               </div>
 
               <div
-                class="relative grid h-40 place-items-center overflow-hidden rounded-box border border-base-300 bg-base-200 bg-[radial-gradient(color-mix(in_oklab,var(--color-primary)_22%,transparent)_1px,transparent_1px)] bg-[length:16px_16px]"
+                class="relative grid h-40 place-items-center overflow-hidden rounded-box border border-base-300 bg-base-200 bg-[radial-gradient(color-mix(in_oklab,var(--color-primary)_22%,transparent)_1px,transparent_1px)] bg-size-[16px_16px]"
                 role="img"
                 aria-label="Provider Metro Manila service coverage"
               >

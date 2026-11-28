@@ -295,7 +295,7 @@ watch(
             No conversations match your filter.
           </div>
 
-          <ul v-else class="divide-y divide-base-200 max-h-[30rem] overflow-y-auto -mx-4">
+          <ul v-else class="divide-y divide-base-200 max-h-120 overflow-y-auto -mx-4">
             <li v-for="conv in filteredConversations" :key="conv.id">
               <button
                 type="button"
@@ -446,7 +446,7 @@ watch(
         <!-- Message Thread -->
         <div
           ref="threadContainerRef"
-          class="flex h-[22rem] flex-col gap-3 overflow-y-auto bg-base-200/40 px-5 py-4"
+          class="flex h-88 flex-col gap-3 overflow-y-auto bg-base-200/40 px-5 py-4"
         >
           <div
             v-for="message in selectedConversation.thread"
