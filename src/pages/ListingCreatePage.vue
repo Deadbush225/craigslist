@@ -1,275 +1,777 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
+import { onBeforeRouteLeave, useRouter } from 'vue-router'
+import Breadcrumbs, { type BreadcrumbItem } from '../components/Breadcrumbs.vue'
+import EmptyState from '../components/EmptyState.vue'
+import { categories, categorySubcategories, metroCities } from '../data/mockData'
+import { useAppStore } from '../stores/useAppStore'
+import type { CategoryName, ListingDraft } from '../types/models'
 
-const listing = ref({
-  title: 'Residential painting service',
-  category: 'Home services',
-  subcategory: 'Painting',
-  listingType: 'Service',
-  location: 'Quezon City',
-  serviceArea: 'Metro Manila',
-  price: '2400',
-  priceType: 'Starting price',
-  duration: '1-2 days',
-  availability: 'Weekdays',
-  description: 'I provide clean, high-quality wall repairs and painting for apartments and family homes.',
-  requirements: '',
-  experience: '5',
-  email: 'angela.flores@example.com',
-  phone: '+63 917 123 4567',
-  showEmail: true,
-  showPhone: false,
+const props = defineProps<{ id?: string }>()
+
+const router = useRouter()
+const store = useAppStore()
+
+const isEditMode = computed(() => Boolean(props.id))
+const existingListing = computed(() =>
+  props.id ? store.getListingById(Number(props.id)) : undefined,
+)
+
+const selectableCities = computed(() => metroCities.filter((c) => c !== 'All Metro Manila'))
+
+const credentialSuggestions = [
+  'TESDA NC-II',
+  'PRC licensed',
+  'Background checked',
+  'Tax-compliant',
+  'Condo work permit ready',
+  'Original receipt',
+  'Verified landlord',
+  'Warranty included',
+]
+
+const sampleCovers = [
+  {
+    label: 'Home Interior',
+    url: 'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=900&q=80',
+  },
+  {
+    label: 'Tech & Laptop',
+    url: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=900&q=80',
+  },
+  {
+    label: 'Apartment',
+    url: 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=900&q=80',
+  },
+  {
+    label: 'Furniture',
+    url: 'https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?auto=format&fit=crop&w=900&q=80',
+  },
+]
+
+function detectPriceUnit(priceStr: string, priceValue: number): ListingDraft['priceUnit'] {
+  if (priceValue <= 0 || priceStr.toLowerCase() === 'negotiable') return 'negotiable'
+  if (priceStr.endsWith('/h')) return '/h'
+  if (priceStr.endsWith('/mo')) return '/mo'
+  return 'flat'
+}
+
+const form = reactive<{
+  title: string
+  category: CategoryName
+  subcategory: string
+  location: string
+  priceValue: number | null
+  priceUnit: ListingDraft['priceUnit']
+  description: string
+  image: string
+  freeQuote: boolean
+  credentials: string[]
+}>({
+  title: '',
+  category: 'Services',
+  subcategory: 'Home Services',
+  location: store.currentUser.value?.city ?? 'Quezon City',
+  priceValue: null,
+  priceUnit: 'flat',
+  description: '',
+  image: '',
+  freeQuote: true,
+  credentials: [],
 })
 
-const photoPreviews = ref<string[]>([])
-const published = ref(false)
+const touched = reactive<Record<string, boolean>>({})
+const isDirty = ref(false)
+const isSubmitting = ref(false)
+const customCredential = ref('')
+const photoError = ref('')
 
-function updatePhotos(event: Event) {
+function hydrateForm() {
+  if (isEditMode.value && existingListing.value) {
+    const item = existingListing.value
+    form.title = item.title
+    form.category = item.category
+    form.subcategory = item.subcategory
+    form.location = item.location
+    form.priceValue = item.priceValue > 0 ? item.priceValue : null
+    form.priceUnit = detectPriceUnit(item.price, item.priceValue)
+    form.description = item.description
+    form.image = item.image
+    form.freeQuote = item.freeQuote
+    form.credentials = [...item.credentials]
+    isDirty.value = false
+  } else if (!isEditMode.value) {
+    const draft = store.state.listingDraft
+    form.title = draft.title
+    form.category = draft.category
+    form.subcategory = draft.subcategory
+    form.location = draft.location || store.currentUser.value?.city || 'Quezon City'
+    form.priceValue = draft.priceValue
+    form.priceUnit = draft.priceUnit
+    form.description = draft.description
+    form.image = draft.image
+    form.freeQuote = draft.freeQuote
+    form.credentials = [...draft.credentials]
+    isDirty.value = false
+  }
+}
+
+hydrateForm()
+
+watch(() => props.id, hydrateForm)
+
+const availableSubcategories = computed(() => categorySubcategories[form.category] ?? [])
+
+watch(
+  () => form.category,
+  (nextCat) => {
+    const subs = categorySubcategories[nextCat] ?? []
+    if (!subs.includes(form.subcategory)) {
+      form.subcategory = subs[0] ?? ''
+    }
+  },
+)
+
+// Auto-save draft in create mode (H1 + H3)
+let draftTimer: number | null = null
+watch(
+  () => ({ ...form, credentials: [...form.credentials] }),
+  (val) => {
+    isDirty.value = true
+    if (isEditMode.value || isSubmitting.value) return
+    if (draftTimer !== null) window.clearTimeout(draftTimer)
+    draftTimer = window.setTimeout(() => {
+      store.saveListingDraft(val)
+    }, 350)
+  },
+  { deep: true },
+)
+
+const draftSavedLabel = computed(() => {
+  if (isEditMode.value) return 'Editing published listing'
+  if (!store.state.listingDraft.savedAt) return 'Auto-saves as you type'
+  const time = new Date(store.state.listingDraft.savedAt).toLocaleTimeString([], {
+    hour: 'numeric',
+    minute: '2-digit',
+  })
+  return `Draft saved at ${time}`
+})
+
+// Field-level Validation (H5 Error Prevention + H9 Clear Diagnostics)
+const errors = computed(() => {
+  const map: Record<string, string> = {}
+  if (form.title.trim().length < 5) {
+    map.title = 'Enter a clear title with at least 5 characters (e.g., "Licensed electrical repair").'
+  }
+  if (!form.location.trim()) {
+    map.location = 'Select the city or neighborhood where this listing applies.'
+  }
+  if (form.priceUnit !== 'negotiable') {
+    if (form.priceValue === null || Number.isNaN(form.priceValue)) {
+      map.priceValue = 'Enter a price in PHP, or switch Pricing Type to "Negotiable".'
+    } else if (form.priceValue < 0) {
+      map.priceValue = 'Price must be ₱0 or higher.'
+    }
+  }
+  if (form.description.trim().length < 20) {
+    map.description = 'Add at least 20 characters describing scope, condition, or inclusions.'
+  }
+  return map
+})
+
+const isFormValid = computed(() => Object.keys(errors.value).length === 0)
+
+// Live Reactive Checklist (H1)
+const checklist = computed(() => [
+  { label: 'Clear title (5+ chars)', done: form.title.trim().length >= 5 },
+  { label: 'Category & location set', done: Boolean(form.category && form.subcategory && form.location) },
+  {
+    label: 'Transparent pricing',
+    done:
+      form.priceUnit === 'negotiable' ||
+      (form.priceValue !== null && !Number.isNaN(form.priceValue) && form.priceValue >= 0),
+  },
+  { label: 'Helpful description (20+ chars)', done: form.description.trim().length >= 20 },
+  { label: 'Cover photo added', done: Boolean(form.image.trim()) },
+])
+
+const completedChecklistCount = computed(() => checklist.value.filter((c) => c.done).length)
+
+const breadcrumbItems = computed<BreadcrumbItem[]>(() => [
+  { label: 'Dashboard', to: '/dashboard' },
+  { label: isEditMode.value ? 'Edit Listing' : 'Post an Ad' },
+])
+
+function toggleCredential(cred: string) {
+  const idx = form.credentials.indexOf(cred)
+  if (idx >= 0) form.credentials.splice(idx, 1)
+  else form.credentials.push(cred)
+}
+
+function addCustomCredential() {
+  const cleaned = customCredential.value.trim()
+  if (!cleaned) return
+  if (!form.credentials.includes(cleaned)) {
+    form.credentials.push(cleaned)
+  }
+  customCredential.value = ''
+}
+
+// Compress uploaded image into a compact Data URL so it survives localStorage reload
+function handlePhotoUpload(event: Event) {
+  photoError.value = ''
   const input = event.target as HTMLInputElement
-  const files = Array.from(input.files ?? []).slice(0, 6)
-  photoPreviews.value = files.map((file) => URL.createObjectURL(file))
+  const file = input.files?.[0]
+  if (!file) return
+
+  if (!file.type.startsWith('image/')) {
+    photoError.value = 'Please choose a JPG, PNG, or WebP image.'
+    return
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    photoError.value = 'Image must be smaller than 5 MB.'
+    return
+  }
+
+  const reader = new FileReader()
+  reader.onload = () => {
+    const img = new Image()
+    img.onload = () => {
+      const maxWidth = 900
+      const scale = Math.min(1, maxWidth / img.width)
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.round(img.width * scale)
+      canvas.height = Math.round(img.height * scale)
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+      form.image = canvas.toDataURL('image/jpeg', 0.78)
+    }
+    img.src = String(reader.result)
+  }
+  reader.readAsDataURL(file)
 }
 
-function publishListing() {
-  published.value = true
-  window.setTimeout(() => {
-    published.value = false
-  }, 3000)
+function markAllTouched() {
+  touched.title = true
+  touched.location = true
+  touched.priceValue = true
+  touched.description = true
 }
+
+function submitListing(status: 'active' | 'draft' = 'active') {
+  markAllTouched()
+  if (!isFormValid.value) {
+    store.showToast({
+      message: 'Please fix the highlighted fields before continuing.',
+      type: 'error',
+    })
+    return
+  }
+
+  isSubmitting.value = true
+  const payload = {
+    title: form.title,
+    category: form.category,
+    subcategory: form.subcategory || availableSubcategories.value[0] || 'General',
+    location: form.location,
+    priceValue: form.priceUnit === 'negotiable' ? 0 : Number(form.priceValue ?? 0),
+    priceUnit: form.priceUnit,
+    description: form.description,
+    image: form.image,
+    freeQuote: form.freeQuote,
+    credentials: [...form.credentials],
+  }
+
+  if (isEditMode.value && existingListing.value) {
+    store.updateListing(existingListing.value.id, payload)
+    isDirty.value = false
+    router.push({ name: 'listing-details', params: { id: String(existingListing.value.id) } })
+    return
+  }
+
+  const created = store.createListing({ ...payload, status })
+  isDirty.value = false
+  router.push(
+    status === 'draft'
+      ? '/dashboard'
+      : { name: 'listing-details', params: { id: String(created.id) } },
+  )
+}
+
+async function handleDiscardDraft() {
+  const confirmed = await store.askConfirm({
+    title: isEditMode.value ? 'Discard unsaved edits?' : 'Clear your saved draft?',
+    message: isEditMode.value
+      ? 'Your unsaved changes will be lost and the listing will remain as last published.'
+      : 'All text and selections in this form will be cleared.',
+    confirmText: isEditMode.value ? 'Discard Edits' : 'Clear Draft',
+    cancelText: 'Keep Editing',
+    tone: 'warning',
+  })
+
+  if (!confirmed) return
+
+  if (isEditMode.value) {
+    isDirty.value = false
+    router.push('/dashboard')
+  } else {
+    store.clearListingDraft()
+    hydrateForm()
+    Object.keys(touched).forEach((k) => delete touched[k])
+    store.showToast({ message: 'Draft cleared', type: 'info' })
+  }
+}
+
+onBeforeRouteLeave(async () => {
+  if (!isEditMode.value || !isDirty.value || isSubmitting.value) return true
+  return await store.askConfirm({
+    title: 'Leave without saving?',
+    message: 'You have unsaved edits to this listing. Leaving now will discard them.',
+    confirmText: 'Leave Page',
+    cancelText: 'Stay & Save',
+    tone: 'warning',
+  })
+})
 </script>
 
 <template>
-  <div class="page-shell">
-    <div class="w-full max-w-6xl mx-auto space-y-6">
-      <header class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+  <div class="page-container max-w-6xl">
+    <Breadcrumbs :items="breadcrumbItems" />
+
+    <!-- Missing Edit Target Recovery (H9) -->
+    <EmptyState
+      v-if="isEditMode && !existingListing"
+      icon="edit_off"
+      title="Listing not found for editing"
+      description="This listing may have been removed. Return to your dashboard to manage your active ads."
+      action-label="Go to Dashboard"
+      @action="router.push('/dashboard')"
+    />
+
+    <template v-else>
+      <!-- Header -->
+      <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <div class="breadcrumbs text-sm mb-2">
-            <ul>
-              <li><RouterLink to="/dashboard">Dashboard</RouterLink></li>
-              <li>Create listing</li>
-            </ul>
-          </div>
-          <h1 class="text-3xl sm:text-4xl font-bold tracking-tight">Create a new listing</h1>
-          <p class="mt-2 text-base-content/65">Add clear details to help buyers understand and choose your service.</p>
+          <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight">
+            {{ isEditMode ? 'Edit listing' : 'Post a new ad' }}
+          </h1>
+          <p class="mt-1 text-sm text-base-content/65">
+            Clear titles, upfront PHP pricing, and verified credentials earn faster replies.
+          </p>
         </div>
-        <span class="badge badge-primary badge-soft">
-          <span class="material-symbols-outlined text-base mr-1">draft</span>
-          Draft
-        </span>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="badge badge-soft badge-primary gap-1.5 py-3 px-3 font-semibold">
+            <span class="material-symbols-outlined text-[16px]">
+              {{ isEditMode ? 'edit_note' : 'cloud_done' }}
+            </span>
+            {{ draftSavedLabel }}
+          </span>
+          <button
+            v-if="isEditMode || store.hasSavedDraft.value"
+            type="button"
+            class="btn btn-ghost btn-xs text-error"
+            @click="handleDiscardDraft"
+          >
+            {{ isEditMode ? 'Cancel edit' : 'Clear draft' }}
+          </button>
+        </div>
       </header>
 
-      <div v-if="published" role="status" class="alert alert-success alert-soft">
-        <span class="material-symbols-outlined">check_circle</span>
-        <span>Your listing has been published successfully.</span>
+      <!-- Guest Prompt Banner -->
+      <div v-if="!store.isAuthenticated.value" class="alert alert-info alert-soft text-sm">
+        <span class="material-symbols-outlined">person_alert</span>
+        <span>
+          You are browsing as a <strong>Guest</strong>. Sign in so your published listing appears
+          under your Dashboard.
+        </span>
+        <div class="flex gap-2">
+          <button
+            type="button"
+            class="btn btn-primary btn-xs"
+            @click="store.switchDemoUser(store.state.users[0]?.id ?? null)"
+          >
+            Sign in as Demo Provider
+          </button>
+          <RouterLink to="/login?redirect=/new-listing" class="btn btn-ghost btn-xs">
+            Sign in page
+          </RouterLink>
+        </div>
       </div>
 
-      <form @submit.prevent="publishListing">
+      <form novalidate @submit.prevent="submitListing('active')">
         <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-6">
+          <!-- Main Form Column -->
           <div class="space-y-6">
+            <!-- Section 1: Basic Info -->
             <section class="card bg-base-100 border border-base-300 shadow-sm">
-              <div class="card-body p-5 sm:p-7">
+              <div class="card-body p-5 sm:p-7 gap-4">
                 <div>
-                  <h2 class="card-title">Basic information</h2>
-                  <p class="mt-1 text-sm text-base-content/60">Describe what you offer in a few clear words.</p>
+                  <h2 class="card-title text-lg">1. Basic information</h2>
+                  <p class="text-xs text-base-content/60">
+                    Tell people clearly what you are offering and which section it belongs in.
+                  </p>
                 </div>
 
-                <div class="mt-5 space-y-5">
+                <fieldset class="fieldset">
+                  <legend class="fieldset-legend">
+                    Listing title <span class="text-error">*</span>
+                  </legend>
+                  <input
+                    v-model="form.title"
+                    type="text"
+                    maxlength="80"
+                    placeholder="e.g., Licensed electrical troubleshooting & outlet repair"
+                    class="input input-bordered w-full"
+                    :class="{ 'input-error': touched.title && errors.title }"
+                    @blur="touched.title = true"
+                  />
+                  <div class="flex justify-between text-xs pt-1">
+                    <span v-if="touched.title && errors.title" class="text-error font-medium">
+                      {{ errors.title }}
+                    </span>
+                    <span v-else class="text-base-content/55">
+                      Include the main item, role, or service in plain words.
+                    </span>
+                    <span class="text-base-content/50">{{ form.title.length }}/80</span>
+                  </div>
+                </fieldset>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <fieldset class="fieldset">
-                    <legend class="fieldset-legend">Listing title <span class="text-error">*</span></legend>
-                    <input v-model="listing.title" type="text" required maxlength="80" class="input input-bordered w-full" />
-                    <div class="label">
-                      <span class="label-text-alt text-base-content/50">A short, descriptive title</span>
-                      <span class="label-text-alt text-base-content/50">{{ listing.title.length }}/80</span>
-                    </div>
+                    <legend class="fieldset-legend">Category <span class="text-error">*</span></legend>
+                    <select v-model="form.category" class="select select-bordered w-full">
+                      <option v-for="cat in categories" :key="cat.name" :value="cat.name">
+                        {{ cat.name }}
+                      </option>
+                    </select>
                   </fieldset>
 
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <fieldset class="fieldset">
-                      <legend class="fieldset-legend">Category <span class="text-error">*</span></legend>
-                      <select v-model="listing.category" class="select select-bordered w-full">
-                        <option>Home services</option>
-                        <option>Design</option>
-                        <option>Tech help</option>
-                        <option>Lessons and tutoring</option>
-                        <option>Events</option>
-                      </select>
-                    </fieldset>
-                    <fieldset class="fieldset">
-                      <legend class="fieldset-legend">Subcategory <span class="text-error">*</span></legend>
-                      <select v-model="listing.subcategory" class="select select-bordered w-full">
-                        <option>Painting</option>
-                        <option>Plumbing</option>
-                        <option>Electrical</option>
-                        <option>Cleaning</option>
-                        <option>Interior design</option>
-                      </select>
-                    </fieldset>
-                  </div>
-
                   <fieldset class="fieldset">
-                    <legend class="fieldset-legend">Listing type</legend>
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <label v-for="type in ['Service', 'For sale', 'Wanted']" :key="type" class="label cursor-pointer justify-start gap-3 rounded-box border border-base-300 p-3 has-[:checked]:border-primary has-[:checked]:bg-primary/5">
-                        <input v-model="listing.listingType" type="radio" name="listing-type" :value="type" class="radio radio-primary radio-sm" />
-                        <span class="label-text font-medium">{{ type }}</span>
-                      </label>
-                    </div>
+                    <legend class="fieldset-legend">Subcategory <span class="text-error">*</span></legend>
+                    <select v-model="form.subcategory" class="select select-bordered w-full">
+                      <option v-for="sub in availableSubcategories" :key="sub" :value="sub">
+                        {{ sub }}
+                      </option>
+                    </select>
                   </fieldset>
                 </div>
               </div>
             </section>
 
+            <!-- Section 2: Location & Pricing -->
             <section class="card bg-base-100 border border-base-300 shadow-sm">
-              <div class="card-body p-5 sm:p-7">
+              <div class="card-body p-5 sm:p-7 gap-4">
                 <div>
-                  <h2 class="card-title">Location and pricing</h2>
-                  <p class="mt-1 text-sm text-base-content/60">Let customers know where and how you operate.</p>
+                  <h2 class="card-title text-lg">2. Location & transparent pricing</h2>
+                  <p class="text-xs text-base-content/60">
+                    Upfront rates help buyers filter accurately and avoid unnecessary back-and-forth.
+                  </p>
                 </div>
-                <div class="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <fieldset class="fieldset">
-                    <legend class="fieldset-legend">Primary location <span class="text-error">*</span></legend>
-                    <label class="input input-bordered flex items-center gap-2 w-full">
-                      <span class="material-symbols-outlined text-base text-base-content/50">location_on</span>
-                      <input v-model="listing.location" type="text" required class="grow" />
+                    <legend class="fieldset-legend">City / Area <span class="text-error">*</span></legend>
+                    <select
+                      v-model="form.location"
+                      class="select select-bordered w-full"
+                      :class="{ 'select-error': touched.location && errors.location }"
+                      @blur="touched.location = true"
+                    >
+                      <option v-for="city in selectableCities" :key="city" :value="city">
+                        {{ city }}
+                      </option>
+                      <option value="Metro Manila">Metro Manila (All NCR)</option>
+                    </select>
+                  </fieldset>
+
+                  <fieldset class="fieldset">
+                    <legend class="fieldset-legend">Pricing type</legend>
+                    <select v-model="form.priceUnit" class="select select-bordered w-full">
+                      <option value="flat">Fixed / Starting price (₱)</option>
+                      <option value="/h">Hourly rate (₱/h)</option>
+                      <option value="/mo">Monthly rate / salary (₱/mo)</option>
+                      <option value="negotiable">Negotiable</option>
+                    </select>
+                  </fieldset>
+
+                  <fieldset class="fieldset">
+                    <legend class="fieldset-legend">
+                      Amount (PHP)
+                      <span v-if="form.priceUnit !== 'negotiable'" class="text-error">*</span>
+                    </legend>
+                    <label
+                      class="input input-bordered flex items-center gap-2 w-full"
+                      :class="{
+                        'input-error': touched.priceValue && errors.priceValue,
+                        'input-disabled opacity-60': form.priceUnit === 'negotiable',
+                      }"
+                    >
+                      <span class="font-bold text-base-content/60">₱</span>
+                      <input
+                        v-model.number="form.priceValue"
+                        type="number"
+                        min="0"
+                        step="50"
+                        placeholder="2400"
+                        class="grow"
+                        :disabled="form.priceUnit === 'negotiable'"
+                        @blur="touched.priceValue = true"
+                      />
                     </label>
-                  </fieldset>
-                  <fieldset class="fieldset">
-                    <legend class="fieldset-legend">Service area</legend>
-                    <input v-model="listing.serviceArea" type="text" class="input input-bordered w-full" />
-                  </fieldset>
-                  <fieldset class="fieldset">
-                    <legend class="fieldset-legend">Price <span class="text-error">*</span></legend>
-                    <label class="input input-bordered flex items-center gap-2 w-full">
-                      <span class="text-sm font-semibold">₱</span>
-                      <input v-model="listing.price" type="number" required min="0" class="grow" />
-                    </label>
-                  </fieldset>
-                  <fieldset class="fieldset">
-                    <legend class="fieldset-legend">Price type</legend>
-                    <select v-model="listing.priceType" class="select select-bordered w-full">
-                      <option>Starting price</option>
-                      <option>Fixed price</option>
-                      <option>Hourly rate</option>
-                      <option>Request a quote</option>
-                    </select>
-                  </fieldset>
-                  <fieldset class="fieldset">
-                    <legend class="fieldset-legend">Typical duration</legend>
-                    <select v-model="listing.duration" class="select select-bordered w-full">
-                      <option>Under 1 hour</option>
-                      <option>1-2 days</option>
-                      <option>3-7 days</option>
-                      <option>More than 1 week</option>
-                    </select>
-                  </fieldset>
-                  <fieldset class="fieldset">
-                    <legend class="fieldset-legend">Availability</legend>
-                    <select v-model="listing.availability" class="select select-bordered w-full">
-                      <option>Weekdays</option>
-                      <option>Weekends</option>
-                      <option>Every day</option>
-                      <option>By appointment</option>
-                    </select>
+                    <p
+                      v-if="touched.priceValue && errors.priceValue"
+                      class="text-xs text-error font-medium pt-1"
+                    >
+                      {{ errors.priceValue }}
+                    </p>
                   </fieldset>
                 </div>
-              </div>
-            </section>
 
-            <section class="card bg-base-100 border border-base-300 shadow-sm">
-              <div class="card-body p-5 sm:p-7">
-                <h2 class="card-title">Description and requirements</h2>
-                <div class="mt-5 space-y-5">
-                  <fieldset class="fieldset">
-                    <legend class="fieldset-legend">Service description <span class="text-error">*</span></legend>
-                    <div class="relative w-full">
-                      <textarea v-model="listing.description" required maxlength="1000" class="textarea textarea-bordered h-36 w-full pb-8"></textarea>
-                      <span class="absolute bottom-2 right-3 text-xs text-base-content/50">{{ listing.description.length }}/1000</span>
-                    </div>
-                  </fieldset>
-                  <fieldset class="fieldset">
-                    <legend class="fieldset-legend">Requirements or what you need from the buyer</legend>
-                    <textarea v-model="listing.requirements" rows="4" maxlength="500" class="textarea textarea-bordered w-full" placeholder="Example: access to the room, size of the area, preferred schedule"></textarea>
-                  </fieldset>
-                  <fieldset class="fieldset">
-                    <legend class="fieldset-legend">Years of experience</legend>
-                    <input v-model="listing.experience" type="number" min="0" max="60" class="input input-bordered w-full sm:max-w-48" />
-                  </fieldset>
-                </div>
-              </div>
-            </section>
-
-            <section class="card bg-base-100 border border-base-300 shadow-sm">
-              <div class="card-body p-5 sm:p-7">
-                <div>
-                  <h2 class="card-title">Photos</h2>
-                  <p class="mt-1 text-sm text-base-content/60">Add up to 6 high-quality photos.</p>
-                </div>
-                <label class="mt-5 grid min-h-36 place-items-center rounded-box border border-dashed border-base-300 bg-base-200/40 p-6 text-center cursor-pointer hover:border-primary">
-                  <div v-if="photoPreviews.length" class="grid w-full grid-cols-2 sm:grid-cols-3 gap-3">
-                    <img v-for="(photo, index) in photoPreviews" :key="photo" :src="photo" :alt="`Listing photo ${index + 1}`" class="h-28 w-full rounded-lg object-cover" />
-                  </div>
-                  <div v-else>
-                    <span class="material-symbols-outlined text-4xl text-primary">add_photo_alternate</span>
-                    <p class="mt-2 font-semibold">Upload photos</p>
-                    <p class="mt-1 text-xs text-base-content/50">PNG or JPG, up to 5 MB each</p>
-                  </div>
-                  <input type="file" accept="image/png,image/jpeg" multiple class="hidden" @change="updatePhotos" />
+                <label class="label cursor-pointer justify-start gap-3 w-fit pt-1">
+                  <input v-model="form.freeQuote" type="checkbox" class="checkbox checkbox-primary checkbox-sm" />
+                  <span class="label-text text-sm font-medium">
+                    Offer free initial quote or consultation
+                  </span>
                 </label>
               </div>
             </section>
-          </div>
 
-          <aside class="space-y-6 lg:sticky lg:top-6 lg:self-start">
+            <!-- Section 3: Description & Credentials -->
             <section class="card bg-base-100 border border-base-300 shadow-sm">
-              <div class="card-body p-5">
-                <h2 class="card-title text-lg">Contact details</h2>
-                <div class="mt-4 space-y-4">
-                  <fieldset class="fieldset">
-                    <legend class="fieldset-legend">Email address</legend>
-                    <input v-model="listing.email" type="email" class="input input-bordered w-full" />
-                  </fieldset>
-                  <fieldset class="fieldset">
-                    <legend class="fieldset-legend">Phone number</legend>
-                    <input v-model="listing.phone" type="tel" class="input input-bordered w-full" />
-                  </fieldset>
-                  <div class="divider my-1"></div>
-                  <label class="label cursor-pointer justify-between gap-3 px-0">
-                    <span class="label-text">Show email publicly</span>
-                    <input v-model="listing.showEmail" type="checkbox" class="toggle toggle-primary toggle-sm" />
-                  </label>
-                  <label class="label cursor-pointer justify-between gap-3 px-0">
-                    <span class="label-text">Show phone publicly</span>
-                    <input v-model="listing.showPhone" type="checkbox" class="toggle toggle-primary toggle-sm" />
-                  </label>
+              <div class="card-body p-5 sm:p-7 gap-4">
+                <div>
+                  <h2 class="card-title text-lg">3. Description & trust credentials</h2>
+                  <p class="text-xs text-base-content/60">
+                    Share what is included, condition, schedule, or meetup preferences.
+                  </p>
                 </div>
+
+                <fieldset class="fieldset">
+                  <legend class="fieldset-legend">
+                    Description <span class="text-error">*</span>
+                  </legend>
+                  <textarea
+                    v-model="form.description"
+                    rows="5"
+                    maxlength="1000"
+                    placeholder="Describe scope, condition, inclusions, meetup area, or turnaround time..."
+                    class="textarea textarea-bordered w-full"
+                    :class="{ 'textarea-error': touched.description && errors.description }"
+                    @blur="touched.description = true"
+                  ></textarea>
+                  <div class="flex justify-between text-xs pt-1">
+                    <span
+                      v-if="touched.description && errors.description"
+                      class="text-error font-medium"
+                    >
+                      {{ errors.description }}
+                    </span>
+                    <span v-else class="text-base-content/55">Minimum 20 characters.</span>
+                    <span class="text-base-content/50">{{ form.description.length }}/1000</span>
+                  </div>
+                </fieldset>
+
+                <fieldset class="fieldset">
+                  <legend class="fieldset-legend">Credentials & verification badges</legend>
+                  <div class="flex flex-wrap gap-2">
+                    <button
+                      v-for="cred in credentialSuggestions"
+                      :key="cred"
+                      type="button"
+                      class="btn btn-xs rounded-full"
+                      :class="
+                        form.credentials.includes(cred)
+                          ? 'btn-primary'
+                          : 'btn-outline border-base-300'
+                      "
+                      @click="toggleCredential(cred)"
+                    >
+                      <span
+                        v-if="form.credentials.includes(cred)"
+                        class="material-symbols-outlined text-[14px]"
+                      >
+                        check
+                      </span>
+                      {{ cred }}
+                    </button>
+                  </div>
+
+                  <div class="join mt-2 max-w-sm">
+                    <input
+                      v-model="customCredential"
+                      type="text"
+                      class="input input-bordered input-xs join-item flex-1"
+                      placeholder="Add custom credential..."
+                      @keydown.enter.prevent="addCustomCredential"
+                    />
+                    <button
+                      type="button"
+                      class="btn btn-xs btn-soft join-item"
+                      @click="addCustomCredential"
+                    >
+                      Add
+                    </button>
+                  </div>
+                </fieldset>
               </div>
             </section>
 
-            <section class="card bg-primary/5 border border-primary/20">
-              <div class="card-body p-5">
-                <div class="flex items-center gap-3">
-                  <span class="material-symbols-outlined text-primary">tips_and_updates</span>
-                  <h2 class="font-bold">Listing checklist</h2>
+            <!-- Section 4: Cover Photo -->
+            <section class="card bg-base-100 border border-base-300 shadow-sm">
+              <div class="card-body p-5 sm:p-7 gap-4">
+                <div>
+                  <h2 class="card-title text-lg">4. Cover photo</h2>
+                  <p class="text-xs text-base-content/60">
+                    Upload an image (saved locally), paste an image URL, or pick a quick sample.
+                  </p>
                 </div>
-                <ul class="mt-3 space-y-2 text-sm text-base-content/70">
-                  <li class="flex gap-2"><span class="text-success">✓</span> Clear title</li>
-                  <li class="flex gap-2"><span class="text-success">✓</span> Accurate location</li>
-                  <li class="flex gap-2"><span class="text-base-content/40">○</span> Add recent photos</li>
-                  <li class="flex gap-2"><span class="text-base-content/40">○</span> Set public contact details</li>
+
+                <div class="grid grid-cols-1 sm:grid-cols-[180px_minmax(0,1fr)] gap-4 items-start">
+                  <div
+                    class="relative h-36 w-full overflow-hidden rounded-box border border-dashed border-base-300 bg-base-200 grid place-items-center"
+                  >
+                    <img
+                      v-if="form.image"
+                      :src="form.image"
+                      alt="Listing cover preview"
+                      class="h-full w-full object-cover"
+                    />
+                    <div v-else class="text-center text-base-content/50 p-3">
+                      <span class="material-symbols-outlined text-3xl">image</span>
+                      <p class="text-xs mt-1">No photo yet</p>
+                    </div>
+                  </div>
+
+                  <div class="space-y-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <label class="btn btn-outline btn-sm gap-1.5 cursor-pointer">
+                        <span class="material-symbols-outlined text-[18px]">upload</span>
+                        Upload image
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          class="hidden"
+                          @change="handlePhotoUpload"
+                        />
+                      </label>
+                      <button
+                        v-if="form.image"
+                        type="button"
+                        class="btn btn-ghost btn-sm text-error"
+                        @click="form.image = ''"
+                      >
+                        Remove photo
+                      </button>
+                    </div>
+
+                    <p v-if="photoError" class="text-xs text-error font-medium">{{ photoError }}</p>
+
+                    <input
+                      v-model="form.image"
+                      type="url"
+                      class="input input-bordered input-sm w-full"
+                      placeholder="Or paste an image URL (https://...)"
+                    />
+
+                    <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                      <span class="text-base-content/60">Quick samples:</span>
+                      <button
+                        v-for="sample in sampleCovers"
+                        :key="sample.label"
+                        type="button"
+                        class="btn btn-ghost btn-xs border border-base-300"
+                        @click="form.image = sample.url"
+                      >
+                        {{ sample.label }}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <!-- Sticky Summary & Actions Sidebar -->
+          <aside class="space-y-5 lg:sticky lg:top-20 lg:self-start">
+            <section class="card bg-base-100 border border-base-300 shadow-sm">
+              <div class="card-body p-5 gap-3">
+                <div class="flex items-center justify-between">
+                  <h2 class="font-bold text-base flex items-center gap-1.5">
+                    <span class="material-symbols-outlined text-primary text-[20px]">checklist</span>
+                    Listing readiness
+                  </h2>
+                  <span class="badge badge-sm font-bold" :class="isFormValid ? 'badge-success' : 'badge-ghost'">
+                    {{ completedChecklistCount }}/{{ checklist.length }}
+                  </span>
+                </div>
+
+                <progress
+                  class="progress progress-primary w-full"
+                  :value="completedChecklistCount"
+                  :max="checklist.length"
+                ></progress>
+
+                <ul class="space-y-2 text-sm pt-1">
+                  <li
+                    v-for="item in checklist"
+                    :key="item.label"
+                    class="flex items-center gap-2"
+                    :class="item.done ? 'text-base-content' : 'text-base-content/55'"
+                  >
+                    <span
+                      class="material-symbols-outlined text-[18px]"
+                      :class="item.done ? 'text-success material-symbols-filled' : 'text-base-content/35'"
+                    >
+                      {{ item.done ? 'check_circle' : 'radio_button_unchecked' }}
+                    </span>
+                    <span>{{ item.label }}</span>
+                  </li>
                 </ul>
               </div>
             </section>
 
-            <div class="flex flex-col gap-3">
-              <button type="submit" class="btn btn-primary w-full">
-                <span class="material-symbols-outlined">publish</span>
-                Publish listing
-              </button>
-              <RouterLink to="/services" class="btn btn-outline w-full">Save as draft</RouterLink>
-            </div>
+            <section class="card bg-base-100 border border-base-300 shadow-sm">
+              <div class="card-body p-5 gap-2.5">
+                <button type="submit" class="btn btn-primary w-full gap-1.5">
+                  <span class="material-symbols-outlined text-[18px]">
+                    {{ isEditMode ? 'save' : 'publish' }}
+                  </span>
+                  {{ isEditMode ? 'Save Changes' : 'Publish Listing' }}
+                </button>
+
+                <button
+                  v-if="!isEditMode"
+                  type="button"
+                  class="btn btn-outline w-full gap-1.5"
+                  @click="submitListing('draft')"
+                >
+                  <span class="material-symbols-outlined text-[18px]">draft</span>
+                  Save as Draft in Dashboard
+                </button>
+
+                <RouterLink to="/dashboard" class="btn btn-ghost btn-sm w-full">
+                  Back to Dashboard
+                </RouterLink>
+              </div>
+            </section>
+
+            <section class="card bg-primary/5 border border-primary/20">
+              <div class="card-body p-4 text-xs text-base-content/75 space-y-1.5">
+                <p class="font-bold text-base-content flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-primary text-[16px]">shield</span>
+                  Posting safety tips
+                </p>
+                <p>Keep personal contact details private and use built-in chat until you verify the buyer.</p>
+                <RouterLink to="/help" class="link link-primary font-semibold">
+                  Read posting rules
+                </RouterLink>
+              </div>
+            </section>
           </aside>
         </div>
       </form>
-    </div>
+    </template>
   </div>
 </template>

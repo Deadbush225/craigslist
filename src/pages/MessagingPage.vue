@@ -1,95 +1,185 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { listings, messages, providers, type Conversation } from '../data/mockData'
+import EmptyState from '../components/EmptyState.vue'
+import ReportModal from '../components/ReportModal.vue'
+import SafetyNotice from '../components/SafetyNotice.vue'
+import { useAppStore } from '../stores/useAppStore'
+import type { Conversation } from '../types/models'
 
 const route = useRoute()
 const router = useRouter()
-const conversations = ref<Conversation[]>(
-  messages.map((conversation) => ({ ...conversation, thread: conversation.thread.map((item) => ({ ...item })) })),
-)
-const selectedFilter = ref('All')
+const store = useAppStore()
+
+const selectedFilter = ref<'All' | 'Unread' | 'Services' | 'Jobs'>('All')
+const inboxSearch = ref('')
 const draft = ref('')
-const newChatDialog = ref<HTMLDialogElement>()
+const newChatDialog = ref<HTMLDialogElement | null>(null)
 const selectedListingId = ref('')
+const threadContainerRef = ref<HTMLElement | null>(null)
+const messageInputRef = ref<HTMLInputElement | null>(null)
+const reportOpen = ref(false)
 
 const routeConversationId = computed(() => Number(route.query.conversation))
 const routeListingId = computed(() => Number(route.query.listing))
 const routeProviderId = computed(() => Number(route.query.provider))
 
 const filteredConversations = computed(() => {
-  if (selectedFilter.value === 'Unread') return conversations.value.filter((conversation) => conversation.unread > 0)
-  if (selectedFilter.value === 'Services') return conversations.value.filter((conversation) => conversation.category === 'Services')
-  if (selectedFilter.value === 'Jobs') return conversations.value.filter((conversation) => conversation.category === 'Jobs')
-  return conversations.value
+  const q = inboxSearch.value.trim().toLowerCase()
+  return store.state.conversations.filter((conv) => {
+    const matchesTab =
+      selectedFilter.value === 'All' ||
+      (selectedFilter.value === 'Unread' && conv.unread > 0 && !conv.blocked) ||
+      conv.category === selectedFilter.value
+
+    const matchesQuery =
+      !q ||
+      conv.name.toLowerCase().includes(q) ||
+      conv.contextTitle.toLowerCase().includes(q) ||
+      conv.preview.toLowerCase().includes(q)
+
+    return matchesTab && matchesQuery
+  })
 })
 
-const selectedConversation = computed(() =>
-  conversations.value.find((conversation) => conversation.id === routeConversationId.value)
-    ?? conversations.value.find((conversation) => conversation.listingId === routeListingId.value)
-    ?? conversations.value[0],
+const selectedConversation = computed<Conversation | undefined>(() => {
+  if (!Number.isNaN(routeConversationId.value) && routeConversationId.value > 0) {
+    const byId = store.state.conversations.find((c) => c.id === routeConversationId.value)
+    if (byId) return byId
+  }
+  if (!Number.isNaN(routeListingId.value) && routeListingId.value > 0) {
+    const byListing = store.state.conversations.find((c) => c.listingId === routeListingId.value)
+    if (byListing) return byListing
+  }
+  return filteredConversations.value[0] ?? store.state.conversations[0]
+})
+
+const linkedListing = computed(() =>
+  selectedConversation.value?.listingId
+    ? store.getListingById(selectedConversation.value.listingId)
+    : undefined,
 )
 
-function ensureProviderConversation() {
-  const provider = providers.find((item) => item.id === routeProviderId.value)
-  if (!provider) return
+const showSafetyTips = computed(
+  () => store.currentUser.value?.notifications.safetyTips ?? true,
+)
 
-  const existing = conversations.value.find((conversation) => conversation.providerId === provider.id)
-  if (existing) {
-    selectConversation(existing)
+// Context-aware quick replies (H7 Efficiency)
+const quickReplies = computed(() => {
+  const cat = selectedConversation.value?.category
+  if (cat === 'Jobs') {
+    return [
+      'Yes, I am available for an interview this week.',
+      'Could you share the work schedule and setup?',
+      'Where should I send my updated resume?',
+    ]
+  }
+  if (cat === 'Housing') {
+    return [
+      'Is this unit still available for viewing?',
+      'What are the move-in deposit terms?',
+      'Are utilities and association dues included?',
+    ]
+  }
+  if (cat === 'For Sale') {
+    return [
+      'Is this still available?',
+      'Can we meet in a public mall to inspect the item?',
+      'Is the price negotiable for pickup today?',
+    ]
+  }
+  return [
+    'Is this still available this week?',
+    'Could you share an itemized quote?',
+    'What is your earliest available schedule?',
+  ]
+})
+
+// Proactive anti-scam detection while composing (H5 Error Prevention)
+const scamWarningDetected = computed(() => {
+  const text = draft.value.toLowerCase()
+  return /\b(otp|pin|password|wire|western union|downpayment|deposit first|advance fee)\b/.test(
+    text,
+  )
+})
+
+function scrollToBottom() {
+  nextTick(() => {
+    if (threadContainerRef.value) {
+      threadContainerRef.value.scrollTop = threadContainerRef.value.scrollHeight
+    }
+  })
+}
+
+function ensureRouteConversation() {
+  if (!Number.isNaN(routeListingId.value) && routeListingId.value > 0) {
+    const conv = store.openOrCreateConversationForListing(routeListingId.value)
+    if (conv && conv.id !== routeConversationId.value) {
+      router.replace({ path: '/messaging', query: { conversation: String(conv.id) } })
+    }
     return
   }
 
-  const nextId = Math.max(...conversations.value.map((conversation) => conversation.id), 0) + 1
-  const conversation: Conversation = {
-    id: nextId,
-    name: provider.name,
-    role: provider.role,
-    image: provider.image,
-    preview: `Started a chat with ${provider.name}`,
-    time: 'Now',
-    unread: 0,
-    category: 'Services',
-    contextTitle: `${provider.role} consultation`,
-    providerId: provider.id,
-    online: true,
-    thread: [
-      {
-        id: Date.now(),
-        from: 'me',
-        text: `Hi ${provider.name}, I would like to ask about your ${provider.role.toLowerCase()} services.`,
-        time: 'Now',
-      },
-    ],
+  if (!Number.isNaN(routeProviderId.value) && routeProviderId.value > 0) {
+    const provider = store.getProviderById(routeProviderId.value)
+    if (!provider) return
+
+    const existing = store.state.conversations.find((c) => c.providerId === provider.id)
+    if (existing) {
+      store.markConversationRead(existing.id)
+      if (existing.id !== routeConversationId.value) {
+        router.replace({ path: '/messaging', query: { conversation: String(existing.id) } })
+      }
+      return
+    }
+
+    const nextId = Math.max(0, ...store.state.conversations.map((c) => c.id)) + 1
+    const now = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+    const created: Conversation = {
+      id: nextId,
+      name: provider.name,
+      role: provider.role,
+      image: provider.image,
+      preview: `Started a chat with ${provider.name}`,
+      time: 'Just now',
+      unread: 0,
+      category: 'Services',
+      contextTitle: `${provider.role} consultation`,
+      providerId: provider.id,
+      online: true,
+      thread: [
+        {
+          id: 1,
+          from: 'them',
+          text: `Hi! Thanks for reaching out. Let me know how I can help with your ${provider.role.toLowerCase()} project.`,
+          time: now,
+        },
+      ],
+    }
+    store.state.conversations.unshift(created)
+    router.replace({ path: '/messaging', query: { conversation: String(created.id) } })
   }
-  conversations.value.unshift(conversation)
-  router.replace({ path: '/messaging', query: { conversation: String(conversation.id) } })
 }
 
-function selectConversation(conversation: Conversation) {
-  conversation.unread = 0
-  router.replace({ path: '/messaging', query: { conversation: String(conversation.id) } })
+function selectConversation(conv: Conversation) {
+  store.markConversationRead(conv.id)
   draft.value = ''
+  router.replace({ path: '/messaging', query: { conversation: String(conv.id) } })
+  scrollToBottom()
 }
 
-function sendMessage() {
-  const text = draft.value.trim()
-  if (!text || !selectedConversation.value) return
+function useQuickReply(text: string) {
+  draft.value = text
+  nextTick(() => messageInputRef.value?.focus())
+}
 
-  const now = new Intl.DateTimeFormat('en-PH', {
-    hour: 'numeric',
-    minute: '2-digit',
-  }).format(new Date())
+function handleSendMessage() {
+  const conv = selectedConversation.value
+  if (!conv || conv.blocked || !draft.value.trim()) return
 
-  selectedConversation.value.thread.push({
-    id: Date.now(),
-    from: 'me',
-    text,
-    time: now,
-  })
-  selectedConversation.value.preview = text
-  selectedConversation.value.time = 'Now'
+  store.sendMessage(conv.id, draft.value)
   draft.value = ''
+  scrollToBottom()
 }
 
 function openNewChat() {
@@ -97,162 +187,267 @@ function openNewChat() {
   newChatDialog.value?.showModal()
 }
 
-function startChat() {
-  const listingId = Number(selectedListingId.value)
-  const listing = listings.find((item) => item.id === listingId)
-  if (!listing) return
+function startNewChat() {
+  const id = Number(selectedListingId.value)
+  if (!id) return
+  const conv = store.openOrCreateConversationForListing(id)
+  newChatDialog.value?.close()
+  if (conv) {
+    router.replace({ path: '/messaging', query: { conversation: String(conv.id) } })
+    scrollToBottom()
+  }
+}
 
-  const existing = conversations.value.find((conversation) => conversation.listingId === listing.id)
-  if (existing) {
-    selectConversation(existing)
-  } else {
-    const nextId = Math.max(...conversations.value.map((conversation) => conversation.id), 0) + 1
-    const conversation: Conversation = {
-      id: nextId,
-      name: listing.category === 'Jobs' ? 'Hiring team' : 'Listing owner',
-      role: listing.category === 'Jobs' ? 'Recruiter' : 'Seller',
-      image: listing.image,
-      preview: `Started a chat about ${listing.title}`,
-      time: 'Now',
-      unread: 0,
-      category: listing.category as Conversation['category'],
-      contextTitle: listing.title,
-      listingId: listing.id,
-      online: true,
-      thread: [
-        {
-          id: Date.now(),
-          from: 'me',
-          text: `Hi, I am interested in "${listing.title}". Is this still available?`,
-          time: 'Now',
-        },
-      ],
-    }
-    conversations.value.unshift(conversation)
-    router.replace({ path: '/messaging', query: { conversation: String(conversation.id) } })
+async function handleToggleBlock() {
+  const conv = selectedConversation.value
+  if (!conv) return
+
+  if (!conv.blocked) {
+    const confirmed = await store.askConfirm({
+      title: `Block ${conv.name}?`,
+      message:
+        'You will no longer be able to send or receive messages in this thread until you unblock them.',
+      confirmText: 'Block User',
+      cancelText: 'Cancel',
+      tone: 'danger',
+    })
+    if (!confirmed) return
   }
 
-  newChatDialog.value?.close()
+  store.toggleBlockConversation(conv.id)
 }
 
 watch(
   () => route.query,
   () => {
-    if (routeProviderId.value) ensureProviderConversation()
-    if (selectedConversation.value) selectedConversation.value.unread = 0
+    ensureRouteConversation()
+    if (selectedConversation.value) {
+      store.markConversationRead(selectedConversation.value.id)
+      scrollToBottom()
+    }
   },
   { immediate: true },
+)
+
+watch(
+  () => selectedConversation.value?.thread.length,
+  () => scrollToBottom(),
 )
 </script>
 
 <template>
-  <div class="page-shell page-shell--tight">
-    <div class="grid grid-cols-1 lg:grid-cols-[22rem_minmax(0,1fr)] gap-6">
-      <aside class="card bg-base-100 border border-base-300 shadow-sm">
-        <div class="card-body p-4">
-          <div class="flex items-center justify-between">
-            <h2 class="card-title">My Inquiries</h2>
-            <button type="button" class="btn btn-primary btn-sm" @click="openNewChat">
-              <span class="material-symbols-outlined text-base">add</span>
-              New
+  <div class="page-container">
+    <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+      <div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Messages</h1>
+        <p class="text-sm text-base-content/65">
+          Keep negotiations, schedules, and quotes in one safe place.
+        </p>
+      </div>
+      <button type="button" class="btn btn-primary btn-sm gap-1.5 w-fit" @click="openNewChat">
+        <span class="material-symbols-outlined text-[18px]">add_comment</span>
+        New Inquiry
+      </button>
+    </header>
+
+    <div class="grid grid-cols-1 lg:grid-cols-[21rem_minmax(0,1fr)] gap-5 items-start">
+      <!-- Inbox Sidebar -->
+      <aside class="card bg-base-100 border border-base-300 shadow-sm overflow-hidden">
+        <div class="card-body p-4 gap-3">
+          <!-- Inbox Search -->
+          <label class="input input-bordered input-sm flex items-center gap-2 w-full">
+            <span class="material-symbols-outlined text-[18px] text-base-content/50">search</span>
+            <input
+              v-model="inboxSearch"
+              type="search"
+              class="grow"
+              placeholder="Search chats or listings..."
+              aria-label="Search conversations"
+            />
+          </label>
+
+          <!-- Filter Pills -->
+          <div class="flex flex-wrap gap-1.5" role="group" aria-label="Filter conversations">
+            <button
+              v-for="filter in (['All', 'Unread', 'Services', 'Jobs'] as const)"
+              :key="filter"
+              type="button"
+              class="btn btn-xs rounded-full"
+              :class="
+                selectedFilter === filter
+                  ? 'btn-primary'
+                  : 'btn-outline border-base-300 bg-base-100'
+              "
+              @click="selectedFilter = filter"
+            >
+              {{ filter }}
+              <span
+                v-if="filter === 'Unread' && store.totalUnreadMessages.value > 0"
+                class="badge badge-xs badge-neutral"
+              >
+                {{ store.totalUnreadMessages.value }}
+              </span>
             </button>
           </div>
 
-          <div class="filter mt-3 flex-wrap" aria-label="Conversation filters">
-            <input
-              v-model="selectedFilter"
-              class="btn btn-sm"
-              type="radio"
-              name="message-filter"
-              value="All"
-              aria-label="All"
-            />
-            <input
-              v-model="selectedFilter"
-              class="btn btn-sm"
-              type="radio"
-              name="message-filter"
-              value="Unread"
-              aria-label="Unread"
-            />
-            <input
-              v-model="selectedFilter"
-              class="btn btn-sm"
-              type="radio"
-              name="message-filter"
-              value="Services"
-              aria-label="Services"
-            />
-            <input
-              v-model="selectedFilter"
-              class="btn btn-sm"
-              type="radio"
-              name="message-filter"
-              value="Jobs"
-              aria-label="Jobs"
-            />
+          <!-- Thread List -->
+          <div v-if="filteredConversations.length === 0" class="py-8 text-center text-sm text-base-content/60">
+            No conversations match your filter.
           </div>
 
-          <ul class="list mt-2">
-            <li
-              v-for="conversation in filteredConversations"
-              :key="conversation.id"
-              class="list-row cursor-pointer"
-              :class="{ 'bg-primary/5': selectedConversation?.id === conversation.id }"
-              @click="selectConversation(conversation)"
-            >
-              <div class="avatar">
-                <div class="w-10 rounded-full">
-                  <img :src="conversation.image" :alt="conversation.name" />
+          <ul v-else class="divide-y divide-base-200 max-h-[30rem] overflow-y-auto -mx-4">
+            <li v-for="conv in filteredConversations" :key="conv.id">
+              <button
+                type="button"
+                class="w-full flex items-start gap-3 px-4 py-3 text-left transition hover:bg-base-200/60"
+                :class="
+                  selectedConversation?.id === conv.id
+                    ? 'bg-primary/10 border-l-4 border-primary'
+                    : 'border-l-4 border-transparent'
+                "
+                @click="selectConversation(conv)"
+              >
+                <div class="avatar shrink-0" :class="conv.online && !conv.blocked ? 'avatar-online' : ''">
+                  <div class="w-10 rounded-full bg-base-200">
+                    <img :src="conv.image" :alt="conv.name" />
+                  </div>
                 </div>
-              </div>
-              <div class="min-w-0">
-                <strong>{{ conversation.name }}</strong>
-                <div class="truncate text-sm text-base-content/60">{{ conversation.preview }}</div>
-                <div class="mt-1 text-xs text-primary">{{ conversation.category }} · {{ conversation.contextTitle }}</div>
-              </div>
-              <div class="flex flex-col items-end gap-1 text-xs">
-                <span>{{ conversation.time }}</span>
-                <span v-if="conversation.unread > 0" class="badge badge-primary badge-xs">
-                  {{ conversation.unread }}
-                </span>
-              </div>
+
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center justify-between gap-2">
+                    <strong class="text-sm truncate">{{ conv.name }}</strong>
+                    <span class="text-[11px] text-base-content/55 shrink-0">{{ conv.time }}</span>
+                  </div>
+                  <p class="text-xs text-base-content/70 truncate mt-0.5">
+                    <span v-if="conv.blocked" class="text-error font-semibold">[Blocked] </span>
+                    {{ conv.preview }}
+                  </p>
+                  <div class="mt-1 flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-semibold text-primary truncate">
+                      {{ conv.category }} · {{ conv.contextTitle }}
+                    </span>
+                    <span
+                      v-if="conv.unread > 0 && !conv.blocked"
+                      class="badge badge-primary badge-xs font-bold shrink-0"
+                    >
+                      {{ conv.unread }}
+                    </span>
+                  </div>
+                </div>
+              </button>
             </li>
           </ul>
         </div>
       </aside>
 
-      <section v-if="selectedConversation" class="card bg-base-100 border border-base-300 shadow-sm overflow-hidden">
-        <div class="flex items-center justify-between border-b border-base-300 px-5 py-4">
-          <div class="flex items-center gap-3">
-            <div class="avatar">
+      <!-- Active Chat Pane -->
+      <section
+        v-if="selectedConversation"
+        class="card bg-base-100 border border-base-300 shadow-sm overflow-hidden flex flex-col"
+      >
+        <!-- Conversation Header -->
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-base-300 px-5 py-3.5">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="avatar shrink-0">
               <div class="w-10 rounded-full">
                 <img :src="selectedConversation.image" :alt="selectedConversation.name" />
               </div>
             </div>
-            <div>
-              <h2 class="card-title text-base">{{ selectedConversation.name }}</h2>
-              <div class="flex items-center gap-2 text-xs text-base-content/60">
-                <span v-if="selectedConversation.online" class="status status-success"></span>
-                {{ selectedConversation.online ? 'Online now' : selectedConversation.role }}
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <h2 class="font-bold text-base truncate">{{ selectedConversation.name }}</h2>
+                <span v-if="selectedConversation.blocked" class="badge badge-error badge-xs">
+                  Blocked
+                </span>
+              </div>
+              <div class="flex items-center gap-1.5 text-xs text-base-content/60">
+                <span
+                  v-if="selectedConversation.online && !selectedConversation.blocked"
+                  class="status status-success"
+                ></span>
+                <span>
+                  {{
+                    selectedConversation.online && !selectedConversation.blocked
+                      ? 'Online now'
+                      : selectedConversation.role
+                  }}
+                </span>
               </div>
             </div>
           </div>
+
+          <div class="flex items-center gap-1.5">
+            <RouterLink
+              v-if="selectedConversation.providerId"
+              :to="{ name: 'provider', params: { id: String(selectedConversation.providerId) } }"
+              class="btn btn-ghost btn-xs gap-1"
+            >
+              <span class="material-symbols-outlined text-[16px]">person</span>
+              Profile
+            </RouterLink>
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs gap-1"
+              :class="selectedConversation.blocked ? 'text-primary' : 'text-base-content/70'"
+              @click="handleToggleBlock"
+            >
+              <span class="material-symbols-outlined text-[16px]">
+                {{ selectedConversation.blocked ? 'lock_open' : 'block' }}
+              </span>
+              {{ selectedConversation.blocked ? 'Unblock' : 'Block' }}
+            </button>
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs text-error gap-1"
+              @click="reportOpen = true"
+            >
+              <span class="material-symbols-outlined text-[16px]">flag</span>
+              Report
+            </button>
+          </div>
+        </div>
+
+        <!-- Linked Listing Context Bar (H6 Recognition) -->
+        <div
+          class="flex flex-wrap items-center justify-between gap-2 border-b border-base-200 bg-base-200/40 px-5 py-2.5 text-sm"
+        >
+          <div class="min-w-0">
+            <span class="text-[11px] font-bold uppercase tracking-wide text-base-content/55 block">
+              {{ selectedConversation.category }}
+              <template v-if="linkedListing"> · {{ linkedListing.location }}</template>
+            </span>
+            <span class="font-semibold truncate block">
+              {{ selectedConversation.contextTitle }}
+              <strong v-if="linkedListing" class="text-primary ml-1.5">
+                ({{ linkedListing.price }})
+              </strong>
+            </span>
+          </div>
+
           <RouterLink
             v-if="selectedConversation.listingId"
-            :to="{ path: '/services', query: { q: selectedConversation.contextTitle } }"
-            class="btn btn-ghost btn-sm"
+            :to="{ name: 'listing-details', params: { id: String(selectedConversation.listingId) } }"
+            class="btn btn-outline btn-xs gap-1 shrink-0"
           >
             View listing
+            <span class="material-symbols-outlined text-[15px]">open_in_new</span>
           </RouterLink>
         </div>
 
-        <div class="border-b border-base-300 px-5 py-3 bg-base-100">
-          <div class="text-xs font-bold uppercase text-base-content/50">{{ selectedConversation.category }}</div>
-          <div class="font-semibold">{{ selectedConversation.contextTitle }}</div>
+        <!-- Inline Anti-Scam Safety Banner (H5 / H10) -->
+        <div v-if="showSafetyTips" class="px-4 pt-3 bg-base-200/40">
+          <SafetyNotice
+            compact
+            title="Keep payments safe"
+            message="Inspect items or verify credentials in person before sending GCash, Maya, or bank transfers. Never share OTPs."
+          />
         </div>
 
-        <div class="flex min-h-[22.5rem] flex-col gap-3 overflow-y-auto bg-base-200/50 px-5 py-4">
+        <!-- Message Thread -->
+        <div
+          ref="threadContainerRef"
+          class="flex h-[22rem] flex-col gap-3 overflow-y-auto bg-base-200/40 px-5 py-4"
+        >
           <div
             v-for="message in selectedConversation.thread"
             :key="message.id"
@@ -260,57 +455,145 @@ watch(
             :class="message.from === 'me' ? 'chat-end' : 'chat-start'"
           >
             <div
-              class="chat-bubble"
-              :class="message.from === 'me' ? '' : 'chat-bubble-primary'"
+              class="chat-bubble text-sm"
+              :class="
+                message.from === 'me'
+                  ? 'chat-bubble-primary'
+                  : 'bg-base-100 text-base-content border border-base-300 shadow-xs'
+              "
             >
               {{ message.text }}
             </div>
-            <time class="chat-footer opacity-60">{{ message.time }}</time>
+            <time class="chat-footer text-[11px] opacity-60 mt-0.5">{{ message.time }}</time>
           </div>
         </div>
 
-        <form class="join w-full border-t border-base-300 p-4" @submit.prevent="sendMessage">
-          <input
-            v-model="draft"
-            type="text"
-            class="input input-bordered join-item flex-1"
-            placeholder="Type a message"
-          />
-          <button type="submit" class="btn btn-primary join-item" :disabled="!draft.trim()">Send</button>
-        </form>
+        <!-- Blocked Banner OR Composer -->
+        <div v-if="selectedConversation.blocked" class="border-t border-base-300 p-4 text-center bg-base-100 space-y-2">
+          <p class="text-sm text-base-content/70">
+            You blocked messages with <strong>{{ selectedConversation.name }}</strong>.
+          </p>
+          <button type="button" class="btn btn-outline btn-xs" @click="handleToggleBlock">
+            Unblock conversation
+          </button>
+        </div>
+
+        <div v-else class="border-t border-base-300 bg-base-100 p-4 space-y-2.5">
+          <!-- Proactive Scam Keyword Alert (H5) -->
+          <div v-if="scamWarningDetected" role="alert" class="alert alert-warning alert-soft text-xs py-2">
+            <span class="material-symbols-outlined text-[18px]">gpp_maybe</span>
+            <span>
+              Heads-up: Avoid sharing OTPs, PINs, or advance deposits before verifying in person.
+            </span>
+          </div>
+
+          <!-- Quick Reply Chips (H7) -->
+          <div class="flex flex-wrap gap-1.5">
+            <button
+              v-for="reply in quickReplies"
+              :key="reply"
+              type="button"
+              class="btn btn-xs btn-ghost border border-base-300 rounded-full font-normal text-xs"
+              @click="useQuickReply(reply)"
+            >
+              {{ reply }}
+            </button>
+          </div>
+
+          <!-- Input Row -->
+          <form class="join w-full" @submit.prevent="handleSendMessage">
+            <input
+              ref="messageInputRef"
+              v-model="draft"
+              type="text"
+              class="input input-bordered join-item flex-1"
+              placeholder="Write a message..."
+              aria-label="Message input"
+            />
+            <button type="submit" class="btn btn-primary join-item gap-1" :disabled="!draft.trim()">
+              <span class="material-symbols-outlined text-[18px]">send</span>
+              Send
+            </button>
+          </form>
+        </div>
       </section>
+
+      <EmptyState
+        v-else
+        icon="chat_bubble_outline"
+        title="No conversation selected"
+        description="Start a new inquiry from any listing or pick an existing chat on the left."
+        action-label="Start New Inquiry"
+        @action="openNewChat"
+      />
     </div>
 
+    <!-- New Chat Modal -->
     <dialog ref="newChatDialog" class="modal">
-      <div class="modal-box">
-        <h3 class="text-lg font-bold">Start a chat</h3>
-        <p class="py-2 text-sm text-base-content/60">Choose an existing listing or job to contact the owner or hiring team.</p>
+      <div class="modal-box max-w-md space-y-4">
+        <div>
+          <h3 class="text-lg font-bold">Start a new inquiry</h3>
+          <p class="text-sm text-base-content/65 mt-1">
+            Select an active listing to open a direct conversation with the poster.
+          </p>
+        </div>
 
         <fieldset class="fieldset">
-          <legend class="fieldset-legend">Listing or job</legend>
+          <legend class="fieldset-legend">Choose a listing</legend>
           <select v-model="selectedListingId" class="select select-bordered w-full">
-            <option value="" disabled>Select a listing</option>
-            <optgroup label="Jobs">
-              <option v-for="listing in listings.filter((item) => item.category === 'Jobs')" :key="listing.id" :value="String(listing.id)">
-                {{ listing.title }}
+            <option value="" disabled>Select a listing...</option>
+            <optgroup label="Services & Gigs">
+              <option
+                v-for="item in store.activeListings.value.filter(
+                  (l) => l.category === 'Services' || l.category === 'Gigs',
+                )"
+                :key="item.id"
+                :value="String(item.id)"
+              >
+                {{ item.title }} ({{ item.price }})
               </option>
             </optgroup>
-            <optgroup label="Listings">
-              <option v-for="listing in listings.filter((item) => item.category !== 'Jobs')" :key="listing.id" :value="String(listing.id)">
-                {{ listing.title }}
+            <optgroup label="For Sale, Housing & Jobs">
+              <option
+                v-for="item in store.activeListings.value.filter(
+                  (l) => l.category !== 'Services' && l.category !== 'Gigs',
+                )"
+                :key="item.id"
+                :value="String(item.id)"
+              >
+                {{ item.title }} ({{ item.price }})
               </option>
             </optgroup>
           </select>
         </fieldset>
 
-        <div class="modal-action">
-          <button type="button" class="btn" @click="newChatDialog?.close()">Cancel</button>
-          <button type="button" class="btn btn-primary" :disabled="!selectedListingId" @click="startChat">
-            Start chat
+        <div class="modal-action mt-2">
+          <button type="button" class="btn btn-ghost btn-sm" @click="newChatDialog?.close()">
+            Cancel
+          </button>
+          <button
+            type="button"
+            class="btn btn-primary btn-sm"
+            :disabled="!selectedListingId"
+            @click="startNewChat"
+          >
+            Start Chat
           </button>
         </div>
       </div>
-      <button type="button" class="modal-backdrop" aria-label="Close" @click="newChatDialog?.close()">Close</button>
+      <form method="dialog" class="modal-backdrop">
+        <button type="submit">close</button>
+      </form>
     </dialog>
+
+    <!-- Report Conversation Modal -->
+    <ReportModal
+      v-if="selectedConversation"
+      :open="reportOpen"
+      target-type="conversation"
+      :target-id="selectedConversation.id"
+      :target-title="`${selectedConversation.name} — ${selectedConversation.contextTitle}`"
+      @close="reportOpen = false"
+    />
   </div>
 </template>

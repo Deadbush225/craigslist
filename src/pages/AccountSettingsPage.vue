@@ -1,125 +1,316 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
+import { onBeforeRouteLeave, useRouter } from 'vue-router'
+import Breadcrumbs from '../components/Breadcrumbs.vue'
+import EmptyState from '../components/EmptyState.vue'
+import { metroCities } from '../data/mockData'
+import { useAppStore } from '../stores/useAppStore'
 
-const profile = ref({
-  name: 'Angela Flores',
-  username: 'angelaf',
-  email: 'angela.flores@example.com',
-  phone: '+63 917 123 4567',
-  bio: 'Home styling and interior painting professional serving Metro Manila.',
+const router = useRouter()
+const store = useAppStore()
+
+const selectableCities = computed(() => metroCities.filter((c) => c !== 'All Metro Manila'))
+
+const form = reactive({
+  name: '',
+  email: '',
+  phone: '',
+  city: 'Quezon City',
+  bio: '',
+  avatar: '',
+  notifications: {
+    messages: true,
+    listingAlerts: true,
+    safetyTips: true,
+  },
+  privacy: {
+    showPhone: false,
+    showApproximateLocation: true,
+  },
 })
 
-const password = ref({
+const password = reactive({
   current: '',
   next: '',
   confirm: '',
 })
 
-const preferences = ref({
-  language: 'English (Philippines)',
-  currency: 'Philippine Peso (PHP)',
-  timezone: 'Asia/Manila',
-  distance: '25',
-  theme: 'Light',
-})
-
-const notifications = ref({
-  messages: true,
-  listingUpdates: true,
-  marketing: false,
-  bookingReminders: true,
-})
-
-const privacy = ref({
-  publicProfile: true,
-  showPhone: false,
-  showEmail: false,
-  twoFactor: false,
-})
-
-const avatar = ref('https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=300&q=80')
-const saved = ref(false)
 const showPassword = ref(false)
+const avatarError = ref('')
+const dirty = ref(false)
 
-function updateAvatar(event: Event) {
+function loadFromCurrentUser() {
+  const user = store.currentUser.value
+  if (!user) return
+  form.name = user.name
+  form.email = user.email
+  form.phone = user.phone
+  form.city = user.city
+  form.bio = user.bio
+  form.avatar = user.avatar
+  form.notifications = { ...user.notifications }
+  form.privacy = { ...user.privacy }
+  password.current = ''
+  password.next = ''
+  password.confirm = ''
+  dirty.value = false
+}
+
+loadFromCurrentUser()
+
+watch(() => store.state.currentUserId, loadFromCurrentUser)
+
+watch(
+  () => ({
+    name: form.name,
+    email: form.email,
+    phone: form.phone,
+    city: form.city,
+    bio: form.bio,
+    avatar: form.avatar,
+    notifications: { ...form.notifications },
+    privacy: { ...form.privacy },
+    nextPass: password.next,
+  }),
+  () => {
+    dirty.value = true
+  },
+  { deep: true },
+)
+
+const validationErrors = computed(() => {
+  const errs: Record<string, string> = {}
+  if (form.name.trim().length < 2) {
+    errs.name = 'Full name must be at least 2 characters.'
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+    errs.email = 'Enter a valid email address.'
+  }
+  if (password.next || password.confirm) {
+    if (password.next.length < 6) {
+      errs.password = 'New password must be at least 6 characters.'
+    } else if (password.next !== password.confirm) {
+      errs.password = 'New password and confirmation do not match.'
+    }
+  }
+  return errs
+})
+
+const isValid = computed(() => Object.keys(validationErrors.value).length === 0)
+
+function handleAvatarUpload(event: Event) {
+  avatarError.value = ''
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
-  if (file) avatar.value = URL.createObjectURL(file)
+  if (!file) return
+
+  if (!file.type.startsWith('image/')) {
+    avatarError.value = 'Please select a JPG, PNG, or WebP image.'
+    return
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    avatarError.value = 'Avatar must be under 5 MB.'
+    return
+  }
+
+  const reader = new FileReader()
+  reader.onload = () => {
+    const img = new Image()
+    img.onload = () => {
+      const size = 256
+      const scale = Math.min(1, size / Math.max(img.width, img.height))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.round(img.width * scale)
+      canvas.height = Math.round(img.height * scale)
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+      form.avatar = canvas.toDataURL('image/jpeg', 0.8)
+    }
+    img.src = String(reader.result)
+  }
+  reader.readAsDataURL(file)
 }
 
 function saveChanges() {
-  saved.value = true
-  window.setTimeout(() => {
-    saved.value = false
-  }, 3000)
+  if (!isValid.value) {
+    store.showToast({ message: 'Please fix the highlighted errors before saving.', type: 'error' })
+    return
+  }
+
+  store.updateCurrentUser({
+    name: form.name.trim(),
+    email: form.email.trim(),
+    phone: form.phone.trim(),
+    city: form.city,
+    bio: form.bio.trim(),
+    avatar: form.avatar,
+    notifications: { ...form.notifications },
+    privacy: { ...form.privacy },
+  })
+
+  if (password.next) {
+    password.current = ''
+    password.next = ''
+    password.confirm = ''
+    store.showToast({ message: 'Password updated for this demo session', type: 'success' })
+  }
+
+  dirty.value = false
 }
+
+async function discardChanges() {
+  if (!dirty.value) return
+  const confirmed = await store.askConfirm({
+    title: 'Discard unsaved changes?',
+    message: 'Your form inputs will revert to your last saved account settings.',
+    confirmText: 'Discard',
+    cancelText: 'Keep Editing',
+    tone: 'warning',
+  })
+  if (confirmed) {
+    loadFromCurrentUser()
+    store.showToast({ message: 'Reverted unsaved changes', type: 'info' })
+  }
+}
+
+async function handleSignOut() {
+  const confirmed = await store.askConfirm({
+    title: 'Sign out of this account?',
+    message: 'Your listings and saved items remain stored locally so you can sign back in anytime.',
+    confirmText: 'Sign Out',
+    cancelText: 'Stay Signed In',
+    tone: 'primary',
+  })
+  if (confirmed) {
+    dirty.value = false
+    store.logout()
+    router.push('/login')
+  }
+}
+
+onBeforeRouteLeave(async () => {
+  if (!dirty.value || !store.isAuthenticated.value) return true
+  return await store.askConfirm({
+    title: 'Unsaved settings',
+    message: 'You have unsaved changes in Account Settings. Leave without saving?',
+    confirmText: 'Leave Page',
+    cancelText: 'Stay',
+    tone: 'warning',
+  })
+})
 </script>
 
 <template>
-  <div class="page-shell">
-    <div class="w-full max-w-5xl mx-auto space-y-6">
-      <header class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+  <div class="page-container max-w-5xl">
+    <Breadcrumbs :items="[{ label: 'Dashboard', to: '/dashboard' }, { label: 'Account Settings' }]" />
+
+    <EmptyState
+      v-if="!store.isAuthenticated.value"
+      icon="manage_accounts"
+      title="Sign in to edit Account Settings"
+      description="Switch to a demo persona or sign in to customize your profile, notifications, and privacy."
+      action-label="Sign in as Demo Provider"
+      @action="store.switchDemoUser(store.state.users[0]?.id ?? null)"
+    >
+      <RouterLink to="/login?redirect=/settings" class="btn btn-outline btn-sm">
+        Open Sign In Page
+      </RouterLink>
+    </EmptyState>
+
+    <form v-else class="space-y-6" novalidate @submit.prevent="saveChanges">
+      <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <div class="breadcrumbs text-sm mb-2">
-            <ul>
-              <li><RouterLink to="/dashboard">Dashboard</RouterLink></li>
-              <li>Account settings</li>
-            </ul>
-          </div>
-          <h1 class="text-3xl sm:text-4xl font-bold tracking-tight">Account settings</h1>
-          <p class="mt-2 text-base-content/65">Manage your profile, security, and marketplace preferences.</p>
+          <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight">Account settings</h1>
+          <p class="mt-1 text-sm text-base-content/65">
+            Changes sync immediately to your public profile and browser storage.
+          </p>
         </div>
-        <button type="button" class="btn btn-primary" @click="saveChanges">
-          <span class="material-symbols-outlined">save</span>
-          Save changes
-        </button>
+
+        <div class="flex items-center gap-2">
+          <span v-if="dirty" class="badge badge-warning badge-soft font-semibold">Unsaved changes</span>
+          <button type="button" class="btn btn-ghost btn-sm" :disabled="!dirty" @click="discardChanges">
+            Discard
+          </button>
+          <button type="submit" class="btn btn-primary btn-sm gap-1.5" :disabled="!dirty">
+            <span class="material-symbols-outlined text-[18px]">save</span>
+            Save Changes
+          </button>
+        </div>
       </header>
 
-      <div v-if="saved" role="status" class="alert alert-success alert-soft">
-        <span class="material-symbols-outlined">check_circle</span>
-        <span>Your account settings have been saved.</span>
-      </div>
-
+      <!-- Profile Section -->
       <section class="card bg-base-100 border border-base-300 shadow-sm">
-        <div class="card-body p-5 sm:p-7">
-          <h2 class="card-title">Profile</h2>
-          <div class="mt-4 grid grid-cols-1 md:grid-cols-[160px_minmax(0,1fr)] gap-6">
+        <div class="card-body p-5 sm:p-7 gap-5">
+          <h2 class="card-title text-lg">Profile information</h2>
+
+          <div class="grid grid-cols-1 md:grid-cols-[160px_minmax(0,1fr)] gap-6">
             <div class="flex flex-col items-center gap-3">
               <div class="avatar">
-                <div class="w-32 rounded-full ring ring-base-300 ring-offset-2 ring-offset-base-100">
-                  <img :src="avatar" alt="Profile preview" />
+                <div class="w-28 rounded-full ring ring-base-300 ring-offset-2 ring-offset-base-100">
+                  <img :src="form.avatar" :alt="form.name" />
                 </div>
               </div>
-              <label class="btn btn-outline btn-sm">
-                <span class="material-symbols-outlined text-base">upload</span>
+              <label class="btn btn-outline btn-xs gap-1 cursor-pointer">
+                <span class="material-symbols-outlined text-[16px]">upload</span>
                 Change photo
-                <input type="file" accept="image/*" class="hidden" @change="updateAvatar" />
+                <input type="file" accept="image/*" class="hidden" @change="handleAvatarUpload" />
               </label>
-              <p class="text-xs text-base-content/50 text-center">JPG or PNG, up to 5 MB</p>
+              <p v-if="avatarError" class="text-xs text-error text-center">{{ avatarError }}</p>
+              <p v-else class="text-[11px] text-base-content/50 text-center">JPG, PNG, or WebP</p>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <fieldset class="fieldset">
-                <legend class="fieldset-legend">Full name</legend>
-                <input v-model="profile.name" type="text" class="input input-bordered w-full" />
+                <legend class="fieldset-legend">Full name <span class="text-error">*</span></legend>
+                <input
+                  v-model="form.name"
+                  type="text"
+                  class="input input-bordered w-full"
+                  :class="{ 'input-error': validationErrors.name }"
+                />
+                <span v-if="validationErrors.name" class="text-xs text-error pt-1">
+                  {{ validationErrors.name }}
+                </span>
               </fieldset>
+
               <fieldset class="fieldset">
-                <legend class="fieldset-legend">Username</legend>
-                <input v-model="profile.username" type="text" class="input input-bordered w-full" />
+                <legend class="fieldset-legend">Primary city</legend>
+                <select v-model="form.city" class="select select-bordered w-full">
+                  <option v-for="city in selectableCities" :key="city" :value="city">
+                    {{ city }}
+                  </option>
+                </select>
               </fieldset>
+
               <fieldset class="fieldset">
-                <legend class="fieldset-legend">Email address</legend>
-                <input v-model="profile.email" type="email" class="input input-bordered w-full" />
+                <legend class="fieldset-legend">Email address <span class="text-error">*</span></legend>
+                <input
+                  v-model="form.email"
+                  type="email"
+                  class="input input-bordered w-full"
+                  :class="{ 'input-error': validationErrors.email }"
+                />
+                <span v-if="validationErrors.email" class="text-xs text-error pt-1">
+                  {{ validationErrors.email }}
+                </span>
               </fieldset>
+
               <fieldset class="fieldset">
                 <legend class="fieldset-legend">Mobile number</legend>
-                <input v-model="profile.phone" type="tel" class="input input-bordered w-full" />
+                <input v-model="form.phone" type="tel" class="input input-bordered w-full" />
               </fieldset>
-              <fieldset class="fieldset">
+
+              <fieldset class="fieldset sm:col-span-2">
                 <legend class="fieldset-legend">About you</legend>
-                <div class="relative">
-                  <textarea v-model="profile.bio" class="textarea textarea-bordered h-24 w-full pb-8" maxlength="240"></textarea>
-                  <span class="absolute bottom-2 right-3 label-text-alt text-base-content/50">{{ profile.bio.length }} / 240</span>
+                <textarea
+                  v-model="form.bio"
+                  rows="3"
+                  maxlength="240"
+                  class="textarea textarea-bordered w-full"
+                ></textarea>
+                <div class="text-right text-xs text-base-content/50 pt-1">
+                  {{ form.bio.length }} / 240
                 </div>
               </fieldset>
             </div>
@@ -127,126 +318,118 @@ function saveChanges() {
         </div>
       </section>
 
-      <section class="card bg-base-100 border border-base-300 shadow-sm">
-        <div class="card-body p-5 sm:p-7">
-          <div>
-            <h2 class="card-title">Password and security</h2>
-            <p class="mt-1 text-sm text-base-content/60">Use a strong password that you do not use elsewhere.</p>
+      <!-- Notifications & Privacy -->
+      <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="card bg-base-100 border border-base-300 shadow-sm">
+          <div class="card-body p-5 sm:p-6 gap-2">
+            <h2 class="card-title text-lg">Notifications</h2>
+            <div class="divide-y divide-base-200">
+              <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
+                <span>
+                  <strong class="text-sm">Direct messages</strong>
+                  <small class="block text-xs text-base-content/60">Alerts when buyers or providers reply</small>
+                </span>
+                <input v-model="form.notifications.messages" type="checkbox" class="toggle toggle-primary toggle-sm" />
+              </label>
+              <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
+                <span>
+                  <strong class="text-sm">Listing activity</strong>
+                  <small class="block text-xs text-base-content/60">Saves, views, and expiration reminders</small>
+                </span>
+                <input v-model="form.notifications.listingAlerts" type="checkbox" class="toggle toggle-primary toggle-sm" />
+              </label>
+              <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
+                <span>
+                  <strong class="text-sm">Safety reminders</strong>
+                  <small class="block text-xs text-base-content/60">Show anti-scam tips inside new chats</small>
+                </span>
+                <input v-model="form.notifications.safetyTips" type="checkbox" class="toggle toggle-primary toggle-sm" />
+              </label>
+            </div>
           </div>
-          <div class="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
+        </div>
+
+        <div class="card bg-base-100 border border-base-300 shadow-sm">
+          <div class="card-body p-5 sm:p-6 gap-2">
+            <h2 class="card-title text-lg">Privacy & contact safety</h2>
+            <div class="divide-y divide-base-200">
+              <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
+                <span>
+                  <strong class="text-sm">Show mobile number publicly</strong>
+                  <small class="block text-xs text-base-content/60">Off by default to reduce spam calls</small>
+                </span>
+                <input v-model="form.privacy.showPhone" type="checkbox" class="toggle toggle-primary toggle-sm" />
+              </label>
+              <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
+                <span>
+                  <strong class="text-sm">Show approximate city only</strong>
+                  <small class="block text-xs text-base-content/60">Hides your exact street until meetup</small>
+                </span>
+                <input
+                  v-model="form.privacy.showApproximateLocation"
+                  type="checkbox"
+                  class="toggle toggle-primary toggle-sm"
+                />
+              </label>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Password & Security -->
+      <section class="card bg-base-100 border border-base-300 shadow-sm">
+        <div class="card-body p-5 sm:p-7 gap-4">
+          <div>
+            <h2 class="card-title text-lg">Password & session</h2>
+            <p class="text-xs text-base-content/60">Optional — leave blank to keep your current password.</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <fieldset class="fieldset">
               <legend class="fieldset-legend">Current password</legend>
-              <input v-model="password.current" :type="showPassword ? 'text' : 'password'" class="input input-bordered w-full" />
+              <input
+                v-model="password.current"
+                :type="showPassword ? 'text' : 'password'"
+                class="input input-bordered w-full"
+              />
             </fieldset>
             <fieldset class="fieldset">
               <legend class="fieldset-legend">New password</legend>
-              <input v-model="password.next" :type="showPassword ? 'text' : 'password'" class="input input-bordered w-full" />
+              <input
+                v-model="password.next"
+                :type="showPassword ? 'text' : 'password'"
+                class="input input-bordered w-full"
+                :class="{ 'input-error': validationErrors.password }"
+              />
             </fieldset>
             <fieldset class="fieldset">
-              <legend class="fieldset-legend">Confirm password</legend>
-              <input v-model="password.confirm" :type="showPassword ? 'text' : 'password'" class="input input-bordered w-full" />
+              <legend class="fieldset-legend">Confirm new password</legend>
+              <input
+                v-model="password.confirm"
+                :type="showPassword ? 'text' : 'password'"
+                class="input input-bordered w-full"
+                :class="{ 'input-error': validationErrors.password }"
+              />
             </fieldset>
           </div>
-          <label class="label w-fit cursor-pointer gap-3 mt-3">
-            <input v-model="showPassword" type="checkbox" class="checkbox checkbox-sm" />
-            <span class="label-text">Show passwords</span>
-          </label>
-          <div class="divider"></div>
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <h3 class="font-bold">Two-factor authentication</h3>
-              <p class="text-sm text-base-content/60">Add an extra verification step when signing in.</p>
-            </div>
-            <input v-model="privacy.twoFactor" type="checkbox" class="toggle toggle-primary" aria-label="Two-factor authentication" />
+
+          <p v-if="validationErrors.password" class="text-xs text-error font-medium">
+            {{ validationErrors.password }}
+          </p>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <label class="label cursor-pointer gap-2 p-0">
+              <input v-model="showPassword" type="checkbox" class="checkbox checkbox-xs" />
+              <span class="label-text text-xs">Show passwords</span>
+            </label>
+
+            <button type="button" class="btn btn-outline btn-error btn-xs gap-1" @click="handleSignOut">
+              <span class="material-symbols-outlined text-[16px]">logout</span>
+              Sign out
+            </button>
           </div>
         </div>
       </section>
-
-      <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div class="card bg-base-100 border border-base-300 shadow-sm">
-          <div class="card-body p-5 sm:p-7">
-            <h2 class="card-title">Regional preferences</h2>
-            <div class="mt-4 space-y-4">
-              <fieldset class="fieldset">
-                <legend class="fieldset-legend">Language</legend>
-                <select v-model="preferences.language" class="select select-bordered w-full">
-                  <option>English (Philippines)</option>
-                  <option>Filipino</option>
-                  <option>English (US)</option>
-                </select>
-              </fieldset>
-              <fieldset class="fieldset">
-                <legend class="fieldset-legend">Currency</legend>
-                <select v-model="preferences.currency" class="select select-bordered w-full">
-                  <option>Philippine Peso (PHP)</option>
-                  <option>US Dollar (USD)</option>
-                </select>
-              </fieldset>
-              <fieldset class="fieldset">
-                <legend class="fieldset-legend">Time zone</legend>
-                <select v-model="preferences.timezone" class="select select-bordered w-full">
-                  <option>Asia/Manila</option>
-                  <option>Asia/Singapore</option>
-                  <option>UTC</option>
-                </select>
-              </fieldset>
-              <fieldset class="fieldset">
-                <legend class="fieldset-legend">Search radius: {{ preferences.distance }} km</legend>
-                <input v-model="preferences.distance" type="range" min="5" max="100" step="5" class="range range-primary range-sm" />
-              </fieldset>
-              <fieldset class="fieldset">
-                <legend class="fieldset-legend">Appearance</legend>
-                <select v-model="preferences.theme" class="select select-bordered w-full">
-                  <option>Light</option>
-                  <option>Dark</option>
-                  <option>System</option>
-                </select>
-              </fieldset>
-            </div>
-          </div>
-        </div>
-
-        <div class="card bg-base-100 border border-base-300 shadow-sm">
-          <div class="card-body p-5 sm:p-7">
-            <h2 class="card-title">Notifications and privacy</h2>
-            <div class="mt-4 divide-y divide-base-300">
-              <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
-                <span><strong>Messages</strong><small class="block text-base-content/55">New chats and replies</small></span>
-                <input v-model="notifications.messages" type="checkbox" class="toggle toggle-primary toggle-sm" />
-              </label>
-              <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
-                <span><strong>Listing updates</strong><small class="block text-base-content/55">Activity on your ads</small></span>
-                <input v-model="notifications.listingUpdates" type="checkbox" class="toggle toggle-primary toggle-sm" />
-              </label>
-              <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
-                <span><strong>Booking reminders</strong><small class="block text-base-content/55">Upcoming appointments</small></span>
-                <input v-model="notifications.bookingReminders" type="checkbox" class="toggle toggle-primary toggle-sm" />
-              </label>
-              <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
-                <span><strong>Marketing offers</strong><small class="block text-base-content/55">News and promotions</small></span>
-                <input v-model="notifications.marketing" type="checkbox" class="toggle toggle-primary toggle-sm" />
-              </label>
-              <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
-                <span><strong>Public profile</strong><small class="block text-base-content/55">Allow others to view your profile</small></span>
-                <input v-model="privacy.publicProfile" type="checkbox" class="toggle toggle-primary toggle-sm" />
-              </label>
-              <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
-                <span><strong>Show mobile number</strong><small class="block text-base-content/55">On public listings</small></span>
-                <input v-model="privacy.showPhone" type="checkbox" class="toggle toggle-primary toggle-sm" />
-              </label>
-              <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
-                <span><strong>Show email address</strong><small class="block text-base-content/55">On public listings</small></span>
-                <input v-model="privacy.showEmail" type="checkbox" class="toggle toggle-primary toggle-sm" />
-              </label>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <div class="flex justify-end gap-3">
-        <button type="button" class="btn btn-ghost">Cancel</button>
-        <button type="button" class="btn btn-primary" @click="saveChanges">Save changes</button>
-      </div>
-    </div>
+    </form>
   </div>
 </template>
