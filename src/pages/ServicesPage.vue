@@ -1,19 +1,55 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import Breadcrumbs, { type BreadcrumbItem } from '../components/Breadcrumbs.vue'
+import EmptyState from '../components/EmptyState.vue'
 import ListingCard from '../components/ListingCard.vue'
-import { categories, categorySubcategories, listings } from '../data/mockData'
+import { categories, categorySubcategories, metroCities } from '../data/mockData'
+import { useAppStore } from '../stores/useAppStore'
+import type { CategoryName, SavedFilterPreset } from '../types/models'
+
+type CategoryFilter = 'All Categories' | CategoryName
+type SortOption = 'newest' | 'price-asc' | 'price-desc' | 'rating'
 
 const route = useRoute()
 const router = useRouter()
+const store = useAppStore()
 
-const selectedCategory = ref(typeof route.query.category === 'string' ? route.query.category : 'All Categories')
-const selectedSubcategory = ref(typeof route.query.subcategory === 'string' ? route.query.subcategory : 'All')
+const validCategories = new Set<string>(categories.map((c) => c.name))
+
+function parseCategory(raw: unknown): CategoryFilter {
+  return typeof raw === 'string' && validCategories.has(raw)
+    ? (raw as CategoryName)
+    : 'All Categories'
+}
+
+const selectedCategory = ref<CategoryFilter>(parseCategory(route.query.category))
+const selectedSubcategory = ref(
+  typeof route.query.subcategory === 'string' ? route.query.subcategory : 'All',
+)
+const selectedLocation = ref(
+  typeof route.query.location === 'string' ? route.query.location : store.state.selectedCity,
+)
 const searchQuery = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const freeQuoteOnly = ref(route.query.freeQuote === 'true')
+const verifiedOnly = ref(route.query.verified === 'true')
+const sortBy = ref<SortOption>(
+  route.query.sort === 'price-asc' ||
+    route.query.sort === 'price-desc' ||
+    route.query.sort === 'rating'
+    ? route.query.sort
+    : 'newest',
+)
 const selectedCredentials = ref<string[]>([])
+const mobileFiltersOpen = ref(false)
+const presetLabelInput = ref('')
+const showSavePresetInput = ref(false)
 
-const categoryNames = computed(() => ['All Categories', ...categories.map((category) => category.name)])
+const categoryNames: CategoryFilter[] = [
+  'All Categories',
+  ...categories.map((category) => category.name),
+]
+
 const availableSubcategories = computed(() =>
   selectedCategory.value === 'All Categories'
     ? []
@@ -22,8 +58,8 @@ const availableSubcategories = computed(() =>
 
 const categoryListings = computed(() =>
   selectedCategory.value === 'All Categories'
-    ? listings
-    : listings.filter((listing) => listing.category === selectedCategory.value),
+    ? store.activeListings.value
+    : store.activeListings.value.filter((listing) => listing.category === selectedCategory.value),
 )
 
 const actualPriceBounds = computed(() => {
@@ -31,14 +67,19 @@ const actualPriceBounds = computed(() => {
     .map((listing) => listing.priceValue)
     .filter((price) => price > 0)
 
+  if (prices.length === 0) return { min: 0, max: 100000 }
   return {
-    min: prices.length ? Math.min(...prices) : 0,
-    max: prices.length ? Math.max(...prices) : 100000,
+    min: Math.min(...prices),
+    max: Math.max(...prices),
   }
 })
 
 const minimumPrice = ref(actualPriceBounds.value.min)
-const maximumPrice = ref(actualPriceBounds.value.max)
+const maximumPrice = ref(
+  typeof route.query.maxPrice === 'string' && !Number.isNaN(Number(route.query.maxPrice))
+    ? Math.min(Number(route.query.maxPrice), actualPriceBounds.value.max)
+    : actualPriceBounds.value.max,
+)
 
 const priceRangeStyle = computed(() => {
   const { min, max } = actualPriceBounds.value
@@ -54,23 +95,45 @@ const priceRangeStyle = computed(() => {
   }
 })
 
+const minThumbInFront = computed(() => {
+  const { min, max } = actualPriceBounds.value
+  const span = max - min || 1
+  return minimumPrice.value > max - span * 0.1
+})
+
+function handleMinPriceInput() {
+  if (minimumPrice.value > maximumPrice.value) {
+    minimumPrice.value = maximumPrice.value
+  }
+}
+
+function handleMaxPriceInput() {
+  if (maximumPrice.value < minimumPrice.value) {
+    maximumPrice.value = minimumPrice.value
+  }
+}
+
 const credentialOptions = computed(() => {
   const source = categoryListings.value.filter((listing) =>
     selectedSubcategory.value === 'All'
       ? true
       : listing.subcategory === selectedSubcategory.value,
   )
-
   return [...new Set(source.flatMap((listing) => listing.credentials))]
 })
 
-const filteredListings = computed(() =>
-  listings.filter((listing) => {
+const filteredListings = computed(() => {
+  const query = searchQuery.value.trim().toLowerCase()
+
+  const list = store.activeListings.value.filter((listing) => {
     const matchesCategory =
       selectedCategory.value === 'All Categories' || listing.category === selectedCategory.value
     const matchesSubcategory =
       selectedSubcategory.value === 'All' || listing.subcategory === selectedSubcategory.value
-    const query = searchQuery.value.trim().toLowerCase()
+    const matchesLocation =
+      selectedLocation.value === 'All Metro Manila' ||
+      listing.location.toLowerCase() === selectedLocation.value.toLowerCase() ||
+      listing.location === 'Metro Manila'
     const matchesSearch =
       !query ||
       listing.title.toLowerCase().includes(query) ||
@@ -81,6 +144,7 @@ const filteredListings = computed(() =>
       listing.priceValue === 0 ||
       (listing.priceValue >= minimumPrice.value && listing.priceValue <= maximumPrice.value)
     const matchesFreeQuote = !freeQuoteOnly.value || listing.freeQuote
+    const matchesVerified = !verifiedOnly.value || listing.verified
     const matchesCredentials =
       selectedCredentials.value.length === 0 ||
       selectedCredentials.value.every((credential) => listing.credentials.includes(credential))
@@ -88,62 +152,167 @@ const filteredListings = computed(() =>
     return (
       matchesCategory &&
       matchesSubcategory &&
+      matchesLocation &&
       matchesSearch &&
       matchesPrice &&
       matchesFreeQuote &&
+      matchesVerified &&
       matchesCredentials
     )
-  }),
-)
-
-function updateRoute() {
-  router.replace({
-    query: {
-      ...(selectedCategory.value !== 'All Categories' ? { category: selectedCategory.value } : {}),
-      ...(selectedSubcategory.value !== 'All' ? { subcategory: selectedSubcategory.value } : {}),
-      ...(searchQuery.value.trim() ? { q: searchQuery.value.trim() } : {}),
-      ...(freeQuoteOnly.value ? { freeQuote: 'true' } : {}),
-    },
   })
+
+  return [...list].sort((a, b) => {
+    if (sortBy.value === 'price-asc') return a.priceValue - b.priceValue
+    if (sortBy.value === 'price-desc') return b.priceValue - a.priceValue
+    if (sortBy.value === 'rating') return b.rating - a.rating || b.reviews - a.reviews
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  })
+})
+
+const activeFilterChips = computed(() => {
+  const chips: Array<{ key: string; label: string; clear: () => void }> = []
+
+  if (selectedCategory.value !== 'All Categories') {
+    chips.push({
+      key: 'category',
+      label: `Category: ${selectedCategory.value}`,
+      clear: () => {
+        selectedCategory.value = 'All Categories'
+        selectedSubcategory.value = 'All'
+        selectedCredentials.value = []
+        syncBoundsToCategory()
+        updateRoute()
+      },
+    })
+  }
+  if (selectedSubcategory.value !== 'All') {
+    chips.push({
+      key: 'subcategory',
+      label: selectedSubcategory.value,
+      clear: () => {
+        selectedSubcategory.value = 'All'
+        updateRoute()
+      },
+    })
+  }
+  if (selectedLocation.value !== 'All Metro Manila') {
+    chips.push({
+      key: 'location',
+      label: `Area: ${selectedLocation.value}`,
+      clear: () => {
+        selectedLocation.value = 'All Metro Manila'
+        updateRoute()
+      },
+    })
+  }
+  if (searchQuery.value.trim()) {
+    chips.push({
+      key: 'q',
+      label: `"${searchQuery.value.trim()}"`,
+      clear: () => {
+        searchQuery.value = ''
+        updateRoute()
+      },
+    })
+  }
+  if (
+    minimumPrice.value > actualPriceBounds.value.min ||
+    maximumPrice.value < actualPriceBounds.value.max
+  ) {
+    chips.push({
+      key: 'price',
+      label: `₱${minimumPrice.value.toLocaleString()} – ₱${maximumPrice.value.toLocaleString()}`,
+      clear: () => {
+        minimumPrice.value = actualPriceBounds.value.min
+        maximumPrice.value = actualPriceBounds.value.max
+        updateRoute()
+      },
+    })
+  }
+  if (freeQuoteOnly.value) {
+    chips.push({
+      key: 'freeQuote',
+      label: 'Free quote',
+      clear: () => {
+        freeQuoteOnly.value = false
+        updateRoute()
+      },
+    })
+  }
+  if (verifiedOnly.value) {
+    chips.push({
+      key: 'verified',
+      label: 'Verified only',
+      clear: () => {
+        verifiedOnly.value = false
+        updateRoute()
+      },
+    })
+  }
+  for (const cred of selectedCredentials.value) {
+    chips.push({
+      key: `cred-${cred}`,
+      label: cred,
+      clear: () => {
+        selectedCredentials.value = selectedCredentials.value.filter((c) => c !== cred)
+      },
+    })
+  }
+
+  return chips
+})
+
+const breadcrumbItems = computed<BreadcrumbItem[]>(() => {
+  const items: BreadcrumbItem[] = [
+    { label: 'Home', to: '/' },
+    { label: 'Browse', to: '/services' },
+  ]
+  if (selectedCategory.value !== 'All Categories') {
+    items.push({
+      label: selectedCategory.value,
+      to: { path: '/services', query: { category: selectedCategory.value } },
+    })
+  }
+  if (selectedSubcategory.value !== 'All') {
+    items.push({ label: selectedSubcategory.value })
+  }
+  return items
+})
+
+function syncBoundsToCategory() {
+  minimumPrice.value = actualPriceBounds.value.min
+  maximumPrice.value = actualPriceBounds.value.max
 }
 
-watch(selectedCategory, (category) => {
+function updateRoute() {
+  const query: Record<string, string> = {}
+  if (selectedCategory.value !== 'All Categories') query.category = selectedCategory.value
+  if (selectedSubcategory.value !== 'All') query.subcategory = selectedSubcategory.value
+  if (selectedLocation.value !== 'All Metro Manila') query.location = selectedLocation.value
+  if (searchQuery.value.trim()) query.q = searchQuery.value.trim()
+  if (freeQuoteOnly.value) query.freeQuote = 'true'
+  if (verifiedOnly.value) query.verified = 'true'
+  if (sortBy.value !== 'newest') query.sort = sortBy.value
+  if (maximumPrice.value < actualPriceBounds.value.max) {
+    query.maxPrice = String(maximumPrice.value)
+  }
+
+  router.replace({ query })
+}
+
+function handleCategoryChange() {
   selectedSubcategory.value = 'All'
   selectedCredentials.value = []
-  const bounds = category === 'All Categories'
-    ? {
-        min: Math.min(...listings.map((listing) => listing.priceValue).filter((price) => price > 0)),
-        max: Math.max(...listings.map((listing) => listing.priceValue).filter((price) => price > 0)),
-      }
-    : (() => {
-        const prices = listings
-          .filter((listing) => listing.category === category)
-          .map((listing) => listing.priceValue)
-          .filter((price) => price > 0)
-        return { min: Math.min(...prices), max: Math.max(...prices) }
-      })()
-
-  minimumPrice.value = bounds.min
-  maximumPrice.value = bounds.max
+  syncBoundsToCategory()
   updateRoute()
-})
+}
 
-watch([selectedSubcategory, searchQuery, freeQuoteOnly], updateRoute)
-
-watch(
-  () => route.query,
-  (query) => {
-    selectedCategory.value = typeof query.category === 'string' ? query.category : 'All Categories'
-    selectedSubcategory.value = typeof query.subcategory === 'string' ? query.subcategory : 'All'
-    searchQuery.value = typeof query.q === 'string' ? query.q : ''
-    freeQuoteOnly.value = query.freeQuote === 'true'
-  },
-)
-
-watch(actualPriceBounds, (bounds) => {
-  if (minimumPrice.value < bounds.min) minimumPrice.value = bounds.min
-  if (maximumPrice.value > bounds.max) maximumPrice.value = bounds.max
-})
+function handleSearchSubmit() {
+  if (searchQuery.value.trim()) {
+    store.addRecentSearch(searchQuery.value.trim())
+  }
+  updateRoute()
+}
 
 function chooseSubcategory(subcategory: string) {
   selectedSubcategory.value = subcategory
@@ -151,155 +320,310 @@ function chooseSubcategory(subcategory: string) {
   updateRoute()
 }
 
+function applySavedPreset(preset: SavedFilterPreset) {
+  selectedCategory.value = preset.category === 'All' ? 'All Categories' : preset.category
+  selectedSubcategory.value = 'All'
+  selectedLocation.value = preset.location
+  freeQuoteOnly.value = preset.freeQuoteOnly
+  verifiedOnly.value = preset.verifiedOnly
+  selectedCredentials.value = []
+  minimumPrice.value = actualPriceBounds.value.min
+  maximumPrice.value =
+    preset.maxPrice !== null
+      ? Math.min(preset.maxPrice, actualPriceBounds.value.max)
+      : actualPriceBounds.value.max
+  updateRoute()
+  store.showToast({ message: `Applied "${preset.label}"`, type: 'info' })
+}
+
+function handleSavePreset() {
+  const label =
+    presetLabelInput.value.trim() ||
+    `${selectedCategory.value === 'All Categories' ? 'All' : selectedCategory.value} in ${selectedLocation.value}`
+
+  store.saveFilterPreset({
+    label,
+    category: selectedCategory.value === 'All Categories' ? 'All' : selectedCategory.value,
+    location: selectedLocation.value,
+    maxPrice: maximumPrice.value < actualPriceBounds.value.max ? maximumPrice.value : null,
+    freeQuoteOnly: freeQuoteOnly.value,
+    verifiedOnly: verifiedOnly.value,
+  })
+  presetLabelInput.value = ''
+  showSavePresetInput.value = false
+}
+
 function resetFilters() {
   selectedCategory.value = 'All Categories'
   selectedSubcategory.value = 'All'
+  selectedLocation.value = 'All Metro Manila'
   searchQuery.value = ''
   freeQuoteOnly.value = false
+  verifiedOnly.value = false
+  sortBy.value = 'newest'
   selectedCredentials.value = []
-  minimumPrice.value = actualPriceBounds.value.min
-  maximumPrice.value = actualPriceBounds.value.max
+  syncBoundsToCategory()
   updateRoute()
 }
+
+// Keep state in sync if navigated externally (e.g., top navbar search or category links)
+watch(
+  () => route.query,
+  (query) => {
+    const nextCat = parseCategory(query.category)
+    const categoryChanged = nextCat !== selectedCategory.value
+    selectedCategory.value = nextCat
+    selectedSubcategory.value = typeof query.subcategory === 'string' ? query.subcategory : 'All'
+    selectedLocation.value =
+      typeof query.location === 'string' ? query.location : 'All Metro Manila'
+    searchQuery.value = typeof query.q === 'string' ? query.q : ''
+    freeQuoteOnly.value = query.freeQuote === 'true'
+    verifiedOnly.value = query.verified === 'true'
+    if (categoryChanged) {
+      minimumPrice.value = actualPriceBounds.value.min
+      maximumPrice.value = actualPriceBounds.value.max
+    }
+    if (typeof query.maxPrice === 'string' && !Number.isNaN(Number(query.maxPrice))) {
+      maximumPrice.value = Math.min(Number(query.maxPrice), actualPriceBounds.value.max)
+    }
+  },
+)
+
+watch([selectedLocation, freeQuoteOnly, verifiedOnly, sortBy], updateRoute)
 </script>
 
 <template>
-  <div class="page-shell page-shell--tight">
-    <section class="w-full flex flex-col gap-6">
-      <nav class="breadcrumbs text-sm" aria-label="Breadcrumb">
-        <ul>
-          <li><RouterLink to="/">Craigslist</RouterLink></li>
-          <li><RouterLink to="/services">Metro Manila (NCR)</RouterLink></li>
-          <li>
-            <RouterLink
-              :to="selectedCategory === 'All Categories' ? '/services' : { path: '/services', query: { category: selectedCategory } }"
-            >
-              {{ selectedCategory === 'All Categories' ? 'Browse' : selectedCategory }}
-            </RouterLink>
-          </li>
-          <li v-if="selectedSubcategory !== 'All'">{{ selectedSubcategory }}</li>
-        </ul>
-      </nav>
+  <div class="page-container">
+    <Breadcrumbs :items="breadcrumbItems" />
 
-      <div class="card bg-base-100 border border-base-300 shadow-sm p-3 sm:p-4">
-        <div class="join w-full flex-wrap gap-2 sm:flex-nowrap">
-          <select
-            v-model="selectedCategory"
-            class="select select-bordered join-item w-full sm:w-52"
-            aria-label="Select category"
-          >
-            <option v-for="category in categoryNames" :key="category" :value="category">
-              {{ category }}
-            </option>
-          </select>
-
-          <label class="input input-bordered join-item flex flex-1 items-center gap-2">
-            <span class="material-symbols-outlined">search</span>
-            <input v-model="searchQuery" type="text" class="grow" placeholder="Search listings, subtypes, or locations" />
-          </label>
-
-          <button type="button" class="btn btn-primary join-item" @click="updateRoute">
-            Search
-          </button>
-        </div>
-      </div>
-
-      <div class="filter flex-wrap gap-2" aria-label="Category filters">
-        <button
-          v-for="subcategory in availableSubcategories"
-          :key="subcategory"
-          type="button"
-          class="btn btn-sm"
-          :class="selectedSubcategory === subcategory ? 'btn-primary' : 'btn-outline'"
-          @click="chooseSubcategory(subcategory)"
+    <!-- Search & Category Bar -->
+    <form
+      class="card bg-base-100 border border-base-300 shadow-sm p-3 sm:p-4"
+      @submit.prevent="handleSearchSubmit"
+    >
+      <div class="flex flex-col md:flex-row gap-2.5">
+        <select
+          v-model="selectedCategory"
+          class="select select-bordered w-full md:w-48"
+          aria-label="Select category"
+          @change="handleCategoryChange"
         >
-          {{ subcategory }}
+          <option v-for="category in categoryNames" :key="category" :value="category">
+            {{ category }}
+          </option>
+        </select>
+
+        <select
+          v-model="selectedLocation"
+          class="select select-bordered w-full md:w-44"
+          aria-label="Select city"
+        >
+          <option v-for="city in metroCities" :key="city" :value="city">
+            {{ city }}
+          </option>
+        </select>
+
+        <label class="input input-bordered flex flex-1 items-center gap-2">
+          <span class="material-symbols-outlined text-base-content/50">search</span>
+          <input
+            v-model="searchQuery"
+            type="search"
+            class="grow"
+            placeholder="Search listings, subtypes, or locations..."
+          />
+        </label>
+
+        <button type="submit" class="btn btn-primary">Search</button>
+      </div>
+    </form>
+
+    <!-- Subcategory Filter Row -->
+    <div v-if="availableSubcategories.length > 0" class="flex flex-wrap gap-2" aria-label="Subcategory filters">
+      <button
+        v-for="subcategory in availableSubcategories"
+        :key="subcategory"
+        type="button"
+        class="btn btn-sm rounded-full"
+        :class="selectedSubcategory === subcategory ? 'btn-primary' : 'btn-outline border-base-300 bg-base-100'"
+        @click="chooseSubcategory(subcategory)"
+      >
+        {{ subcategory }}
+      </button>
+    </div>
+
+    <!-- Saved Filter Presets Row (H7 Flexibility & Efficiency) -->
+    <div
+      v-if="store.state.savedFilterPresets.length > 0"
+      class="flex flex-wrap items-center gap-2 text-xs"
+    >
+      <span class="font-semibold text-base-content/60 inline-flex items-center gap-1">
+        <span class="material-symbols-outlined text-[15px]">bookmarks</span>
+        Quick presets:
+      </span>
+      <div
+        v-for="preset in store.state.savedFilterPresets"
+        :key="preset.id"
+        class="join"
+      >
+        <button
+          type="button"
+          class="btn btn-xs btn-soft btn-primary join-item"
+          @click="applySavedPreset(preset)"
+        >
+          {{ preset.label }}
+        </button>
+        <button
+          type="button"
+          class="btn btn-xs btn-soft btn-primary join-item px-1.5"
+          :aria-label="`Delete preset ${preset.label}`"
+          @click="store.deleteFilterPreset(preset.id)"
+        >
+          <span class="material-symbols-outlined text-[14px]">close</span>
         </button>
       </div>
+    </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-[18rem_minmax(0,1fr)] gap-6">
-        <aside class="card bg-base-100 border border-base-300 shadow-sm h-fit lg:sticky lg:top-24">
-          <div class="card-body p-5">
-            <div class="flex items-center justify-between gap-3">
-              <h2 class="card-title">Filters</h2>
-              <button type="button" class="btn btn-ghost btn-sm" @click="resetFilters">Reset</button>
-            </div>
+    <!-- Mobile Filter Toggle -->
+    <div class="flex items-center justify-between lg:hidden">
+      <button
+        type="button"
+        class="btn btn-outline btn-sm gap-1.5"
+        @click="mobileFiltersOpen = !mobileFiltersOpen"
+      >
+        <span class="material-symbols-outlined text-[18px]">tune</span>
+        {{ mobileFiltersOpen ? 'Hide Filters' : 'Show Filters' }}
+        <span v-if="activeFilterChips.length > 0" class="badge badge-primary badge-xs">
+          {{ activeFilterChips.length }}
+        </span>
+      </button>
 
-            <fieldset class="fieldset mt-4">
-              <legend class="fieldset-legend">Price range</legend>
-              <div class="grid grid-cols-2 gap-3">
-                <label class="form-control">
-                  <span class="label-text mb-1 block">Minimum</span>
-                  <input
-                    v-model.number="minimumPrice"
-                    type="number"
-                    class="input input-bordered w-full"
-                    :min="actualPriceBounds.min"
-                    :max="maximumPrice"
-                  />
-                </label>
-                <label class="form-control">
-                  <span class="label-text mb-1 block">Maximum</span>
-                  <input
-                    v-model.number="maximumPrice"
-                    type="number"
-                    class="input input-bordered w-full"
-                    :min="minimumPrice"
-                    :max="actualPriceBounds.max"
-                  />
-                </label>
-              </div>
-              <div
-                class="dual-range"
-                role="group"
-                aria-label="Adjust minimum and maximum price"
-                :style="priceRangeStyle"
-              >
-                <div class="dual-range__rail bg-base-content/10"></div>
-                <div class="dual-range__track-wrap">
-                    <div class="dual-range__track bg-primary"></div>
-                </div>
+      <select v-model="sortBy" class="select select-bordered select-sm" aria-label="Sort results">
+        <option value="newest">Sort: Newest</option>
+        <option value="rating">Sort: Highest rated</option>
+        <option value="price-asc">Sort: Price low to high</option>
+        <option value="price-desc">Sort: Price high to low</option>
+      </select>
+    </div>
+
+    <!-- Main Layout: Sidebar Filters + Results -->
+    <div class="grid grid-cols-1 lg:grid-cols-[18.5rem_minmax(0,1fr)] gap-6">
+      <aside
+        class="card bg-base-100 border border-base-300 shadow-sm h-fit lg:sticky lg:top-20"
+        :class="mobileFiltersOpen ? 'block' : 'hidden lg:block'"
+      >
+        <div class="card-body p-5 gap-4">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="card-title text-lg">Filters</h2>
+            <button
+              v-if="activeFilterChips.length > 0"
+              type="button"
+              class="btn btn-ghost btn-xs text-primary"
+              @click="resetFilters"
+            >
+              Reset all
+            </button>
+          </div>
+
+          <!-- Dual-Range Price Slider -->
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend text-xs uppercase tracking-wide text-base-content/65">
+              Price range (PHP)
+            </legend>
+            <div class="grid grid-cols-2 gap-2.5">
+              <label class="form-control">
+                <span class="label-text text-xs mb-1 block">Minimum</span>
                 <input
                   v-model.number="minimumPrice"
-                  type="range"
-                  class="dual-range__input"
+                  type="number"
+                  class="input input-bordered input-sm w-full"
                   :min="actualPriceBounds.min"
-                  :max="actualPriceBounds.max"
-                  :aria-valuemin="actualPriceBounds.min"
-                  :aria-valuemax="maximumPrice"
-                  aria-label="Minimum price"
+                  :max="maximumPrice"
+                  @change="handleMinPriceInput"
                 />
+              </label>
+              <label class="form-control">
+                <span class="label-text text-xs mb-1 block">Maximum</span>
                 <input
                   v-model.number="maximumPrice"
-                  type="range"
-                  class="dual-range__input dual-range__input--top"
-                  :min="actualPriceBounds.min"
+                  type="number"
+                  class="input input-bordered input-sm w-full"
+                  :min="minimumPrice"
                   :max="actualPriceBounds.max"
-                  :aria-valuemin="minimumPrice"
-                  :aria-valuemax="actualPriceBounds.max"
-                  aria-label="Maximum price"
+                  @change="handleMaxPriceInput"
                 />
-              </div>
-              <div class="flex justify-between text-xs text-base-content/60">
-                <span>₱{{ actualPriceBounds.min.toLocaleString() }}</span>
-                <span>₱{{ actualPriceBounds.max.toLocaleString() }}</span>
-            </div>
-            </fieldset>
-
-            <fieldset class="fieldset mt-2">
-              <legend class="fieldset-legend">Service & availability</legend>
-              <label class="label cursor-pointer justify-start gap-3">
-                <input v-model="freeQuoteOnly" type="checkbox" class="checkbox checkbox-primary checkbox-sm" />
-                <span>Free quote available</span>
               </label>
-            </fieldset>
+            </div>
 
-            <fieldset v-if="credentialOptions.length" class="fieldset mt-2">
-              <legend class="fieldset-legend">Credentials & verification</legend>
+            <div
+              class="dual-range"
+              role="group"
+              aria-label="Adjust minimum and maximum price"
+              :style="priceRangeStyle"
+            >
+              <div class="dual-range__rail bg-base-content/15"></div>
+              <div class="dual-range__track-wrap">
+                <div class="dual-range__track bg-primary"></div>
+              </div>
+              <input
+                v-model.number="minimumPrice"
+                type="range"
+                class="dual-range__input"
+                :class="{ 'dual-range__input--front': minThumbInFront }"
+                :min="actualPriceBounds.min"
+                :max="actualPriceBounds.max"
+                aria-label="Minimum price"
+                @input="handleMinPriceInput"
+              />
+              <input
+                v-model.number="maximumPrice"
+                type="range"
+                class="dual-range__input"
+                :min="actualPriceBounds.min"
+                :max="actualPriceBounds.max"
+                aria-label="Maximum price"
+                @input="handleMaxPriceInput"
+              />
+            </div>
+
+            <div class="flex justify-between text-xs text-base-content/60">
+              <span>₱{{ actualPriceBounds.min.toLocaleString() }}</span>
+              <span>₱{{ actualPriceBounds.max.toLocaleString() }}</span>
+            </div>
+          </fieldset>
+
+          <!-- Trust & Availability -->
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend text-xs uppercase tracking-wide text-base-content/65">
+              Trust & availability
+            </legend>
+            <label class="label cursor-pointer justify-start gap-3 py-1">
+              <input
+                v-model="verifiedOnly"
+                type="checkbox"
+                class="checkbox checkbox-primary checkbox-sm"
+              />
+              <span class="text-sm">Verified seller / credentials</span>
+            </label>
+            <label class="label cursor-pointer justify-start gap-3 py-1">
+              <input
+                v-model="freeQuoteOnly"
+                type="checkbox"
+                class="checkbox checkbox-primary checkbox-sm"
+              />
+              <span class="text-sm">Free quote available</span>
+            </label>
+          </fieldset>
+
+          <!-- Credentials -->
+          <fieldset v-if="credentialOptions.length > 0" class="fieldset">
+            <legend class="fieldset-legend text-xs uppercase tracking-wide text-base-content/65">
+              Credentials
+            </legend>
+            <div class="max-h-48 overflow-y-auto space-y-1 pr-1">
               <label
                 v-for="credential in credentialOptions"
                 :key="credential"
-                class="label cursor-pointer justify-start gap-3"
+                class="label cursor-pointer justify-start gap-3 py-1"
               >
                 <input
                   v-model="selectedCredentials"
@@ -307,28 +631,106 @@ function resetFilters() {
                   class="checkbox checkbox-primary checkbox-sm"
                   :value="credential"
                 />
-                <span>{{ credential }}</span>
+                <span class="text-sm">{{ credential }}</span>
               </label>
-            </fieldset>
-          </div>
-        </aside>
+            </div>
+          </fieldset>
 
-        <div class="min-w-0">
-          <div class="mb-4 flex items-center justify-between">
-            <p class="font-semibold">{{ filteredListings.length }} results</p>
-          </div>
-
-          <div v-if="filteredListings.length" class="grid grid-cols-1 xl:grid-cols-2 gap-5">
-            <ListingCard v-for="listing in filteredListings" :key="listing.id" :listing="listing" />
-          </div>
-          <div v-else class="card bg-base-100 border border-base-300 p-10 text-center">
-            <span class="material-symbols-outlined text-4xl text-base-content/40">search_off</span>
-            <h2 class="mt-3 text-xl font-bold">No listings match these filters</h2>
-            <button type="button" class="btn btn-primary btn-sm mt-4" @click="resetFilters">Clear filters</button>
+          <!-- Save Current Filter Preset (H7) -->
+          <div class="border-t border-base-200 pt-3">
+            <button
+              v-if="!showSavePresetInput"
+              type="button"
+              class="btn btn-outline btn-xs w-full gap-1"
+              @click="showSavePresetInput = true"
+            >
+              <span class="material-symbols-outlined text-[16px]">bookmark_add</span>
+              Save current filter preset
+            </button>
+            <form v-else class="space-y-2" @submit.prevent="handleSavePreset">
+              <input
+                v-model="presetLabelInput"
+                type="text"
+                class="input input-bordered input-xs w-full"
+                placeholder="Name this filter (e.g., Makati Repairs)"
+              />
+              <div class="flex gap-1.5">
+                <button type="submit" class="btn btn-primary btn-xs flex-1">Save</button>
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-xs"
+                  @click="showSavePresetInput = false"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
           </div>
         </div>
+      </aside>
+
+      <!-- Results Column -->
+      <div class="min-w-0 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p class="font-bold text-base">
+              {{ filteredListings.length }}
+              {{ filteredListings.length === 1 ? 'listing' : 'listings' }} found
+            </p>
+            <p class="text-xs text-base-content/60">
+              Showing active posts in {{ selectedLocation }}
+            </p>
+          </div>
+
+          <div class="hidden lg:flex items-center gap-2">
+            <label for="desktop-sort" class="text-xs font-semibold text-base-content/65">Sort by</label>
+            <select
+              id="desktop-sort"
+              v-model="sortBy"
+              class="select select-bordered select-sm"
+            >
+              <option value="newest">Newest first</option>
+              <option value="rating">Highest rated</option>
+              <option value="price-asc">Price: Low to High</option>
+              <option value="price-desc">Price: High to Low</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Active Filter Chips (H1 Status + H3 Easy Undo/Clear) -->
+        <div v-if="activeFilterChips.length > 0" class="flex flex-wrap items-center gap-2">
+          <button
+            v-for="chip in activeFilterChips"
+            :key="chip.key"
+            type="button"
+            class="badge badge-outline gap-1.5 py-3 px-2.5 bg-base-100 hover:badge-error hover:text-error-content cursor-pointer transition"
+            :aria-label="`Remove filter ${chip.label}`"
+            @click="chip.clear"
+          >
+            <span>{{ chip.label }}</span>
+            <span class="material-symbols-outlined text-[14px]">close</span>
+          </button>
+          <button type="button" class="btn btn-ghost btn-xs" @click="resetFilters">
+            Clear all
+          </button>
+        </div>
+
+        <div v-if="filteredListings.length > 0" class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+          <ListingCard v-for="listing in filteredListings" :key="listing.id" :listing="listing" />
+        </div>
+
+        <EmptyState
+          v-else
+          icon="search_off"
+          title="No listings match these filters"
+          description="Try widening your price range, switching location to All Metro Manila, or removing one of the active filter chips."
+          action-label="Reset all filters"
+          @action="resetFilters"
+        >
+          <RouterLink to="/new-listing" class="btn btn-outline btn-sm">Post a listing</RouterLink>
+        </EmptyState>
       </div>
-    </section>
+    </div>
   </div>
 </template>
 
@@ -338,10 +740,9 @@ function resetFilters() {
   --track-height: 5px;
   position: relative;
   height: 26px;
-  margin-top: 4px;
+  margin-top: 6px;
 }
 
-/* Full-width inactive rail */
 .dual-range__rail {
   position: absolute;
   top: 50%;
@@ -352,7 +753,6 @@ function resetFilters() {
   border-radius: 9999px;
 }
 
-/* Inset by half the thumb width so 0%–100% maps to thumb centers */
 .dual-range__track-wrap {
   position: absolute;
   top: 50%;
@@ -365,7 +765,7 @@ function resetFilters() {
 
 .dual-range__track {
   position: absolute;
-  top: 1px;
+  top: 0;
   bottom: 0;
   left: var(--range-start);
   right: calc(100% - var(--range-end));
@@ -377,7 +777,7 @@ function resetFilters() {
   inset: 0;
   width: 100%;
   height: 100%;
-  margin: 0; /* removes default browser range margin */
+  margin: 0;
   padding: 0;
   background: transparent;
   pointer-events: none;
@@ -386,9 +786,8 @@ function resetFilters() {
   z-index: 2;
 }
 
-/* Brings min thumb in front when both thumbs meet near the max end */
 .dual-range__input--front {
-  z-index: 3;
+  z-index: 4;
 }
 
 .dual-range__input::-webkit-slider-runnable-track {

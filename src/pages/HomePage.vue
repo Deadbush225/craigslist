@@ -1,13 +1,22 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import ListingCard from '../components/ListingCard.vue'
-import { categories, listings } from '../data/mockData'
+import SafetyNotice from '../components/SafetyNotice.vue'
+import { categories, metroCities } from '../data/mockData'
+import { useAppStore } from '../stores/useAppStore'
+import type { CategoryName, SavedFilterPreset } from '../types/models'
 
 const router = useRouter()
+const store = useAppStore()
 const homeSearch = ref('')
 
-const popularQueries = [
+const popularQueries: Array<{
+  label: string
+  query: string
+  category: CategoryName
+  subcategory: string
+}> = [
   { label: 'Plumbing', query: 'Plumbing', category: 'Services', subcategory: 'Plumbing' },
   { label: 'Moving Help', query: 'Moving', category: 'Gigs', subcategory: 'Labor' },
   { label: 'Cargo Bikes', query: 'Cargo Bike', category: 'For Sale', subcategory: 'Cargo Bikes' },
@@ -15,14 +24,49 @@ const popularQueries = [
   { label: 'Mid-Century Modern', query: 'Mid-century', category: 'For Sale', subcategory: 'Furniture' },
 ]
 
+const categoryCounts = computed<Record<string, number>>(() => {
+  const counts: Record<string, number> = {}
+  for (const item of store.activeListings.value) {
+    counts[item.category] = (counts[item.category] ?? 0) + 1
+  }
+  return counts
+})
+
+const locationFilteredListings = computed(() => {
+  const city = store.state.selectedCity
+  if (city === 'All Metro Manila') return store.activeListings.value
+  const exact = store.activeListings.value.filter(
+    (item) => item.location.toLowerCase() === city.toLowerCase() || item.location === 'Metro Manila',
+  )
+  return exact.length > 0 ? exact : store.activeListings.value
+})
+
+const featuredListings = computed(() => locationFilteredListings.value.slice(0, 9))
+
+const isShowingFallbackCity = computed(() => {
+  const city = store.state.selectedCity
+  if (city === 'All Metro Manila') return false
+  return !store.activeListings.value.some(
+    (item) => item.location.toLowerCase() === city.toLowerCase(),
+  )
+})
+
 function searchListings() {
+  const q = homeSearch.value.trim()
+  if (q) store.addRecentSearch(q)
   router.push({
     path: '/services',
-    query: homeSearch.value.trim() ? { q: homeSearch.value.trim() } : undefined,
+    query: {
+      ...(q ? { q } : {}),
+      ...(store.state.selectedCity !== 'All Metro Manila'
+        ? { location: store.state.selectedCity }
+        : {}),
+    },
   })
 }
 
 function runPopularQuery(item: (typeof popularQueries)[number]) {
+  store.addRecentSearch(item.query)
   router.push({
     path: '/services',
     query: {
@@ -32,87 +76,227 @@ function runPopularQuery(item: (typeof popularQueries)[number]) {
     },
   })
 }
+
+function applyPreset(preset: SavedFilterPreset) {
+  router.push({
+    path: '/services',
+    query: {
+      ...(preset.category !== 'All' ? { category: preset.category } : {}),
+      ...(preset.location !== 'All Metro Manila' ? { location: preset.location } : {}),
+      ...(preset.maxPrice !== null ? { maxPrice: String(preset.maxPrice) } : {}),
+      ...(preset.freeQuoteOnly ? { freeQuote: 'true' } : {}),
+      ...(preset.verifiedOnly ? { verified: 'true' } : {}),
+    },
+  })
+}
 </script>
 
 <template>
-  <div class="page-shell page-shell--tight">
-    <section class="container hero-directory">
-      <!-- <div class="top-status-bar">
-        <span class="hero-pill">58,240 verified active listings in Metro Manila today</span>
-      </div> -->
-
-      <div class="directory-hero card">
-          <div class="hero-copy">
-              <h1>Search verified contractors, service pros, and local product offers right in your area.</h1>
-          <div class="search-panel">
-            <div class="search-panel__location">
-                <span class="material-symbols-outlined">near_me</span>
-                <div>
-                    <small>Neighborhood</small>
-                    <strong>Makati / BGC (5km)</strong>
-                </div>
-            </div>
-            <div class="search-panel__input">
-              <span class="material-symbols-outlined">search</span>
-              <input
-                v-model="homeSearch"
-                type="text"
-                placeholder="Search furniture, licensed electricians, studio apartments, cargo bikes..."
-                @keyup.enter="searchListings"
-              />
-            </div>
+  <div class="page-container">
+    <!-- Hero Directory Search -->
+    <section
+      class="card border border-base-300 bg-gradient-to-br from-base-100 via-primary/5 to-secondary/10 shadow-sm"
+    >
+      <div class="card-body gap-5 p-6 sm:p-9">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="badge badge-primary badge-soft font-semibold gap-1.5 py-3 px-3">
+            <span class="material-symbols-outlined text-[16px] material-symbols-filled">verified</span>
+            {{ store.activeListings.value.length }} active verified listings in Metro Manila
+          </span>
+          <RouterLink to="/help" class="link link-hover text-xs font-semibold text-base-content/70 inline-flex items-center gap-1">
+            <span class="material-symbols-outlined text-[16px] text-primary">shield</span>
+            Safe local trading guide
+          </RouterLink>
         </div>
-        <button type="button" class="btn btn-primary" @click="searchListings">Find Listings</button>
 
-          <div class="quick-query-row">
-            <span>Popular Queries:</span>
-            <button
-              v-for="item in popularQueries"
-              :key="item.label"
-              type="button"
-              class="query-chip"
-              @click="runPopularQuery(item)"
+        <div class="max-w-3xl space-y-2">
+          <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight">
+            Find trusted local pros, homes, and neighborhood deals.
+          </h1>
+          <p class="text-base text-base-content/70">
+            Browse verified credentials, upfront Philippine Peso pricing, and direct chat—without the clutter.
+          </p>
+        </div>
+
+        <form
+          class="flex flex-col md:flex-row items-stretch gap-2.5 pt-1"
+          @submit.prevent="searchListings"
+        >
+          <label class="input input-bordered flex items-center gap-2 md:w-56 bg-base-100">
+            <span class="material-symbols-outlined text-primary text-[20px]">near_me</span>
+            <select
+              :value="store.state.selectedCity"
+              class="w-full bg-transparent text-sm font-semibold focus:outline-none cursor-pointer"
+              aria-label="Filter by city"
+              @change="store.setSelectedCity(($event.target as HTMLSelectElement).value)"
             >
-              {{ item.label }}
+              <option v-for="city in metroCities" :key="city" :value="city">
+                {{ city }}
+              </option>
+            </select>
+          </label>
+
+          <label class="input input-bordered flex flex-1 items-center gap-2 bg-base-100">
+            <span class="material-symbols-outlined text-base-content/50 text-[20px]">search</span>
+            <input
+              v-model="homeSearch"
+              type="search"
+              class="grow text-sm"
+              placeholder="Search electricians, studio apartments, furniture, cargo bikes..."
+              aria-label="Search listings"
+            />
+          </label>
+
+          <button type="submit" class="btn btn-primary px-6">
+            Find Listings
+          </button>
+        </form>
+
+        <!-- Popular Queries & Saved Presets (H6 / H7) -->
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="font-semibold text-base-content/60">Popular:</span>
+          <button
+            v-for="item in popularQueries"
+            :key="item.label"
+            type="button"
+            class="btn btn-xs btn-ghost border border-base-300 bg-base-100/80 rounded-full font-medium"
+            @click="runPopularQuery(item)"
+          >
+            {{ item.label }}
+          </button>
+
+          <template v-if="store.state.savedFilterPresets.length > 0">
+            <span class="mx-1 text-base-content/30">|</span>
+            <span class="font-semibold text-base-content/60">Saved filters:</span>
+            <button
+              v-for="preset in store.state.savedFilterPresets.slice(0, 2)"
+              :key="preset.id"
+              type="button"
+              class="btn btn-xs btn-primary btn-soft rounded-full gap-1"
+              @click="applyPreset(preset)"
+            >
+              <span class="material-symbols-outlined text-[14px]">bookmark</span>
+              {{ preset.label }}
             </button>
-          </div>
+          </template>
         </div>
       </div>
     </section>
 
-    <section class="container section-block">
-      <div class="section-heading">
+    <!-- Categories Grid with Live Counts (H1 / H6) -->
+    <section class="space-y-4">
+      <div class="flex items-end justify-between gap-4">
         <div>
-          <h2>Explore Metro Manila by Category</h2>
+          <h2 class="text-2xl font-bold tracking-tight">Explore by Category</h2>
+          <p class="text-sm text-base-content/65">Jump directly into a section with clear subcategories.</p>
         </div>
+        <RouterLink to="/services" class="btn btn-ghost btn-sm gap-1">
+          View all
+          <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+        </RouterLink>
       </div>
 
-      <div class="category-grid">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         <RouterLink
           v-for="category in categories"
           :key="category.name"
           :to="{ path: '/services', query: { category: category.name } }"
-          class="category-card"
+          class="card bg-base-100 border border-base-300/80 shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
         >
-            <div class="category-header">
-                <span class="category-icon material-symbols-outlined">{{ category.icon }}</span>
-                <div class="category-title">
-                    <strong>{{ category.name }}</strong>
-                    <small>{{ category.description }}</small>
-                </div>
+          <div class="card-body flex-row items-center gap-3.5 p-4">
+            <div
+              class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"
+            >
+              <span class="material-symbols-outlined text-2xl">{{ category.icon }}</span>
             </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-2">
+                <strong class="text-base truncate">{{ category.name }}</strong>
+                <span class="badge badge-ghost badge-sm font-semibold">
+                  {{ categoryCounts[category.name] ?? 0 }}
+                </span>
+              </div>
+              <p class="text-xs text-base-content/65 line-clamp-1 mt-0.5">
+                {{ category.description }}
+              </p>
+            </div>
+          </div>
         </RouterLink>
       </div>
     </section>
 
-    <section class="container section-block section-block--alt">
-      <div class="section-heading">
+    <!-- Recently Viewed (H6: Recognition rather than recall) -->
+    <section v-if="store.recentlyViewedListings.value.length > 0" class="space-y-4">
+      <div class="flex items-end justify-between gap-4">
         <div>
-          <h2>Top services near you</h2>
+          <h2 class="text-xl font-bold tracking-tight">Pick up where you left off</h2>
+          <p class="text-sm text-base-content/65">Listings you recently viewed in this browser.</p>
         </div>
+        <RouterLink to="/dashboard" class="btn btn-ghost btn-sm">
+          Saved ({{ store.savedListings.value.length }})
+        </RouterLink>
       </div>
-      <div class="listing-grid">
-        <ListingCard v-for="listing in listings" :key="listing.id" :listing="listing" />
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <RouterLink
+          v-for="item in store.recentlyViewedListings.value.slice(0, 4)"
+          :key="item.id"
+          :to="{ name: 'listing-details', params: { id: String(item.id) } }"
+          class="card bg-base-100 border border-base-300/80 shadow-sm overflow-hidden hover:shadow-md transition"
+        >
+          <figure class="h-32 bg-base-200">
+            <img :src="item.image" :alt="item.title" class="h-full w-full object-cover" loading="lazy" />
+          </figure>
+          <div class="card-body p-3.5 gap-1">
+            <span class="text-[11px] font-semibold uppercase text-base-content/55">
+              {{ item.category }} · {{ item.location }}
+            </span>
+            <h3 class="font-bold text-sm line-clamp-1">{{ item.title }}</h3>
+            <span class="text-sm font-extrabold text-primary">{{ item.price }}</span>
+          </div>
+        </RouterLink>
+      </div>
+    </section>
+
+    <!-- Safety Banner (H5 / H10) -->
+    <SafetyNotice compact />
+
+    <!-- Featured / Top Listings -->
+    <section class="space-y-4">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h2 class="text-2xl font-bold tracking-tight">
+            {{
+              store.state.selectedCity === 'All Metro Manila'
+                ? 'Top listings across Metro Manila'
+                : `Listings near ${store.state.selectedCity}`
+            }}
+          </h2>
+          <p v-if="isShowingFallbackCity" class="text-sm text-warning font-medium mt-0.5">
+            No exact matches in {{ store.state.selectedCity }} yet — showing nearby Metro Manila listings.
+          </p>
+          <p v-else class="text-sm text-base-content/65">
+            Showing {{ featuredListings.length }} of {{ locationFilteredListings.length }} active posts.
+          </p>
+        </div>
+
+        <RouterLink
+          :to="{
+            path: '/services',
+            query:
+              store.state.selectedCity !== 'All Metro Manila'
+                ? { location: store.state.selectedCity }
+                : undefined,
+          }"
+          class="btn btn-outline btn-sm gap-1"
+        >
+          Browse all {{ store.activeListings.value.length }} listings
+          <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+        </RouterLink>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <ListingCard v-for="listing in featuredListings" :key="listing.id" :listing="listing" />
       </div>
     </section>
   </div>
