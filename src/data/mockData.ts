@@ -1,64 +1,32 @@
-export type Category = {
-  name: string
-  icon: string
-  description: string
-}
+import type {
+  Category,
+  CategoryName,
+  ChatMessage,
+  Conversation,
+  Listing,
+  ListingDraft,
+  Provider,
+  SavedFilterPreset,
+  UserAccount,
+} from '../types/models'
 
-export type Listing = {
-  id: number
-  providerId?: number
-  title: string
-  image: string
-  price: string
-  priceValue: number
-  category: string
-  subcategory: string
-  location: string
-  rating: number
-  reviews: number
-  description: string
-  badge: string
-  freeQuote: boolean
-  credentials: string[]
-}
+export type { Category, CategoryName, ChatMessage, Conversation, Listing, Provider, UserAccount }
 
-export type Provider = {
-  id: number
-  name: string
-  role: string
-  city: string
-  rating: number
-  reviews: number
-  responseTime: string
-  completedJobs: number
-  price: string
-  bio: string
-  specialties: string[]
-  image: string
-}
-
-export type ChatMessage = {
-  id: number
-  from: 'me' | 'them'
-  text: string
-  time: string
-}
-
-export type Conversation = {
-  id: number
-  name: string
-  role: string
-  image: string
-  preview: string
-  time: string
-  unread: number
-  category: 'Services' | 'Jobs' | 'Housing' | 'For Sale' | 'Gigs'
-  contextTitle: string
-  listingId?: number
-  providerId?: number
-  online: boolean
-  thread: ChatMessage[]
-}
+export const metroCities: string[] = [
+  'All Metro Manila',
+  'Quezon City',
+  'Makati',
+  'Pasig',
+  'Taguig',
+  'BGC',
+  'Manila',
+  'Mandaluyong',
+  'Pasay',
+  'Marikina',
+  'Alabang',
+  'Las Piñas',
+  'Cavite',
+]
 
 export const categories: Category[] = [
   { name: 'Services', icon: 'home_repair_service', description: 'Repairs, care & professional help' },
@@ -70,8 +38,19 @@ export const categories: Category[] = [
   { name: 'Resumes', icon: 'badge', description: 'Skills and work experience' },
 ]
 
-export const categorySubcategories: Record<string, string[]> = {
-  Services: ['Home Services', 'Electrical', 'Plumbing', 'Cleaning', 'Renovation', 'Automotive', 'Wellness', 'Tech Help', 'Design', 'Events'],
+export const categorySubcategories: Record<CategoryName, string[]> = {
+  Services: [
+    'Home Services',
+    'Electrical',
+    'Plumbing',
+    'Cleaning',
+    'Renovation',
+    'Automotive',
+    'Wellness',
+    'Tech Help',
+    'Design',
+    'Events',
+  ],
   'For Sale': ['Electronics', 'Furniture', 'Appliances', 'Vehicles', 'Clothing', 'Baby & Kids', 'Cargo Bikes'],
   Housing: ['Apartments', 'Rooms', 'Shared Housing', 'Vacation Rentals', 'Office & Commercial'],
   Jobs: ['Administrative', 'Technology', 'Healthcare', 'Sales', 'Education', 'Construction'],
@@ -80,12 +59,69 @@ export const categorySubcategories: Record<string, string[]> = {
   Resumes: ['Administrative', 'Technology', 'Creative', 'Skilled Trades', 'Healthcare'],
 }
 
-export const listings: Listing[] = [
+export const defaultUsers: UserAccount[] = [
+  {
+    id: 101,
+    name: 'Angela Flores',
+    email: 'angela.flores@localmail.ph',
+    phone: '+63 917 555 0142',
+    city: 'Quezon City',
+    role: 'provider',
+    avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=300&q=80',
+    bio: 'Interior stylist and home-improvement coordinator serving Metro Manila.',
+    verified: true,
+    providerId: 1,
+    notifications: {
+      messages: true,
+      listingAlerts: true,
+      safetyTips: true,
+    },
+    privacy: {
+      showPhone: false,
+      showApproximateLocation: true,
+    },
+  },
+  {
+    id: 102,
+    name: 'Alex Rivera',
+    email: 'alex.rivera@localmail.ph',
+    phone: '+63 918 555 0198',
+    city: 'Makati',
+    role: 'buyer',
+    avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=300&q=80',
+    bio: 'Looking for verified local contractors, apartment rentals, and second-hand tech.',
+    verified: true,
+    notifications: {
+      messages: true,
+      listingAlerts: false,
+      safetyTips: true,
+    },
+    privacy: {
+      showPhone: false,
+      showApproximateLocation: true,
+    },
+  },
+]
+
+type RawListing = Omit<Listing, 'status' | 'verified' | 'views' | 'createdAt' | 'ownerId'> & {
+  ownerId?: number
+  verified?: boolean
+  views?: number
+  daysAgo?: number
+}
+
+const rawListings: RawListing[] = [
   {
     id: 1,
     providerId: 1,
+    ownerId: 101,
     title: 'Interior painting & touch-ups',
     image: 'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=900&q=80',
+    gallery: [
+      'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=900&q=80',
+      'https://images.unsplash.com/photo-1484154218962-a197022b5858?auto=format&fit=crop&w=900&q=80',
+      'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=900&q=80',
+    ],
     price: '₱2,400',
     priceValue: 2400,
     category: 'Services',
@@ -97,6 +133,8 @@ export const listings: Listing[] = [
     badge: 'Top rated',
     freeQuote: true,
     credentials: ['TESDA NC-II', 'Tax-compliant', 'Condo work permit ready'],
+    views: 312,
+    daysAgo: 1,
   },
   {
     id: 2,
@@ -114,6 +152,8 @@ export const listings: Listing[] = [
     badge: 'New',
     freeQuote: true,
     credentials: ['Tax-compliant', 'Background checked'],
+    views: 244,
+    daysAgo: 0,
   },
   {
     id: 3,
@@ -131,10 +171,13 @@ export const listings: Listing[] = [
     badge: 'Popular',
     freeQuote: false,
     credentials: ['TESDA NC-II', 'Insurance'],
+    views: 189,
+    daysAgo: 2,
   },
   {
     id: 4,
     providerId: 1,
+    ownerId: 101,
     title: 'Mobile detailing and interior care',
     image: 'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=900&q=80',
     price: '₱3,900',
@@ -148,10 +191,13 @@ export const listings: Listing[] = [
     badge: 'Booked',
     freeQuote: true,
     credentials: ['TESDA NC-II', 'Tax-compliant'],
+    views: 175,
+    daysAgo: 3,
   },
   {
     id: 5,
     providerId: 1,
+    ownerId: 101,
     title: 'Room styling and home staging consultation',
     image: 'https://images.unsplash.com/photo-1484154218962-a197022b5858?auto=format&fit=crop&w=900&q=80',
     price: '₱4,250',
@@ -165,10 +211,13 @@ export const listings: Listing[] = [
     badge: 'On trend',
     freeQuote: true,
     credentials: ['Tax-compliant', 'Insurance'],
+    views: 210,
+    daysAgo: 2,
   },
   {
     id: 6,
     providerId: 1,
+    ownerId: 101,
     title: 'Birthday crew coordination and party setup',
     image: 'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=900&q=80',
     price: '₱5,500',
@@ -182,27 +231,378 @@ export const listings: Listing[] = [
     badge: 'Featured',
     freeQuote: true,
     credentials: ['Tax-compliant', 'Insurance'],
+    views: 162,
+    daysAgo: 4,
   },
-  { id: 7, providerId: 2, title: 'Licensed residential electrical repair', image: 'https://images.unsplash.com/photo-1621905252507-b35492cc74b4?auto=format&fit=crop&w=900&q=80', price: '₱1,800', priceValue: 1800, category: 'Services', subcategory: 'Electrical', location: 'Mandaluyong', rating: 4.9, reviews: 112, description: 'Circuit repair, outlet installation, breaker troubleshooting, and safety inspection.', badge: 'Verified', freeQuote: true, credentials: ['PRC licensed', 'TESDA NC-II', 'Tax-compliant', 'Condo work permit ready'] },
-  { id: 8, providerId: 1, title: 'Pipe repair and plumbing installation', image: 'https://images.unsplash.com/photo-1585704032915-c3400ca199e7?auto=format&fit=crop&w=900&q=80', price: '₱1,200', priceValue: 1200, category: 'Services', subcategory: 'Plumbing', location: 'Pasay', rating: 4.8, reviews: 96, description: 'Leak detection, faucet replacement, toilet repair, and pipe installation.', badge: 'Popular', freeQuote: true, credentials: ['PRC licensed', 'TESDA NC-II', 'Condo work permit ready'] },
-  { id: 9, providerId: 1, title: 'Deep home cleaning crew', image: 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=900&q=80', price: '₱950', priceValue: 950, category: 'Services', subcategory: 'Cleaning', location: 'Marikina', rating: 4.7, reviews: 73, description: 'Kitchen, bathroom, floor, and post-renovation deep cleaning for homes and offices.', badge: 'Available', freeQuote: false, credentials: ['Background checked', 'Tax-compliant'] },
-  { id: 10, providerId: 1, title: 'Bathroom renovation package', image: 'https://images.unsplash.com/photo-1584622781564-1d987f7333c1?auto=format&fit=crop&w=900&q=80', price: '₱38,000', priceValue: 38000, category: 'Services', subcategory: 'Renovation', location: 'Cavite', rating: 4.9, reviews: 38, description: 'Tiling, fixture replacement, waterproofing, and full bathroom finishing.', badge: 'Featured', freeQuote: true, credentials: ['PRC licensed', 'Tax-compliant', 'Insurance', 'Condo work permit ready'] },
-  { id: 11, title: 'Used MacBook Air M2 13-inch', image: 'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=900&q=80', price: '₱42,500', priceValue: 42500, category: 'For Sale', subcategory: 'Electronics', location: 'Manila', rating: 4.8, reviews: 22, description: 'Lightly used laptop with charger and original box. Meetup in Manila or Metro Manila delivery.', badge: 'Verified seller', freeQuote: false, credentials: ['Original receipt', 'Authenticity verified'] },
-  { id: 12, title: 'Solid wood dining table set', image: 'https://images.unsplash.com/photo-1615066390971-03e4e1c36ddf?auto=format&fit=crop&w=900&q=80', price: '₱12,800', priceValue: 12800, category: 'For Sale', subcategory: 'Furniture', location: 'Pasig', rating: 4.6, reviews: 18, description: 'Six-seat solid wood dining set in excellent condition. Buyer may arrange pickup.', badge: 'Good condition', freeQuote: false, credentials: ['Seller verified'] },
-  { id: 13, title: 'Front-load washing machine', image: 'https://images.unsplash.com/photo-1626806787461-102c1bfaaea1?auto=format&fit=crop&w=900&q=80', price: '₱18,500', priceValue: 18500, category: 'For Sale', subcategory: 'Appliances', location: 'Las Piñas', rating: 4.7, reviews: 31, description: 'Fully functional inverter washing machine with remaining service warranty.', badge: 'Warranty', freeQuote: false, credentials: ['Warranty included', 'Original receipt'] },
-  { id: 14, title: 'Toyota Vios 2020 for sale', image: 'https://images.unsplash.com/photo-1549924231-f129b911e442?auto=format&fit=crop&w=900&q=80', price: '₱455,000', priceValue: 455000, category: 'For Sale', subcategory: 'Vehicles', location: 'BGC', rating: 4.9, reviews: 12, description: 'Well-maintained automatic sedan with complete records and clean registration.', badge: 'Clean title', freeQuote: false, credentials: ['Authenticity verified', 'Original receipt'] },
-  { id: 15, title: 'Studio apartment near Ortigas', image: 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=900&q=80', price: '₱22,000/mo', priceValue: 22000, category: 'Housing', subcategory: 'Apartments', location: 'Pasig', rating: 4.8, reviews: 44, description: 'Fully furnished studio with internet, air-conditioning, and 24-hour security.', badge: 'Available now', freeQuote: true, credentials: ['Verified landlord', 'Condo work permit ready', 'Ready for occupancy'] },
-  { id: 16, title: 'Furnished room near UP Diliman', image: 'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=900&q=80', price: '₱8,500/mo', priceValue: 8500, category: 'Housing', subcategory: 'Rooms', location: 'Quezon City', rating: 4.6, reviews: 35, description: 'Private furnished room with utilities and Wi-Fi included in the monthly rent.', badge: 'New listing', freeQuote: false, credentials: ['Verified landlord', 'Ready for occupancy'] },
-  { id: 17, title: 'Executive assistant', image: 'https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=900&q=80', price: '₱35,000/mo', priceValue: 35000, category: 'Jobs', subcategory: 'Administrative', location: 'Makati', rating: 4.7, reviews: 19, description: 'Full-time executive support role for a growing retail operations team.', badge: 'Full-time', freeQuote: false, credentials: ['TESDA NC-II', 'Work permit ready'] },
-  { id: 18, title: 'Junior web developer', image: 'https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=900&q=80', price: '₱45,000/mo', priceValue: 45000, category: 'Jobs', subcategory: 'Technology', location: 'Taguig', rating: 4.9, reviews: 27, description: 'Hybrid Vue and TypeScript role supporting internal business applications.', badge: 'Hybrid', freeQuote: false, credentials: ['Tax-compliant', 'Work permit ready'] },
-  { id: 19, title: 'Weekend community yoga class', image: 'https://images.unsplash.com/photo-1518611012118-696072aa579a?auto=format&fit=crop&w=900&q=80', price: '₱300', priceValue: 300, category: 'Community', subcategory: 'Classes', location: 'BGC', rating: 4.8, reviews: 51, description: 'Beginner-friendly outdoor yoga class open to all fitness levels.', badge: 'Community', freeQuote: false, credentials: ['Verified organizer'] },
-  { id: 20, title: 'Same-day moving helper', image: 'https://images.unsplash.com/photo-1600518464441-9306b1c0bd5c?auto=format&fit=crop&w=900&q=80', price: '₱2,000', priceValue: 2000, category: 'Gigs', subcategory: 'Labor', location: 'Metro Manila', rating: 4.7, reviews: 66, description: 'Two-person moving team available for apartment moves and item transport.', badge: 'Same day', freeQuote: true, credentials: ['TESDA NC-II', 'Background checked'] },
-  { id: 21, title: 'Product photographer for one-day shoot', image: 'https://images.unsplash.com/photo-1452780212940-6f5c0d14d848?auto=format&fit=crop&w=900&q=80', price: '₱8,000', priceValue: 8000, category: 'Gigs', subcategory: 'Creative', location: 'Makati', rating: 4.9, reviews: 33, description: 'Catalog, social media, and ecommerce product photography with basic editing.', badge: 'Portfolio', freeQuote: true, credentials: ['Tax-compliant', 'Work permit ready'] },
-  { id: 23, title: 'Mid-century modern lounge chair', image: 'https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?auto=format&fit=crop&w=900&q=80', price: '₱9,500', priceValue: 9500, category: 'For Sale', subcategory: 'Furniture', location: 'Quezon City', rating: 4.8, reviews: 14, description: 'Authentic-inspired mid-century lounge chair with restored teak legs and premium upholstery.', badge: 'Vintage', freeQuote: false, credentials: ['Seller verified'] },
-  { id: 24, title: 'Electric cargo bike', image: 'https://images.unsplash.com/photo-1571333250630-f0230c320b6d?auto=format&fit=crop&w=900&q=80', price: '₱68,000', priceValue: 68000, category: 'For Sale', subcategory: 'Cargo Bikes', location: 'Mandaluyong', rating: 4.9, reviews: 9, description: 'Electric cargo bike with long-range battery, cargo box, and rear child seat option.', badge: 'Test ride', freeQuote: false, credentials: ['Original receipt', 'Authenticity verified'] },
-  { id: 25, title: '1-bedroom apartment near BGC', image: 'https://images.unsplash.com/photo-1502672023488-70e25813eb80?auto=format&fit=crop&w=900&q=80', price: '₱28,500/mo', priceValue: 28500, category: 'Housing', subcategory: 'Apartments', location: 'Taguig', rating: 4.8, reviews: 39, description: 'Fully furnished 1-bedroom unit with pool access, covered parking, and 24-hour security.', badge: 'Available now', freeQuote: true, credentials: ['Verified landlord', 'Condo work permit ready', 'Ready for occupancy'] },
-  { id: 26, title: 'Experienced nursing aide resume', image: 'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=900&q=80', price: 'Negotiable', priceValue: 0, category: 'Resumes', subcategory: 'Healthcare', location: 'Manila', rating: 4.8, reviews: 21, description: 'Certified nursing aide available for clinic, home care, and part-time shifts.', badge: 'Available', freeQuote: true, credentials: ['PRC licensed', 'TESDA NC-II', 'Background checked'] },
+  {
+    id: 7,
+    providerId: 2,
+    title: 'Licensed residential electrical repair',
+    image: 'https://images.unsplash.com/photo-1621905252507-b35492cc74b4?auto=format&fit=crop&w=900&q=80',
+    price: '₱1,800',
+    priceValue: 1800,
+    category: 'Services',
+    subcategory: 'Electrical',
+    location: 'Mandaluyong',
+    rating: 4.9,
+    reviews: 112,
+    description: 'Circuit repair, outlet installation, breaker troubleshooting, and safety inspection.',
+    badge: 'Verified',
+    freeQuote: true,
+    credentials: ['PRC licensed', 'TESDA NC-II', 'Tax-compliant', 'Condo work permit ready'],
+    views: 298,
+    daysAgo: 1,
+  },
+  {
+    id: 8,
+    providerId: 1,
+    ownerId: 101,
+    title: 'Pipe repair and plumbing installation',
+    image: 'https://images.unsplash.com/photo-1585704032915-c3400ca199e7?auto=format&fit=crop&w=900&q=80',
+    price: '₱1,200',
+    priceValue: 1200,
+    category: 'Services',
+    subcategory: 'Plumbing',
+    location: 'Pasay',
+    rating: 4.8,
+    reviews: 96,
+    description: 'Leak detection, faucet replacement, toilet repair, and pipe installation.',
+    badge: 'Popular',
+    freeQuote: true,
+    credentials: ['PRC licensed', 'TESDA NC-II', 'Condo work permit ready'],
+    views: 267,
+    daysAgo: 1,
+  },
+  {
+    id: 9,
+    providerId: 1,
+    ownerId: 101,
+    title: 'Deep home cleaning crew',
+    image: 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=900&q=80',
+    price: '₱950',
+    priceValue: 950,
+    category: 'Services',
+    subcategory: 'Cleaning',
+    location: 'Marikina',
+    rating: 4.7,
+    reviews: 73,
+    description: 'Kitchen, bathroom, floor, and post-renovation deep cleaning for homes and offices.',
+    badge: 'Available',
+    freeQuote: false,
+    credentials: ['Background checked', 'Tax-compliant'],
+    views: 154,
+    daysAgo: 5,
+  },
+  {
+    id: 10,
+    providerId: 1,
+    ownerId: 101,
+    title: 'Bathroom renovation package',
+    image: 'https://images.unsplash.com/photo-1584622781564-1d987f7333c1?auto=format&fit=crop&w=900&q=80',
+    price: '₱38,000',
+    priceValue: 38000,
+    category: 'Services',
+    subcategory: 'Renovation',
+    location: 'Cavite',
+    rating: 4.9,
+    reviews: 38,
+    description: 'Tiling, fixture replacement, waterproofing, and full bathroom finishing.',
+    badge: 'Featured',
+    freeQuote: true,
+    credentials: ['PRC licensed', 'Tax-compliant', 'Insurance', 'Condo work permit ready'],
+    views: 141,
+    daysAgo: 6,
+  },
+  {
+    id: 11,
+    ownerId: 102,
+    title: 'Used MacBook Air M2 13-inch',
+    image: 'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=900&q=80',
+    price: '₱42,500',
+    priceValue: 42500,
+    category: 'For Sale',
+    subcategory: 'Electronics',
+    location: 'Manila',
+    rating: 4.8,
+    reviews: 22,
+    description: 'Lightly used laptop with charger and original box. Meetup in Manila or Metro Manila delivery.',
+    badge: 'Verified seller',
+    freeQuote: false,
+    credentials: ['Original receipt', 'Authenticity verified'],
+    views: 420,
+    daysAgo: 0,
+  },
+  {
+    id: 12,
+    title: 'Solid wood dining table set',
+    image: 'https://images.unsplash.com/photo-1615066390971-03e4e1c36ddf?auto=format&fit=crop&w=900&q=80',
+    price: '₱12,800',
+    priceValue: 12800,
+    category: 'For Sale',
+    subcategory: 'Furniture',
+    location: 'Pasig',
+    rating: 4.6,
+    reviews: 18,
+    description: 'Six-seat solid wood dining set in excellent condition. Buyer may arrange pickup.',
+    badge: 'Good condition',
+    freeQuote: false,
+    credentials: ['Seller verified'],
+    views: 132,
+    daysAgo: 3,
+  },
+  {
+    id: 13,
+    title: 'Front-load washing machine',
+    image: 'https://images.unsplash.com/photo-1626806787461-102c1bfaaea1?auto=format&fit=crop&w=900&q=80',
+    price: '₱18,500',
+    priceValue: 18500,
+    category: 'For Sale',
+    subcategory: 'Appliances',
+    location: 'Las Piñas',
+    rating: 4.7,
+    reviews: 31,
+    description: 'Fully functional inverter washing machine with remaining service warranty.',
+    badge: 'Warranty',
+    freeQuote: false,
+    credentials: ['Warranty included', 'Original receipt'],
+    views: 118,
+    daysAgo: 4,
+  },
+  {
+    id: 14,
+    title: 'Toyota Vios 2020 for sale',
+    image: 'https://images.unsplash.com/photo-1549924231-f129b911e442?auto=format&fit=crop&w=900&q=80',
+    price: '₱455,000',
+    priceValue: 455000,
+    category: 'For Sale',
+    subcategory: 'Vehicles',
+    location: 'BGC',
+    rating: 4.9,
+    reviews: 12,
+    description: 'Well-maintained automatic sedan with complete records and clean registration.',
+    badge: 'Clean title',
+    freeQuote: false,
+    credentials: ['Authenticity verified', 'Original receipt'],
+    views: 512,
+    daysAgo: 2,
+  },
+  {
+    id: 15,
+    title: 'Studio apartment near Ortigas',
+    image: 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=900&q=80',
+    price: '₱22,000/mo',
+    priceValue: 22000,
+    category: 'Housing',
+    subcategory: 'Apartments',
+    location: 'Pasig',
+    rating: 4.8,
+    reviews: 44,
+    description: 'Fully furnished studio with internet, air-conditioning, and 24-hour security.',
+    badge: 'Available now',
+    freeQuote: true,
+    credentials: ['Verified landlord', 'Condo work permit ready', 'Ready for occupancy'],
+    views: 389,
+    daysAgo: 1,
+  },
+  {
+    id: 16,
+    title: 'Furnished room near UP Diliman',
+    image: 'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=900&q=80',
+    price: '₱8,500/mo',
+    priceValue: 8500,
+    category: 'Housing',
+    subcategory: 'Rooms',
+    location: 'Quezon City',
+    rating: 4.6,
+    reviews: 35,
+    description: 'Private furnished room with utilities and Wi-Fi included in the monthly rent.',
+    badge: 'New listing',
+    freeQuote: false,
+    credentials: ['Verified landlord', 'Ready for occupancy'],
+    views: 274,
+    daysAgo: 0,
+  },
+  {
+    id: 17,
+    title: 'Executive assistant',
+    image: 'https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=900&q=80',
+    price: '₱35,000/mo',
+    priceValue: 35000,
+    category: 'Jobs',
+    subcategory: 'Administrative',
+    location: 'Makati',
+    rating: 4.7,
+    reviews: 19,
+    description: 'Full-time executive support role for a growing retail operations team.',
+    badge: 'Full-time',
+    freeQuote: false,
+    credentials: ['TESDA NC-II', 'Work permit ready'],
+    views: 205,
+    daysAgo: 2,
+  },
+  {
+    id: 18,
+    providerId: 2,
+    title: 'Junior web developer',
+    image: 'https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=900&q=80',
+    price: '₱45,000/mo',
+    priceValue: 45000,
+    category: 'Jobs',
+    subcategory: 'Technology',
+    location: 'Taguig',
+    rating: 4.9,
+    reviews: 27,
+    description: 'Hybrid Vue and TypeScript role supporting internal business applications.',
+    badge: 'Hybrid',
+    freeQuote: false,
+    credentials: ['Tax-compliant', 'Work permit ready'],
+    views: 465,
+    daysAgo: 1,
+  },
+  {
+    id: 19,
+    providerId: 3,
+    title: 'Weekend community yoga class',
+    image: 'https://images.unsplash.com/photo-1518611012118-696072aa579a?auto=format&fit=crop&w=900&q=80',
+    price: '₱300',
+    priceValue: 300,
+    category: 'Community',
+    subcategory: 'Classes',
+    location: 'BGC',
+    rating: 4.8,
+    reviews: 51,
+    description: 'Beginner-friendly outdoor yoga class open to all fitness levels.',
+    badge: 'Community',
+    freeQuote: false,
+    credentials: ['Verified organizer'],
+    views: 193,
+    daysAgo: 3,
+  },
+  {
+    id: 20,
+    title: 'Same-day moving helper',
+    image: 'https://images.unsplash.com/photo-1600518464441-9306b1c0bd5c?auto=format&fit=crop&w=900&q=80',
+    price: '₱2,000',
+    priceValue: 2000,
+    category: 'Gigs',
+    subcategory: 'Labor',
+    location: 'Metro Manila',
+    rating: 4.7,
+    reviews: 66,
+    description: 'Two-person moving team available for apartment moves and item transport.',
+    badge: 'Same day',
+    freeQuote: true,
+    credentials: ['TESDA NC-II', 'Background checked'],
+    views: 221,
+    daysAgo: 1,
+  },
+  {
+    id: 21,
+    title: 'Product photographer for one-day shoot',
+    image: 'https://images.unsplash.com/photo-1452780212940-6f5c0d14d848?auto=format&fit=crop&w=900&q=80',
+    price: '₱8,000',
+    priceValue: 8000,
+    category: 'Gigs',
+    subcategory: 'Creative',
+    location: 'Makati',
+    rating: 4.9,
+    reviews: 33,
+    description: 'Catalog, social media, and ecommerce product photography with basic editing.',
+    badge: 'Portfolio',
+    freeQuote: true,
+    credentials: ['Tax-compliant', 'Work permit ready'],
+    views: 147,
+    daysAgo: 4,
+  },
+  {
+    id: 23,
+    ownerId: 102,
+    title: 'Mid-century modern lounge chair',
+    image: 'https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?auto=format&fit=crop&w=900&q=80',
+    price: '₱9,500',
+    priceValue: 9500,
+    category: 'For Sale',
+    subcategory: 'Furniture',
+    location: 'Quezon City',
+    rating: 4.8,
+    reviews: 14,
+    description: 'Authentic-inspired mid-century lounge chair with restored teak legs and premium upholstery.',
+    badge: 'Vintage',
+    freeQuote: false,
+    credentials: ['Seller verified'],
+    views: 164,
+    daysAgo: 2,
+  },
+  {
+    id: 24,
+    title: 'Electric cargo bike',
+    image: 'https://images.unsplash.com/photo-1571333250630-f0230c320b6d?auto=format&fit=crop&w=900&q=80',
+    price: '₱68,000',
+    priceValue: 68000,
+    category: 'For Sale',
+    subcategory: 'Cargo Bikes',
+    location: 'Mandaluyong',
+    rating: 4.9,
+    reviews: 9,
+    description: 'Electric cargo bike with long-range battery, cargo box, and rear child seat option.',
+    badge: 'Test ride',
+    freeQuote: false,
+    credentials: ['Original receipt', 'Authenticity verified'],
+    views: 188,
+    daysAgo: 5,
+  },
+  {
+    id: 25,
+    title: '1-bedroom apartment near BGC',
+    image: 'https://images.unsplash.com/photo-1502672023488-70e25813eb80?auto=format&fit=crop&w=900&q=80',
+    price: '₱28,500/mo',
+    priceValue: 28500,
+    category: 'Housing',
+    subcategory: 'Apartments',
+    location: 'Taguig',
+    rating: 4.8,
+    reviews: 39,
+    description: 'Fully furnished 1-bedroom unit with pool access, covered parking, and 24-hour security.',
+    badge: 'Available now',
+    freeQuote: true,
+    credentials: ['Verified landlord', 'Condo work permit ready', 'Ready for occupancy'],
+    views: 342,
+    daysAgo: 1,
+  },
+  {
+    id: 26,
+    title: 'Experienced nursing aide resume',
+    image: 'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=900&q=80',
+    price: 'Negotiable',
+    priceValue: 0,
+    category: 'Resumes',
+    subcategory: 'Healthcare',
+    location: 'Manila',
+    rating: 4.8,
+    reviews: 21,
+    description: 'Certified nursing aide available for clinic, home care, and part-time shifts.',
+    badge: 'Available',
+    freeQuote: true,
+    credentials: ['PRC licensed', 'TESDA NC-II', 'Background checked'],
+    views: 129,
+    daysAgo: 3,
+  },
 ]
+
+function isoDaysAgo(days: number): string {
+  const d = new Date()
+  d.setDate(d.getDate() - days)
+  return d.toISOString()
+}
+
+export const listings: Listing[] = rawListings.map(({ daysAgo = 2, ...item }) => ({
+  ...item,
+  status: 'active',
+  verified: item.verified ?? item.credentials.length > 0,
+  views: item.views ?? 100,
+  createdAt: isoDaysAgo(daysAgo),
+  gallery: item.gallery ?? [item.image],
+}))
 
 export const providers: Provider[] = [
   {
@@ -217,8 +617,9 @@ export const providers: Provider[] = [
     price: 'From ₱1,800',
     bio: 'Helps homeowners refresh small spaces with modern styling and practical organizing.',
     specialties: ['Room styling', 'DIY advice', 'Color planning'],
-    image:
-      'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=900&q=80',
+    image: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=900&q=80',
+    verified: true,
+    memberSince: '2022',
   },
   {
     id: 2,
@@ -232,8 +633,9 @@ export const providers: Provider[] = [
     price: 'From ₱4,500',
     bio: 'Builds clean, conversion-focused pages for local businesses and founders.',
     specialties: ['Landing page design', 'Brand refresh', 'UI cleanup'],
-    image:
-      'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=900&q=80',
+    image: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=900&q=80',
+    verified: true,
+    memberSince: '2023',
   },
   {
     id: 3,
@@ -247,8 +649,9 @@ export const providers: Provider[] = [
     price: 'From ₱1,200',
     bio: 'Supports stress reduction and movement routines designed around busy work schedules.',
     specialties: ['Yoga', 'Mobility', 'Recovery'],
-    image:
-      'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=900&q=80',
+    image: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=900&q=80',
+    verified: true,
+    memberSince: '2024',
   },
 ]
 
@@ -271,6 +674,7 @@ export const messages: Conversation[] = [
     category: 'Services',
     contextTitle: 'Interior painting & touch-ups',
     listingId: 1,
+    providerId: 1,
     online: true,
     thread: [
       { id: 1, from: 'them', text: 'Hi! I saw your painting listing. Can you tell me about your turnaround time?', time: '9:18 AM' },
@@ -289,6 +693,7 @@ export const messages: Conversation[] = [
     category: 'Services',
     contextTitle: 'Pipe repair and plumbing installation',
     listingId: 8,
+    providerId: 1,
     online: false,
     thread: [
       { id: 1, from: 'me', text: 'Hello, Rico. I reviewed the pipe leak details you shared.', time: '10:02 AM' },
@@ -306,6 +711,7 @@ export const messages: Conversation[] = [
     category: 'Services',
     contextTitle: 'Room styling and home staging',
     listingId: 5,
+    providerId: 1,
     online: true,
     thread: [
       { id: 1, from: 'them', text: 'The home staging mockups look great. Can we add warm lighting to the living room?', time: 'Yesterday, 4:32 PM' },
@@ -323,6 +729,7 @@ export const messages: Conversation[] = [
     category: 'Jobs',
     contextTitle: 'Junior web developer',
     listingId: 18,
+    providerId: 2,
     online: true,
     thread: [
       { id: 1, from: 'them', text: 'Thanks for applying for our Junior Web Developer position.', time: '11:20 AM' },
@@ -346,5 +753,40 @@ export const messages: Conversation[] = [
       { id: 1, from: 'them', text: 'Please send your executive assistant portfolio and earliest start date.', time: 'Yesterday, 1:05 PM' },
       { id: 2, from: 'me', text: 'I have attached the requested experience summary. I can start in two weeks.', time: 'Yesterday, 1:18 PM' },
     ],
+  },
+]
+
+export const emptyListingDraft: ListingDraft = {
+  title: '',
+  category: 'Services',
+  subcategory: 'Home Services',
+  location: 'Quezon City',
+  priceValue: null,
+  priceUnit: 'flat',
+  description: '',
+  image: '',
+  freeQuote: true,
+  credentials: [],
+  savedAt: null,
+}
+
+export const defaultFilterPresets: SavedFilterPreset[] = [
+  {
+    id: 'preset-verified-services',
+    label: 'Verified Services under ₱5k',
+    category: 'Services',
+    location: 'All Metro Manila',
+    maxPrice: 5000,
+    freeQuoteOnly: true,
+    verifiedOnly: true,
+  },
+  {
+    id: 'preset-bgc-housing',
+    label: 'Housing in Taguig / Pasig',
+    category: 'Housing',
+    location: 'All Metro Manila',
+    maxPrice: 30000,
+    freeQuoteOnly: false,
+    verifiedOnly: true,
   },
 ]

@@ -1,0 +1,709 @@
+import { computed, reactive, ref, watch } from 'vue'
+import {
+  defaultFilterPresets,
+  defaultUsers,
+  emptyListingDraft,
+  listings as seedListings,
+  messages as seedConversations,
+  providers as seedProviders,
+} from '../data/mockData'
+import type {
+  CategoryName,
+  ConfirmOptions,
+  Conversation,
+  Listing,
+  ListingDraft,
+  ListingStatus,
+  PersistedAppState,
+  Provider,
+  SafetyReport,
+  SavedFilterPreset,
+  ToastItem,
+  ToastType,
+  UserAccount,
+} from '../types/models'
+
+const STORAGE_KEY = 'craigslist_hci_state_v1'
+const STATE_VERSION = 1
+
+function deepClone<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T
+}
+
+function createInitialState(): PersistedAppState {
+  return {
+    version: STATE_VERSION,
+    currentUserId: defaultUsers[0]?.id ?? null,
+    users: deepClone(defaultUsers),
+    selectedCity: 'All Metro Manila',
+    listings: deepClone(seedListings),
+    providers: deepClone(seedProviders),
+    conversations: deepClone(seedConversations),
+    savedListingIds: [1, 11, 15],
+    recentlyViewedIds: [1, 2, 15],
+    recentSearches: ['electrical repair', 'studio apartment', 'macbook'],
+    savedFilterPresets: deepClone(defaultFilterPresets),
+    listingDraft: deepClone(emptyListingDraft),
+    reports: [],
+    lastSavedAt: null,
+  }
+}
+
+function loadStateFromStorage(): PersistedAppState {
+  const fallback = createInitialState()
+  if (typeof window === 'undefined') return fallback
+
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY)
+    if (!raw) return fallback
+
+    const parsed = JSON.parse(raw) as Partial<PersistedAppState>
+    if (parsed.version !== STATE_VERSION) return fallback
+
+    return {
+      ...fallback,
+      ...parsed,
+      listingDraft: {
+        ...fallback.listingDraft,
+        ...(parsed.listingDraft ?? {}),
+      },
+    }
+  } catch {
+    return fallback
+  }
+}
+
+const state = reactive<PersistedAppState>(loadStateFromStorage())
+
+// Transient UI feedback state (not persisted to localStorage)
+const toasts = ref<ToastItem[]>([])
+let nextToastId = 1
+
+const confirmState = reactive<{
+  open: boolean
+  options: ConfirmOptions
+  resolve: ((result: boolean) => void) | null
+}>({
+  open: false,
+  options: {
+    title: '',
+    message: '',
+    confirmText: 'Confirm',
+    cancelText: 'Cancel',
+    tone: 'primary',
+  },
+  resolve: null,
+})
+
+// Persist state changes to localStorage with safe error handling (H9)
+let persistTimer: number | null = null
+let suppressPersist = false
+
+function flushStateToStorage() {
+  if (typeof window === 'undefined' || suppressPersist) return
+  try {
+    state.lastSavedAt = new Date().toISOString()
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+  } catch {
+    showToast({
+      message: 'Browser storage is full. Try clearing old demo data or using smaller images.',
+      type: 'error',
+    })
+  }
+}
+
+watch(
+  () => state,
+  () => {
+    if (suppressPersist || typeof window === 'undefined') return
+    if (persistTimer !== null) window.clearTimeout(persistTimer)
+    persistTimer = window.setTimeout(flushStateToStorage, 120)
+  },
+  { deep: true },
+)
+
+function showToast(options: {
+  message: string
+  type?: ToastType
+  actionLabel?: string
+  onAction?: () => void
+  duration?: number
+}) {
+  const id = nextToastId++
+  toasts.value.push({
+    id,
+    message: options.message,
+    type: options.type ?? 'info',
+    actionLabel: options.actionLabel,
+    onAction: options.onAction,
+  })
+
+  const duration = options.duration ?? (options.onAction ? 5500 : 3500)
+  if (typeof window !== 'undefined') {
+    window.setTimeout(() => dismissToast(id), duration)
+  }
+}
+
+function dismissToast(id: number) {
+  toasts.value = toasts.value.filter((t) => t.id !== id)
+}
+
+function askConfirm(options: ConfirmOptions): Promise<boolean> {
+  return new Promise((resolve) => {
+    confirmState.options = {
+      confirmText: 'Confirm',
+      cancelText: 'Cancel',
+      tone: 'primary',
+      ...options,
+    }
+    confirmState.resolve = resolve
+    confirmState.open = true
+  })
+}
+
+function resolveConfirm(accepted: boolean) {
+  const resolver = confirmState.resolve
+  confirmState.open = false
+  confirmState.resolve = null
+  if (resolver) resolver(accepted)
+}
+
+function formatPriceLabel(priceValue: number, unit: ListingDraft['priceUnit']): string {
+  if (unit === 'negotiable' || priceValue <= 0) return 'Negotiable'
+  const formatted = `₱${Math.round(priceValue).toLocaleString('en-PH')}`
+  if (unit === '/h') return `${formatted}/h`
+  if (unit === '/mo') return `${formatted}/mo`
+  return formatted
+}
+
+function currentTimeLabel(): string {
+  return new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+}
+
+export function useAppStore() {
+  const currentUser = computed<UserAccount | null>(
+    () => state.users.find((u) => u.id === state.currentUserId) ?? null,
+  )
+
+  const isAuthenticated = computed(() => currentUser.value !== null)
+
+  const activeListings = computed(() =>
+    state.listings.filter((item) => item.status === 'active'),
+  )
+
+  const myListings = computed(() => {
+    if (!currentUser.value) return []
+    return state.listings.filter(
+      (item) =>
+        item.ownerId === currentUser.value!.id ||
+        (currentUser.value!.providerId !== undefined &&
+          item.providerId === currentUser.value!.providerId),
+    )
+  })
+
+  const savedListings = computed(() =>
+    state.savedListingIds
+      .map((id) => state.listings.find((item) => item.id === id))
+      .filter((item): item is Listing => Boolean(item)),
+  )
+
+  const recentlyViewedListings = computed(() =>
+    state.recentlyViewedIds
+      .map((id) => state.listings.find((item) => item.id === id))
+      .filter((item): item is Listing => Boolean(item)),
+  )
+
+  const totalUnreadMessages = computed(() =>
+    state.conversations.reduce((sum, conv) => sum + (conv.blocked ? 0 : conv.unread), 0),
+  )
+
+  const hasSavedDraft = computed(() =>
+    Boolean(
+      state.listingDraft.title.trim() ||
+        state.listingDraft.description.trim() ||
+        state.listingDraft.priceValue !== null,
+    ),
+  )
+
+  function getListingById(id: number): Listing | undefined {
+    return state.listings.find((l) => l.id === id)
+  }
+
+  function getProviderById(id: number): Provider | undefined {
+    return state.providers.find((p) => p.id === id)
+  }
+
+  function isListingSaved(id: number): boolean {
+    return state.savedListingIds.includes(id)
+  }
+
+  // Location
+  function setSelectedCity(city: string) {
+    state.selectedCity = city
+    showToast({ message: `Location set to ${city}`, type: 'info' })
+  }
+
+  // Auth & Demo Personas
+  function switchDemoUser(userId: number | null) {
+    state.currentUserId = userId
+    if (userId === null) {
+      showToast({ message: 'Switched to Guest browsing mode', type: 'info' })
+      return
+    }
+    const target = state.users.find((u) => u.id === userId)
+    if (target) {
+      showToast({ message: `Signed in as ${target.name} (${target.role})`, type: 'success' })
+    }
+  }
+
+  function login(email: string): { ok: boolean; error?: string } {
+    const normalized = email.trim().toLowerCase()
+    const match = state.users.find((u) => u.email.toLowerCase() === normalized)
+    if (!match) {
+      return {
+        ok: false,
+        error: 'No account found with that email. Try a demo account below or create a new one.',
+      }
+    }
+    state.currentUserId = match.id
+    showToast({ message: `Welcome back, ${match.name}`, type: 'success' })
+    return { ok: true }
+  }
+
+  function register(payload: {
+    name: string
+    email: string
+    city: string
+    role: 'provider' | 'buyer'
+  }): { ok: boolean; error?: string } {
+    const normalizedEmail = payload.email.trim().toLowerCase()
+    if (state.users.some((u) => u.email.toLowerCase() === normalizedEmail)) {
+      return { ok: false, error: 'An account with this email already exists. Try signing in instead.' }
+    }
+
+    const nextId = Math.max(100, ...state.users.map((u) => u.id)) + 1
+    let newProviderId: number | undefined
+
+    if (payload.role === 'provider') {
+      newProviderId = Math.max(0, ...state.providers.map((p) => p.id)) + 1
+      state.providers.push({
+        id: newProviderId,
+        name: payload.name.trim(),
+        role: 'Local service provider',
+        city: payload.city || 'Quezon City',
+        rating: 5.0,
+        reviews: 0,
+        responseTime: 'Usually replies in 1 hour',
+        completedJobs: 0,
+        price: 'Flexible rates',
+        bio: 'New local member on Craigslist HCI.',
+        specialties: ['Local Services'],
+        image: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=300&q=80',
+        verified: false,
+        memberSince: String(new Date().getFullYear()),
+      })
+    }
+
+    const newUser: UserAccount = {
+      id: nextId,
+      name: payload.name.trim(),
+      email: normalizedEmail,
+      phone: '+63 917 000 0000',
+      city: payload.city || 'Quezon City',
+      role: payload.role,
+      avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=300&q=80',
+      bio: '',
+      verified: false,
+      providerId: newProviderId,
+      notifications: { messages: true, listingAlerts: true, safetyTips: true },
+      privacy: { showPhone: false, showApproximateLocation: true },
+    }
+
+    state.users.push(newUser)
+    state.currentUserId = newUser.id
+    showToast({ message: `Account created for ${newUser.name}`, type: 'success' })
+    return { ok: true }
+  }
+
+  function logout() {
+    state.currentUserId = null
+    showToast({ message: 'You have been signed out', type: 'info' })
+  }
+
+  function updateCurrentUser(updates: Partial<UserAccount>) {
+    const user = state.users.find((u) => u.id === state.currentUserId)
+    if (!user) return
+    Object.assign(user, updates)
+
+    // Keep linked provider card in sync
+    if (user.providerId) {
+      const provider = state.providers.find((p) => p.id === user.providerId)
+      if (provider) {
+        if (updates.name) provider.name = updates.name
+        if (updates.city) provider.city = updates.city
+        if (updates.bio !== undefined) provider.bio = updates.bio
+      }
+    }
+
+    showToast({ message: 'Account settings saved', type: 'success' })
+  }
+
+  // Discovery: Saves, History, Recent Searches, Presets
+  function toggleSaveListing(listingId: number) {
+    const listing = getListingById(listingId)
+    if (!listing) return
+
+    const idx = state.savedListingIds.indexOf(listingId)
+    if (idx >= 0) {
+      state.savedListingIds.splice(idx, 1)
+      showToast({
+        message: `Removed "${listing.title}" from Saved`,
+        type: 'info',
+        actionLabel: 'Undo',
+        onAction: () => {
+          if (!state.savedListingIds.includes(listingId)) {
+            state.savedListingIds.unshift(listingId)
+          }
+        },
+      })
+    } else {
+      state.savedListingIds.unshift(listingId)
+      showToast({ message: `Saved "${listing.title}"`, type: 'success' })
+    }
+  }
+
+  function recordListingView(listingId: number) {
+    const listing = getListingById(listingId)
+    if (!listing) return
+    listing.views = (listing.views ?? 0) + 1
+    state.recentlyViewedIds = [
+      listingId,
+      ...state.recentlyViewedIds.filter((id) => id !== listingId),
+    ].slice(0, 8)
+  }
+
+  function addRecentSearch(term: string) {
+    const cleaned = term.trim()
+    if (!cleaned) return
+    state.recentSearches = [
+      cleaned,
+      ...state.recentSearches.filter((s) => s.toLowerCase() !== cleaned.toLowerCase()),
+    ].slice(0, 6)
+  }
+
+  function removeRecentSearch(term: string) {
+    state.recentSearches = state.recentSearches.filter((s) => s !== term)
+  }
+
+  function clearRecentSearches() {
+    state.recentSearches = []
+  }
+
+  function saveFilterPreset(preset: Omit<SavedFilterPreset, 'id'>) {
+    state.savedFilterPresets.unshift({
+      ...preset,
+      id: `preset-${Date.now()}`,
+    })
+    showToast({ message: `Saved search preset "${preset.label}"`, type: 'success' })
+  }
+
+  function deleteFilterPreset(id: string) {
+    state.savedFilterPresets = state.savedFilterPresets.filter((p) => p.id !== id)
+  }
+
+  // Listings CRUD + Drafts + Undo
+  function saveListingDraft(partial: Partial<ListingDraft>) {
+    Object.assign(state.listingDraft, partial, { savedAt: new Date().toISOString() })
+  }
+
+  function clearListingDraft() {
+    Object.assign(state.listingDraft, deepClone(emptyListingDraft))
+  }
+
+  function createListing(input: {
+    title: string
+    category: CategoryName
+    subcategory: string
+    location: string
+    priceValue: number
+    priceUnit: ListingDraft['priceUnit']
+    description: string
+    image: string
+    freeQuote: boolean
+    credentials: string[]
+    status?: ListingStatus
+  }): Listing {
+    const nextId = Math.max(0, ...state.listings.map((l) => l.id)) + 1
+    const fallbackImage =
+      'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=900&q=80'
+    const imageUrl = input.image.trim() || fallbackImage
+
+    const created: Listing = {
+      id: nextId,
+      ownerId: currentUser.value?.id,
+      providerId: currentUser.value?.providerId,
+      title: input.title.trim(),
+      image: imageUrl,
+      gallery: [imageUrl],
+      price: formatPriceLabel(input.priceValue, input.priceUnit),
+      priceValue: input.priceUnit === 'negotiable' ? 0 : Math.max(0, input.priceValue),
+      category: input.category,
+      subcategory: input.subcategory,
+      location: input.location,
+      rating: currentUser.value?.verified ? 5.0 : 4.8,
+      reviews: 0,
+      description: input.description.trim(),
+      badge: input.status === 'draft' ? 'Draft' : 'New',
+      freeQuote: input.freeQuote,
+      credentials: input.credentials,
+      status: input.status ?? 'active',
+      verified: Boolean(currentUser.value?.verified),
+      views: 1,
+      createdAt: new Date().toISOString(),
+    }
+
+    state.listings.unshift(created)
+    clearListingDraft()
+    showToast({
+      message:
+        created.status === 'draft'
+          ? `Saved "${created.title}" as a draft`
+          : `Published "${created.title}"`,
+      type: 'success',
+    })
+    return created
+  }
+
+  function updateListing(
+    id: number,
+    updates: {
+      title: string
+      category: CategoryName
+      subcategory: string
+      location: string
+      priceValue: number
+      priceUnit: ListingDraft['priceUnit']
+      description: string
+      image: string
+      freeQuote: boolean
+      credentials: string[]
+    },
+  ): Listing | null {
+    const target = state.listings.find((l) => l.id === id)
+    if (!target) return null
+
+    target.title = updates.title.trim()
+    target.category = updates.category
+    target.subcategory = updates.subcategory
+    target.location = updates.location
+    target.priceValue = updates.priceUnit === 'negotiable' ? 0 : Math.max(0, updates.priceValue)
+    target.price = formatPriceLabel(updates.priceValue, updates.priceUnit)
+    target.description = updates.description.trim()
+    if (updates.image.trim()) {
+      target.image = updates.image.trim()
+      target.gallery = [target.image, ...(target.gallery?.slice(1) ?? [])]
+    }
+    target.freeQuote = updates.freeQuote
+    target.credentials = updates.credentials
+    target.updatedAt = new Date().toISOString()
+
+    showToast({ message: `Updated "${target.title}"`, type: 'success' })
+    return target
+  }
+
+  function setListingStatus(id: number, status: ListingStatus) {
+    const target = state.listings.find((l) => l.id === id)
+    if (!target) return
+    const previous = target.status
+    target.status = status
+    target.updatedAt = new Date().toISOString()
+    showToast({
+      message: `Listing marked as ${status}`,
+      type: 'info',
+      actionLabel: 'Undo',
+      onAction: () => {
+        target.status = previous
+      },
+    })
+  }
+
+  function deleteListing(id: number) {
+    const idx = state.listings.findIndex((l) => l.id === id)
+    if (idx < 0) return
+
+    const removed = deepClone(state.listings[idx]!)
+    state.listings.splice(idx, 1)
+    state.savedListingIds = state.savedListingIds.filter((savedId) => savedId !== id)
+
+    showToast({
+      message: `Deleted "${removed.title}"`,
+      type: 'warning',
+      actionLabel: 'Undo',
+      onAction: () => {
+        state.listings.splice(idx, 0, removed)
+        showToast({ message: `Restored "${removed.title}"`, type: 'success' })
+      },
+    })
+  }
+
+  // Messaging
+  function openOrCreateConversationForListing(listingId: number): Conversation | null {
+    const listing = getListingById(listingId)
+    if (!listing) return null
+
+    const existing = state.conversations.find((c) => c.listingId === listingId)
+    if (existing) {
+      markConversationRead(existing.id)
+      return existing
+    }
+
+    const provider = listing.providerId ? getProviderById(listing.providerId) : undefined
+    const nextId = Math.max(0, ...state.conversations.map((c) => c.id)) + 1
+
+    const created: Conversation = {
+      id: nextId,
+      name: provider?.name ?? `${listing.location} Seller`,
+      role: provider?.role ?? `${listing.category} poster`,
+      image:
+        provider?.image ??
+        'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=300&q=80',
+      preview: `Started inquiry about ${listing.title}`,
+      time: 'Just now',
+      unread: 0,
+      category: listing.category,
+      contextTitle: listing.title,
+      listingId: listing.id,
+      providerId: provider?.id,
+      online: true,
+      thread: [
+        {
+          id: 1,
+          from: 'them',
+          text: `Hi! Thanks for checking out "${listing.title}" (${listing.price}). Let me know your preferred date or questions.`,
+          time: currentTimeLabel(),
+        },
+      ],
+    }
+
+    state.conversations.unshift(created)
+    return created
+  }
+
+  function sendMessage(conversationId: number, text: string) {
+    const cleaned = text.trim()
+    if (!cleaned) return
+
+    const conv = state.conversations.find((c) => c.id === conversationId)
+    if (!conv || conv.blocked) return
+
+    const nextMsgId = Math.max(0, ...conv.thread.map((m) => m.id)) + 1
+    conv.thread.push({
+      id: nextMsgId,
+      from: 'me',
+      text: cleaned,
+      time: currentTimeLabel(),
+    })
+    conv.preview = cleaned
+    conv.time = 'Just now'
+    conv.unread = 0
+
+    // Move updated conversation to top
+    state.conversations = [conv, ...state.conversations.filter((c) => c.id !== conv.id)]
+  }
+
+  function markConversationRead(conversationId: number) {
+    const conv = state.conversations.find((c) => c.id === conversationId)
+    if (conv) conv.unread = 0
+  }
+
+  function toggleBlockConversation(conversationId: number) {
+    const conv = state.conversations.find((c) => c.id === conversationId)
+    if (!conv) return
+    conv.blocked = !conv.blocked
+    showToast({
+      message: conv.blocked ? `Blocked messages from ${conv.name}` : `Unblocked ${conv.name}`,
+      type: conv.blocked ? 'warning' : 'info',
+      actionLabel: 'Undo',
+      onAction: () => {
+        conv.blocked = !conv.blocked
+      },
+    })
+  }
+
+  // Safety Reports
+  function submitReport(payload: Omit<SafetyReport, 'id' | 'createdAt'>) {
+    const nextId = Math.max(0, ...state.reports.map((r) => r.id)) + 1
+    state.reports.unshift({
+      ...payload,
+      id: nextId,
+      createdAt: new Date().toISOString(),
+    })
+    showToast({
+      message: 'Report submitted. Thank you for helping keep the community safe.',
+      type: 'success',
+    })
+  }
+
+  // Reset Demo Data (usability testing helper)
+  function resetDemoData() {
+    suppressPersist = true
+    if (typeof window !== 'undefined') {
+      window.localStorage.removeItem(STORAGE_KEY)
+    }
+    const fresh = createInitialState()
+    Object.assign(state, fresh)
+    suppressPersist = false
+    flushStateToStorage()
+    showToast({ message: 'Demo data restored to default state', type: 'info' })
+  }
+
+  return {
+    state,
+    toasts,
+    confirmState,
+    // Computed
+    currentUser,
+    isAuthenticated,
+    activeListings,
+    myListings,
+    savedListings,
+    recentlyViewedListings,
+    totalUnreadMessages,
+    hasSavedDraft,
+    // Lookups
+    getListingById,
+    getProviderById,
+    isListingSaved,
+    // Actions
+    setSelectedCity,
+    switchDemoUser,
+    login,
+    register,
+    logout,
+    updateCurrentUser,
+    toggleSaveListing,
+    recordListingView,
+    addRecentSearch,
+    removeRecentSearch,
+    clearRecentSearches,
+    saveFilterPreset,
+    deleteFilterPreset,
+    saveListingDraft,
+    clearListingDraft,
+    createListing,
+    updateListing,
+    setListingStatus,
+    deleteListing,
+    openOrCreateConversationForListing,
+    sendMessage,
+    markConversationRead,
+    toggleBlockConversation,
+    submitReport,
+    resetDemoData,
+    // UI Feedback
+    showToast,
+    dismissToast,
+    askConfirm,
+    resolveConfirm,
+  }
+}
