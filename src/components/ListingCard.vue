@@ -1,48 +1,172 @@
 <script setup lang="ts">
-import { type Listing } from '../data/mockData'
+import { computed } from 'vue'
+import { useRouter } from 'vue-router'
+import type { Listing } from '../types/models'
+import { useAppStore } from '../stores/useAppStore'
 
-defineProps<{ listing: Listing }>()
+const props = withDefaults(
+  defineProps<{
+    listing: Listing
+    showStatus?: boolean
+  }>(),
+  {
+    showStatus: false,
+  },
+)
+
+const router = useRouter()
+const store = useAppStore()
+
+const isSaved = computed(() => store.isListingSaved(props.listing.id))
+
+const relativeDate = computed(() => {
+  if (!props.listing.createdAt) return 'Recently'
+  const diffMs = Date.now() - new Date(props.listing.createdAt).getTime()
+  const hours = Math.max(1, Math.floor(diffMs / 3_600_000))
+  if (hours < 24) return `${hours}h ago`
+  const days = Math.floor(hours / 24)
+  if (days === 1) return 'Yesterday'
+  return `${days}d ago`
+})
+
+const statusBadgeClass = computed(() => {
+  switch (props.listing.status) {
+    case 'active':
+      return 'badge-success'
+    case 'paused':
+      return 'badge-warning'
+    case 'draft':
+      return 'badge-ghost'
+    default:
+      return 'badge-neutral'
+  }
+})
+
+function handleToggleSave() {
+  store.toggleSaveListing(props.listing.id)
+}
+
+function handleMessage() {
+  const conv = store.openOrCreateConversationForListing(props.listing.id)
+  router.push({
+    path: '/messaging',
+    query: {
+      listing: String(props.listing.id),
+      ...(conv ? { conversation: String(conv.id) } : {}),
+    },
+  })
+}
 </script>
 
 <template>
-<RouterLink :to="{ name: 'listing-details', params: { id: String(listing.id) } }" class="hover:text-primary">  
   <article
-    class="card bg-base-100 shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
+    class="card bg-base-100 border border-base-300/70 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md flex flex-col overflow-hidden"
   >
-    <figure class="relative h-56">
-      <img :src="listing.image" :alt="listing.title" class="h-full w-full object-cover" />
-      <span class="badge badge-neutral absolute left-3 top-3">{{ listing.badge }}</span>
-    </figure>
+    <figure class="relative h-52 bg-base-200 overflow-hidden">
+      <RouterLink
+        :to="{ name: 'listing-details', params: { id: String(listing.id) } }"
+        class="block h-full w-full"
+        :aria-label="`View details for ${listing.title}`"
+      >
+        <img
+          :src="listing.image"
+          :alt="listing.title"
+          loading="lazy"
+          class="h-full w-full object-cover transition duration-300 hover:scale-[1.03]"
+        />
+      </RouterLink>
 
-    <div class="card-body gap-3 p-5">
-      <div class="flex justify-between gap-2 text-xs font-bold uppercase text-base-content/60">
-        <span>{{ listing.category }}</span>
-        <span>{{ listing.location }}</span>
+      <div class="absolute left-3 top-3 flex flex-wrap items-center gap-1.5 pointer-events-none">
+        <span class="badge badge-neutral badge-sm font-semibold shadow-sm">{{ listing.badge }}</span>
+        <span
+          v-if="showStatus"
+          class="badge badge-sm capitalize font-semibold shadow-sm"
+          :class="statusBadgeClass"
+        >
+          {{ listing.status }}
+        </span>
       </div>
 
-      <h3 class="card-title text-lg">
-          {{ listing.title }}
-      </h3>
-      <p class="text-base-content/70">{{ listing.description }}</p>
+      <button
+        type="button"
+        class="btn btn-circle btn-sm absolute right-3 top-3 bg-base-100/90 hover:bg-base-100 border-0 shadow-sm"
+        :class="isSaved ? 'text-error' : 'text-base-content/70'"
+        :aria-label="isSaved ? `Remove ${listing.title} from saved` : `Save ${listing.title}`"
+        :aria-pressed="isSaved"
+        @click="handleToggleSave"
+      >
+        <span
+          class="material-symbols-outlined text-[20px]"
+          :class="{ 'material-symbols-filled': isSaved }"
+        >
+          favorite
+        </span>
+      </button>
+    </figure>
 
-      <div class="flex items-end justify-between gap-3">
-        <div class="flex items-center gap-1 text-warning">
-          <span>★</span>
-          <strong class="text-base-content">{{ listing.rating }}</strong>
+    <div class="card-body flex-1 gap-2.5 p-4">
+      <div class="flex items-center justify-between gap-2 text-xs font-semibold text-base-content/60">
+        <span class="uppercase tracking-wide">{{ listing.category }}</span>
+        <span class="inline-flex items-center gap-1 truncate">
+          <span class="material-symbols-outlined text-[14px]">location_on</span>
+          {{ listing.location }}
+        </span>
+      </div>
+
+      <h3 class="card-title text-base leading-snug line-clamp-2">
+        <RouterLink
+          :to="{ name: 'listing-details', params: { id: String(listing.id) } }"
+          class="hover:text-primary transition-colors"
+        >
+          {{ listing.title }}
+        </RouterLink>
+      </h3>
+
+      <p class="text-sm text-base-content/70 line-clamp-2">{{ listing.description }}</p>
+
+      <div class="flex flex-wrap items-center gap-2 pt-1 text-xs">
+        <span
+          v-if="listing.verified"
+          class="inline-flex items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 font-semibold text-success"
+        >
+          <span class="material-symbols-outlined text-[14px] material-symbols-filled">verified</span>
+          Verified
+        </span>
+        <span
+          v-if="listing.freeQuote"
+          class="inline-flex items-center gap-1 rounded-full bg-base-200 px-2 py-0.5 font-medium text-base-content/75"
+        >
+          Free quote
+        </span>
+        <span class="ml-auto text-base-content/50">{{ relativeDate }}</span>
+      </div>
+
+      <div class="mt-auto flex items-center justify-between gap-3 border-t border-base-200 pt-3">
+        <div class="flex items-center gap-1 text-sm">
+          <span class="material-symbols-outlined material-symbols-filled text-[18px] text-warning">
+            star
+          </span>
+          <strong class="text-base-content">{{ listing.rating.toFixed(1) }}</strong>
           <small class="text-base-content/60">({{ listing.reviews }})</small>
         </div>
+
         <div class="flex items-center gap-2">
-          <div class="text-lg font-extrabold text-primary">{{ listing.price }}</div>
-          <RouterLink
-            :to="{ path: '/messaging', query: { listing: String(listing.id) } }"
+          <div class="text-base font-extrabold text-primary">{{ listing.price }}</div>
+          <button
+            type="button"
             class="btn btn-primary btn-sm btn-circle"
-            :aria-label="listing.category === 'Jobs' ? `Chat about ${listing.title}` : `Message about ${listing.title}`"
+            :aria-label="
+              listing.category === 'Jobs'
+                ? `Message recruiter about ${listing.title}`
+                : `Message seller about ${listing.title}`
+            "
+            title="Start a conversation"
+            @click="handleMessage"
           >
-            <span class="material-symbols-outlined text-base">chat</span>
-          </RouterLink>
+            <span class="material-symbols-outlined text-[18px]">chat</span>
+          </button>
         </div>
       </div>
     </div>
   </article>
-</RouterLink>
 </template>
