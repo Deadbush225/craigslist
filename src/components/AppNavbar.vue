@@ -53,6 +53,10 @@ function clearSearch() {
   searchInputRef.value?.focus()
 }
 
+function handleSearchBlur() {
+  window.setTimeout(() => (searchFocused.value = false), 160)
+}
+
 function handleCitySelect(city: string) {
   store.setSelectedCity(city)
   if (route.path === '/services') {
@@ -137,7 +141,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleGlobalKeydown)
           class="input input-bordered input-sm sm:input-md w-full pl-10 pr-16 bg-base-200/60 focus:bg-base-100"
           aria-label="Search listings"
           @focus="searchFocused = true"
-          @blur="setTimeout(() => (searchFocused = false), 160)"
+          @blur="handleSearchBlur"
         />
         <button
           v-if="searchQuery"
