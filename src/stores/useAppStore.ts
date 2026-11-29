@@ -247,8 +247,18 @@ export function useAppStore() {
       .filter((item): item is Listing => Boolean(item)),
   )
 
+  const myConversations = computed(() => {
+    const userId = currentUser.value?.id
+    if (userId === 103) {
+      return state.conversations.filter((conversation) => conversation.ownerId === userId)
+    }
+    return state.conversations.filter(
+      (conversation) => conversation.ownerId === undefined || conversation.ownerId === userId,
+    )
+  })
+
   const totalUnreadMessages = computed(() =>
-    state.conversations.reduce((sum, conv) => sum + (conv.blocked ? 0 : conv.unread), 0),
+    myConversations.value.reduce((sum, conv) => sum + (conv.blocked ? 0 : conv.unread), 0),
   )
 
   const hasSavedDraft = computed(() =>
@@ -590,7 +600,10 @@ export function useAppStore() {
     const listing = getListingById(listingId)
     if (!listing) return null
 
-    const existing = state.conversations.find((c) => c.listingId === listingId)
+    const ownerId = currentUser.value?.id
+    const existing = state.conversations.find(
+      (c) => c.listingId === listingId && c.ownerId === ownerId,
+    )
     if (existing) {
       markConversationRead(existing.id)
       return existing
@@ -601,12 +614,16 @@ export function useAppStore() {
 
     const created: Conversation = {
       id: nextId,
+      ownerId,
       name: provider?.name ?? `${listing.location} Seller`,
       role: provider?.role ?? `${listing.category} poster`,
       image:
         provider?.image ??
         'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=300&q=80',
-      preview: `Started inquiry about ${listing.title}`,
+      preview:
+        ownerId === 103 && listing.category === 'Services' && listing.subcategory === 'Plumbing'
+          ? `Contacting ${provider?.name ?? 'the plumbing provider'}`
+          : `Started inquiry about ${listing.title}`,
       time: 'Just now',
       unread: 0,
       category: listing.category,
@@ -614,18 +631,38 @@ export function useAppStore() {
       listingId: listing.id,
       providerId: provider?.id,
       online: true,
-      thread: [
-        {
-          id: 1,
-          from: 'them',
-          text: `Hi! Thanks for checking out "${listing.title}" (${listing.price}). Let me know your preferred date or questions.`,
-          time: currentTimeLabel(),
-        },
-      ],
+      thread:
+        ownerId === 103 && listing.category === 'Services' && listing.subcategory === 'Plumbing'
+          ? []
+          : [
+              {
+                id: 1,
+                from: 'them',
+                text: `Hi! Thanks for checking out "${listing.title}" (${listing.price}). Let me know your preferred date or questions.`,
+                time: currentTimeLabel(),
+              },
+            ],
     }
 
     state.conversations.unshift(created)
     return created
+  }
+
+  function addAutomatedReply(conversationId: number, text: string) {
+    const conv = state.conversations.find((c) => c.id === conversationId)
+    if (!conv || conv.blocked || conv.thread.some((message) => message.automated)) return
+
+    conv.thread.push({
+      id: Math.max(0, ...conv.thread.map((message) => message.id)) + 1,
+      from: 'them',
+      text,
+      time: currentTimeLabel(),
+      automated: true,
+    })
+    conv.preview = text
+    conv.time = 'Just now'
+    conv.unread = 0
+    state.conversations = [conv, ...state.conversations.filter((c) => c.id !== conv.id)]
   }
 
   function sendMessage(conversationId: number, text: string) {
@@ -707,6 +744,7 @@ export function useAppStore() {
     myListings,
     savedListings,
     recentlyViewedListings,
+    myConversations,
     totalUnreadMessages,
     hasSavedDraft,
     // Lookups
@@ -734,6 +772,7 @@ export function useAppStore() {
     setListingStatus,
     deleteListing,
     openOrCreateConversationForListing,
+    addAutomatedReply,
     sendMessage,
     markConversationRead,
     toggleBlockConversation,

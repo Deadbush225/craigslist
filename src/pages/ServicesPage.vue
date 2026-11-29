@@ -48,7 +48,7 @@ const activeView = ref<'browse' | 'inquiries'>(
   store.isAuthenticated.value && route.query.tab === 'inquiries' ? 'inquiries' : 'browse',
 )
 const inquiryConversations = computed(() =>
-  store.state.conversations.filter((conversation) => conversation.category === 'Services'),
+  store.myConversations.value.filter((conversation) => conversation.category === 'Services'),
 )
 
 const categoryNames: CategoryFilter[] = [

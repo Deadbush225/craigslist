@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import EmptyState from '../components/EmptyState.vue'
 import ReportModal from '../components/ReportModal.vue'
@@ -19,6 +19,8 @@ const selectedListingId = ref('')
 const threadContainerRef = ref<HTMLElement | null>(null)
 const messageInputRef = ref<HTMLInputElement | null>(null)
 const reportOpen = ref(false)
+const providerTyping = ref(false)
+let automatedReplyTimer: number | undefined
 
 const routeConversationId = computed(() => Number(route.query.conversation))
 const routeListingId = computed(() => Number(route.query.listing))
@@ -26,7 +28,7 @@ const routeProviderId = computed(() => Number(route.query.provider))
 
 const filteredConversations = computed(() => {
   const q = inboxSearch.value.trim().toLowerCase()
-  return store.state.conversations.filter((conv) => {
+  return store.myConversations.value.filter((conv) => {
     const matchesTab =
       selectedFilter.value === 'All' ||
       (selectedFilter.value === 'Unread' && conv.unread > 0 && !conv.blocked) ||
@@ -44,14 +46,14 @@ const filteredConversations = computed(() => {
 
 const selectedConversation = computed<Conversation | undefined>(() => {
   if (!Number.isNaN(routeConversationId.value) && routeConversationId.value > 0) {
-    const byId = store.state.conversations.find((c) => c.id === routeConversationId.value)
+    const byId = store.myConversations.value.find((c) => c.id === routeConversationId.value)
     if (byId) return byId
   }
   if (!Number.isNaN(routeListingId.value) && routeListingId.value > 0) {
-    const byListing = store.state.conversations.find((c) => c.listingId === routeListingId.value)
+    const byListing = store.myConversations.value.find((c) => c.listingId === routeListingId.value)
     if (byListing) return byListing
   }
-  return filteredConversations.value[0] ?? store.state.conversations[0]
+  return filteredConversations.value[0] ?? store.myConversations.value[0]
 })
 
 const linkedListing = computed(() =>
@@ -111,6 +113,42 @@ function scrollToBottom() {
   })
 }
 
+function scheduleSaulPlumbingReply(conversation: Conversation | undefined) {
+  if (
+    !conversation ||
+    store.currentUser.value?.id !== 103 ||
+    !conversation.listingId ||
+    conversation.thread.some((message) => message.automated)
+  ) {
+    return
+  }
+
+  const listing = store.getListingById(conversation.listingId)
+  if (!listing || listing.category !== 'Services' || listing.subcategory !== 'Plumbing') return
+
+  providerTyping.value = true
+  scrollToBottom()
+  automatedReplyTimer = window.setTimeout(() => {
+    const reply =
+      listing.id === 27
+        ? `Hi Saul, thanks for contacting Makati Master Plumbing. We can help with pipe bursts, slab leaks, and drain hydro-jetting. Please share your Makati barangay and preferred service time so we can confirm availability and provide an estimate.`
+        : `Hi Saul, thanks for contacting Tubero Manila Experts. We handle plumbing repairs and drain declogging around Makati. Which area are you in, and when would you be available for a visit? We can confirm the estimate before starting work.`
+
+    store.addAutomatedReply(conversation.id, reply)
+    providerTyping.value = false
+    automatedReplyTimer = undefined
+    scrollToBottom()
+  }, 900)
+}
+
+function cancelAutomatedReply() {
+  if (automatedReplyTimer !== undefined) {
+    window.clearTimeout(automatedReplyTimer)
+    automatedReplyTimer = undefined
+  }
+  providerTyping.value = false
+}
+
 function ensureRouteConversation() {
   if (!Number.isNaN(routeListingId.value) && routeListingId.value > 0) {
     const conv = store.openOrCreateConversationForListing(routeListingId.value)
@@ -124,7 +162,7 @@ function ensureRouteConversation() {
     const provider = store.getProviderById(routeProviderId.value)
     if (!provider) return
 
-    const existing = store.state.conversations.find((c) => c.providerId === provider.id)
+    const existing = store.myConversations.value.find((c) => c.providerId === provider.id)
     if (existing) {
       store.markConversationRead(existing.id)
       if (existing.id !== routeConversationId.value) {
@@ -137,6 +175,7 @@ function ensureRouteConversation() {
     const now = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
     const created: Conversation = {
       id: nextId,
+      ownerId: store.currentUser.value?.id,
       name: provider.name,
       role: provider.role,
       image: provider.image,
@@ -230,9 +269,20 @@ watch(
 )
 
 watch(
+  () => selectedConversation.value?.id,
+  () => {
+    cancelAutomatedReply()
+    scheduleSaulPlumbingReply(selectedConversation.value)
+  },
+  { immediate: true },
+)
+
+watch(
   () => selectedConversation.value?.thread.length,
   () => scrollToBottom(),
 )
+
+onBeforeUnmount(cancelAutomatedReply)
 </script>
 
 <template>
@@ -447,13 +497,21 @@ watch(
         <div
           ref="threadContainerRef"
           class="flex h-88 flex-col gap-3 overflow-y-auto bg-base-200/40 px-5 py-4"
+          aria-live="polite"
+          aria-relevant="additions text"
         >
           <div
             v-for="message in selectedConversation.thread"
             :key="message.id"
-            class="chat"
+            class="chat message-enter"
             :class="message.from === 'me' ? 'chat-end' : 'chat-start'"
           >
+            <span
+              v-if="message.automated"
+              class="chat-header mb-1 text-[11px] font-semibold text-base-content/55"
+            >
+              This is an automated message from {{ selectedConversation.name }}
+            </span>
             <div
               class="chat-bubble text-sm"
               :class="
@@ -465,6 +523,18 @@ watch(
               {{ message.text }}
             </div>
             <time class="chat-footer text-[11px] opacity-60 mt-0.5">{{ message.time }}</time>
+          </div>
+          <div
+            v-if="providerTyping"
+            class="chat chat-start provider-typing"
+            role="status"
+            aria-label="Provider is typing"
+          >
+            <div class="chat-bubble flex items-center gap-1 bg-base-100 border border-base-300 shadow-xs">
+              <span class="typing-dot"></span>
+              <span class="typing-dot"></span>
+              <span class="typing-dot"></span>
+            </div>
           </div>
         </div>
 
@@ -597,3 +667,62 @@ watch(
     />
   </div>
 </template>
+
+<style scoped>
+.message-enter {
+  animation: message-enter 260ms ease-out both;
+}
+
+.provider-typing {
+  animation: message-enter 220ms ease-out both;
+}
+
+.typing-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: currentColor;
+  opacity: 0.45;
+  animation: typing-pulse 900ms ease-in-out infinite;
+}
+
+.typing-dot:nth-child(2) {
+  animation-delay: 120ms;
+}
+
+.typing-dot:nth-child(3) {
+  animation-delay: 240ms;
+}
+
+@keyframes message-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes typing-pulse {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .message-enter,
+  .provider-typing,
+  .typing-dot {
+    animation: none;
+  }
+}
+</style>

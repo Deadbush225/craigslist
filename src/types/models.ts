@@ -76,10 +76,12 @@ export type ChatMessage = {
   from: 'me' | 'them'
   text: string
   time: string
+  automated?: boolean
 }
 
 export type Conversation = {
   id: number
+  ownerId?: number
   name: string
   role: string
   image: string
