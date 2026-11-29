@@ -26,6 +26,15 @@ import type {
 const STORAGE_KEY = 'craigslist_hci_state_v1'
 const STATE_VERSION = 1
 
+const BROKEN_IMAGE_REPLACEMENTS: Record<string, string> = {
+  'https://images.unsplash.com/photo-1600518464441-9306b1c0bd5c?auto=format&fit=crop&w=900&q=80':
+    'https://images.unsplash.com/photo-1620455800201-7f00aeef12ed?auto=format&fit=crop&w=900&q=80',
+}
+
+function repairKnownBrokenImageUrl(url: string): string {
+  return BROKEN_IMAGE_REPLACEMENTS[url] ?? url
+}
+
 function deepClone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T
 }
@@ -60,9 +69,16 @@ function loadStateFromStorage(): PersistedAppState {
     const parsed = JSON.parse(raw) as Partial<PersistedAppState>
     if (parsed.version !== STATE_VERSION) return fallback
 
+    const repairedListings = (parsed.listings ?? fallback.listings).map((listing) => ({
+      ...listing,
+      image: repairKnownBrokenImageUrl(listing.image),
+      gallery: listing.gallery?.map(repairKnownBrokenImageUrl),
+    }))
+
     return {
       ...fallback,
       ...parsed,
+      listings: repairedListings,
       listingDraft: {
         ...fallback.listingDraft,
         ...(parsed.listingDraft ?? {}),

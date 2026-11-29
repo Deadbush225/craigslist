@@ -42,6 +42,16 @@ const statusBadgeClass = computed(() => {
   }
 })
 
+const FALLBACK_IMAGE =
+  'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=900&q=80'
+
+function handleImageError(event: Event) {
+  const img = event.target as HTMLImageElement | null
+  if (!img || img.dataset.fallbackApplied === 'true') return
+  img.dataset.fallbackApplied = 'true'
+  img.src = FALLBACK_IMAGE
+}
+
 function handleToggleSave() {
   store.toggleSaveListing(props.listing.id)
 }
@@ -73,6 +83,7 @@ function handleMessage() {
           :alt="listing.title"
           loading="lazy"
           class="h-full w-full object-cover transition duration-300 hover:scale-[1.03]"
+          @error="handleImageError"
         />
       </RouterLink>
 

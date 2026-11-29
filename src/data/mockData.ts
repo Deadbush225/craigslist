@@ -481,7 +481,7 @@ const rawListings: RawListing[] = [
   {
     id: 20,
     title: 'Same-day moving helper',
-    image: 'https://images.unsplash.com/photo-1600518464441-9306b1c0bd5c?auto=format&fit=crop&w=900&q=80',
+    image: 'https://images.unsplash.com/photo-1620455800201-7f00aeef12ed?auto=format&fit=crop&w=900&q=80',
     price: '₱2,000',
     priceValue: 2000,
     category: 'Gigs',
