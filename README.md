@@ -84,7 +84,7 @@ npm -v
 
 Open your terminal (PowerShell, Command Prompt, or Git Bash) and clone the project repository:
 ```bash
-git clone <YOUR_REPOSITORY_URL>
+git clone https://github.com/Deadbush225/craigslist.git
 cd craigslist
 ```
 
