@@ -45,7 +45,7 @@ const mobileFiltersOpen = ref(false)
 const presetLabelInput = ref('')
 const showSavePresetInput = ref(false)
 const activeView = ref<'browse' | 'inquiries'>(
-  route.query.tab === 'inquiries' ? 'inquiries' : 'browse',
+  store.isAuthenticated.value && route.query.tab === 'inquiries' ? 'inquiries' : 'browse',
 )
 const inquiryConversations = computed(() =>
   store.state.conversations.filter((conversation) => conversation.category === 'Services'),
@@ -400,11 +400,13 @@ watch([selectedLocation, freeQuoteOnly, verifiedOnly, sortBy], updateRoute)
 watch(
   () => route.query.tab,
   (tab) => {
-    activeView.value = tab === 'inquiries' ? 'inquiries' : 'browse'
+    activeView.value =
+      store.isAuthenticated.value && tab === 'inquiries' ? 'inquiries' : 'browse'
   },
 )
 
 function setActiveView(view: 'browse' | 'inquiries') {
+  if (view === 'inquiries' && !store.isAuthenticated.value) return
   activeView.value = view
   router.replace({
     path: '/services',
@@ -458,7 +460,12 @@ function setActiveView(view: 'browse' | 'inquiries') {
       </div>
     </form>
 
-    <div class="flex items-center gap-2 border-b border-base-300" role="tablist" aria-label="Services views">
+    <div
+      v-if="store.isAuthenticated.value"
+      class="flex items-center gap-2 border-b border-base-300"
+      role="tablist"
+      aria-label="Services views"
+    >
       <button
         type="button"
         role="tab"
