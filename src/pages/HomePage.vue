@@ -2,10 +2,10 @@
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import ListingCard from '../components/ListingCard.vue'
-import SafetyNotice from '../components/SafetyNotice.vue'
-import { categories, metroCities } from '../data/mockData'
+import { categories } from '../data/mockData'
 import { useAppStore } from '../stores/useAppStore'
 import type { CategoryName } from '../types/models'
+import CityDropdown from '../components/CityDropdown.vue'
 
 const router = useRouter()
 const store = useAppStore()
@@ -116,19 +116,9 @@ function runPopularQuery(item: (typeof popularQueries)[number]) {
           class="flex flex-col md:flex-row items-stretch gap-3 pt-1"
           @submit.prevent="searchListings"
         >
-          <label class="input input-bordered input-lg flex items-center gap-2.5 md:w-60 bg-base-100 shadow-xs">
-            <span class="material-symbols-outlined text-primary text-[20px]">near_me</span>
-            <select
-              :value="store.state.selectedCity"
-              class="w-full bg-transparent text-sm font-semibold focus:outline-none cursor-pointer"
-              aria-label="Filter by city"
-              @change="store.setSelectedCity(($event.target as HTMLSelectElement).value)"
-            >
-              <option v-for="city in metroCities" :key="city" :value="city">
-                {{ city }}
-              </option>
-            </select>
-          </label>
+          <div class="rounded-field border border-base-300 bg-base-100 shadow-xs md:w-60 flex items-center">
+            <CityDropdown align="start" size="lg" full-width aria-label="Filter by city" />
+            </div>
 
           <label class="input input-bordered input-lg flex flex-1 items-center gap-2.5 bg-base-100 shadow-xs">
             <span class="material-symbols-outlined text-base-content/50 text-[20px]">search</span>

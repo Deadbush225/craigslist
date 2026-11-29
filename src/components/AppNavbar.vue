@@ -3,9 +3,9 @@ import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BrandLogo from './BrandLogo.vue'
 import Breadcrumbs from './Breadcrumbs.vue'
-import { metroCities } from '../data/mockData'
 import { pageBreadcrumbsKey } from '../composables/pageBreadcrumbs'
 import { useAppStore } from '../stores/useAppStore'
+import CityDropdown from './CityDropdown.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -33,20 +33,6 @@ const userInitials = computed(() => {
     .slice(0, 2)
     .toUpperCase()
 })
-
-function handleCitySelect(city: string) {
-  store.setSelectedCity(city)
-  if (route.path === '/services') {
-    router.replace({
-      path: '/services',
-      query: {
-        ...route.query,
-        location: city === 'All Metro Manila' ? undefined : city,
-      },
-    })
-  }
-  closeActiveDropdown()
-}
 
 function handleSignOut() {
   store.logout()
@@ -105,33 +91,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleGlobalKeydown)
     <!-- Right: Location, Post Ad, Unread Messages, Account / Demo Switcher -->
     <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 ml-auto">
       <!-- City Selector -->
-      <div class="dropdown dropdown-end hidden md:block">
-        <button
-          type="button"
-          tabindex="0"
-          class="btn btn-ghost btn-sm gap-1 font-medium"
-          aria-label="Choose location"
-        >
-          <span class="material-symbols-outlined text-[18px] text-primary">location_on</span>
-          <span class="max-w-27.5 truncate">{{ store.state.selectedCity }}</span>
-          <span class="material-symbols-outlined text-[16px]">expand_more</span>
-        </button>
-        <ul
-          tabindex="0"
-          class="menu dropdown-content mt-2 max-h-72 w-52 flex-nowrap overflow-y-auto rounded-box border border-base-300 bg-base-100 p-2 shadow-lg z-40"
-        >
-          <li class="menu-title text-xs">Metro Manila area</li>
-          <li v-for="city in metroCities" :key="city">
-            <button
-              type="button"
-              :class="{ 'menu-active': store.state.selectedCity === city }"
-              @click="handleCitySelect(city)"
-            >
-              {{ city }}
-            </button>
-          </li>
-        </ul>
-      </div>
+      <CityDropdown class="hidden md:block" />
 
       <!-- Post an Ad CTA (shows draft status indicator for H1/H3) -->
       <RouterLink
