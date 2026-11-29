@@ -785,7 +785,7 @@ function setActiveView(view: 'browse' | 'inquiries') {
           </div>
 
           <div class="hidden lg:flex items-center gap-2">
-            <label for="desktop-sort" class="text-xs font-semibold text-base-content/65">Sort by</label>
+            <label for="desktop-sort" class="text-xs font-semibold text-base-content/65 text-nowrap">Sort by</label>
             <select
               id="desktop-sort"
               v-model="sortBy"

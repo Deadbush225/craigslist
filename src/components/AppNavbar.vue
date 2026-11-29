@@ -208,7 +208,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleGlobalKeydown)
               <span class="text-xs text-base-content/60">
                 {{
                   store.currentUser.value
-                    ? `${store.currentUser.value.role === 'provider' ? 'Provider' : 'Buyer'} · ${store.currentUser.value.city}`
+                    ? `${store.currentUser.value.role === 'provider' ? 'Provider' : 'Buyer'} at ${store.currentUser.value.city}`
                     : 'Sign in to post or save preferences'
                 }}
               </span>
