@@ -5,7 +5,7 @@ import ListingCard from '../components/ListingCard.vue'
 import SafetyNotice from '../components/SafetyNotice.vue'
 import { categories, metroCities } from '../data/mockData'
 import { useAppStore } from '../stores/useAppStore'
-import type { CategoryName, SavedFilterPreset } from '../types/models'
+import type { CategoryName } from '../types/models'
 
 const router = useRouter()
 const store = useAppStore()
@@ -76,53 +76,47 @@ function runPopularQuery(item: (typeof popularQueries)[number]) {
     },
   })
 }
-
-function applyPreset(preset: SavedFilterPreset) {
-  router.push({
-    path: '/services',
-    query: {
-      ...(preset.category !== 'All' ? { category: preset.category } : {}),
-      ...(preset.location !== 'All Metro Manila' ? { location: preset.location } : {}),
-      ...(preset.maxPrice !== null ? { maxPrice: String(preset.maxPrice) } : {}),
-      ...(preset.freeQuoteOnly ? { freeQuote: 'true' } : {}),
-      ...(preset.verifiedOnly ? { verified: 'true' } : {}),
-    },
-  })
-}
 </script>
 
 <template>
-  <div class="page-container">
-    <!-- Hero Directory Search -->
+  <div class="page-container space-y-12 sm:space-y-14">
+    <!-- Hero Directory Search (Expanded Primary Focus) -->
     <section
-      class="card border border-base-300 bg-linear-to-br from-base-100 via-primary/5 to-secondary/10 shadow-sm"
+      class="card rounded-3xl border border-base-300/90 bg-linear-to-br from-base-100 via-primary/5 to-secondary/15 shadow-sm"
     >
-      <div class="card-body gap-5 p-6 sm:p-9">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <span class="badge badge-primary badge-soft font-semibold gap-1.5 py-3 px-3">
+      <div class="card-body justify-center gap-7 p-7 sm:p-11 lg:p-14 min-h-88 sm:min-h-104">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <span class="badge badge-primary badge-soft font-semibold gap-1.5 py-3.5 px-3.5 text-xs sm:text-sm">
             <span class="material-symbols-outlined text-[16px] material-symbols-filled">verified</span>
             {{ store.activeListings.value.length }} active verified listings in Metro Manila
           </span>
-          <RouterLink to="/help" class="link link-hover text-xs font-semibold text-base-content/70 inline-flex items-center gap-1">
-            <span class="material-symbols-outlined text-[16px] text-primary">shield</span>
-            Safe local trading guide
+
+          <RouterLink
+            to="/help"
+            class="btn btn-sm rounded-full bg-base-100/95 border border-primary/30 text-base-content shadow-xs hover:border-primary hover:bg-primary/10 hover:text-primary gap-2 px-4 transition"
+          >
+            <span class="material-symbols-outlined text-[18px] text-primary material-symbols-filled">
+              verified_user
+            </span>
+            <span class="font-semibold">Safe local trading guide</span>
+            <span class="material-symbols-outlined text-[16px] opacity-65">arrow_forward</span>
           </RouterLink>
         </div>
 
-        <div class="max-w-3xl space-y-2">
-          <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight">
+        <div class="max-w-3xl space-y-3.5">
+          <h1 class="text-3xl sm:text-5xl lg:text-[3.35rem] font-extrabold tracking-tight leading-[1.08]">
             Find trusted local pros, homes, and neighborhood deals.
           </h1>
-          <p class="text-base text-base-content/70">
+          <p class="text-base sm:text-lg text-base-content/70 leading-relaxed max-w-2xl">
             Browse verified credentials, upfront Philippine Peso pricing, and direct chat—without the clutter.
           </p>
         </div>
 
         <form
-          class="flex flex-col md:flex-row items-stretch gap-2.5 pt-1"
+          class="flex flex-col md:flex-row items-stretch gap-3 pt-1"
           @submit.prevent="searchListings"
         >
-          <label class="input input-bordered flex items-center gap-2 md:w-56 bg-base-100">
+          <label class="input input-bordered input-lg flex items-center gap-2.5 md:w-60 bg-base-100 shadow-xs">
             <span class="material-symbols-outlined text-primary text-[20px]">near_me</span>
             <select
               :value="store.state.selectedCity"
@@ -136,59 +130,46 @@ function applyPreset(preset: SavedFilterPreset) {
             </select>
           </label>
 
-          <label class="input input-bordered flex flex-1 items-center gap-2 bg-base-100">
+          <label class="input input-bordered input-lg flex flex-1 items-center gap-2.5 bg-base-100 shadow-xs">
             <span class="material-symbols-outlined text-base-content/50 text-[20px]">search</span>
             <input
               v-model="homeSearch"
               type="search"
-              class="grow text-sm"
+              class="grow text-sm sm:text-base"
               placeholder="Search electricians, studio apartments, furniture, cargo bikes..."
               aria-label="Search listings"
             />
           </label>
 
-          <button type="submit" class="btn btn-primary px-6">
+          <button type="submit" class="btn btn-primary btn-lg px-8 shadow-sm">
             Find Listings
           </button>
         </form>
 
-        <!-- Popular Queries & Saved Presets (H6 / H7) -->
-        <div class="flex flex-wrap items-center gap-2 text-xs">
-          <span class="font-semibold text-base-content/60">Popular:</span>
+        <!-- Popular Queries (H6 Recognition) -->
+        <div class="flex flex-wrap items-center gap-2 text-xs pt-1">
+          <span class="font-semibold text-base-content/60 mr-1">Popular:</span>
           <button
             v-for="item in popularQueries"
             :key="item.label"
             type="button"
-            class="btn btn-xs btn-ghost border border-base-300 bg-base-100/80 rounded-full font-medium"
+            class="btn btn-xs btn-ghost border border-base-300 bg-base-100/85 hover:border-primary/40 hover:bg-base-100 rounded-full font-medium px-3"
             @click="runPopularQuery(item)"
           >
             {{ item.label }}
           </button>
-
-          <template v-if="store.state.savedFilterPresets.length > 0">
-            <span class="mx-1 text-base-content/30">|</span>
-            <span class="font-semibold text-base-content/60">Saved filters:</span>
-            <button
-              v-for="preset in store.state.savedFilterPresets.slice(0, 2)"
-              :key="preset.id"
-              type="button"
-              class="btn btn-xs btn-primary btn-soft rounded-full gap-1"
-              @click="applyPreset(preset)"
-            >
-              <span class="material-symbols-outlined text-[14px]">bookmark</span>
-              {{ preset.label }}
-            </button>
-          </template>
         </div>
       </div>
     </section>
 
-    <!-- Categories Grid with Live Counts (H1 / H6) -->
-    <section class="space-y-4">
-      <div class="flex items-end justify-between gap-4">
-        <div>
-          <h2 class="text-2xl font-bold tracking-tight">Explore by Category</h2>
-          <p class="text-sm text-base-content/65">Jump directly into a section with clear subcategories.</p>
+    <!-- Categories Grid with Bigger Cards & Live Counts (H1 / H6) -->
+    <section class="space-y-6">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div class="space-y-1.5">
+          <h2 class="text-2xl sm:text-3xl font-bold tracking-tight">Explore by Category</h2>
+          <p class="text-sm sm:text-base text-base-content/65">
+            Jump directly into a section with clear subcategories.
+          </p>
         </div>
         <RouterLink to="/services" class="btn btn-ghost btn-sm gap-1">
           View all
@@ -196,33 +177,33 @@ function applyPreset(preset: SavedFilterPreset) {
         </RouterLink>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         <RouterLink
           v-for="category in categories"
           :key="category.name"
           :to="{
             path: '/services',
-            query:
-              category.name === 'Services'
-                ? { category: 'Services' }
-                : { category: category.name },
+            query: { category: category.name },
           }"
-          class="card bg-base-100 border border-base-300/80 shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
+          class="group card bg-base-100 border border-base-300/80 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary/45 hover:shadow-md"
         >
-          <div class="card-body flex-row items-center gap-3.5 p-4">
+          <div class="card-body flex-row items-start gap-4 p-5 sm:p-6">
             <div
-              class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"
+              class="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary transition group-hover:bg-primary group-hover:text-primary-content"
             >
-              <span class="material-symbols-outlined text-2xl">{{ category.icon }}</span>
+              <span class="material-symbols-outlined text-[28px]">{{ category.icon }}</span>
             </div>
-            <div class="min-w-0 flex-1">
+
+            <div class="min-w-0 flex-1 space-y-1.5">
               <div class="flex items-center justify-between gap-2">
-                <strong class="text-base truncate">{{ category.name }}</strong>
-                <span class="badge badge-ghost badge-sm font-semibold">
+                <strong class="text-lg font-bold tracking-tight truncate group-hover:text-primary transition">
+                  {{ category.name }}
+                </strong>
+                <span class="badge badge-ghost badge-sm font-semibold shrink-0">
                   {{ categoryCounts[category.name] ?? 0 }}
                 </span>
               </div>
-              <p class="text-xs text-base-content/65 line-clamp-1 mt-0.5">
+              <p class="text-sm text-base-content/65 line-clamp-2 leading-relaxed">
                 {{ category.description }}
               </p>
             </div>
@@ -232,10 +213,10 @@ function applyPreset(preset: SavedFilterPreset) {
     </section>
 
     <!-- Recently Viewed (H6: Recognition rather than recall) -->
-    <section v-if="store.recentlyViewedListings.value.length > 0" class="space-y-4">
-      <div class="flex items-end justify-between gap-4">
-        <div>
-          <h2 class="text-xl font-bold tracking-tight">Pick up where you left off</h2>
+    <section v-if="store.recentlyViewedListings.value.length > 0" class="space-y-6">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div class="space-y-1.5">
+          <h2 class="text-2xl font-bold tracking-tight">Pick up where you left off</h2>
           <p class="text-sm text-base-content/65">Listings you recently viewed.</p>
         </div>
         <RouterLink to="/dashboard" class="btn btn-ghost btn-sm">
@@ -243,18 +224,18 @@ function applyPreset(preset: SavedFilterPreset) {
         </RouterLink>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         <RouterLink
           v-for="item in store.recentlyViewedListings.value.slice(0, 4)"
           :key="item.id"
           :to="{ name: 'listing-details', params: { id: String(item.id) } }"
-          class="card bg-base-100 border border-base-300/80 shadow-sm overflow-hidden hover:shadow-md transition"
+          class="card bg-base-100 border border-base-300/80 shadow-sm overflow-hidden hover:shadow-md hover:-translate-y-0.5 transition"
         >
-          <figure class="h-32 bg-base-200">
+          <figure class="h-36 bg-base-200">
             <img :src="item.image" :alt="item.title" class="h-full w-full object-cover" loading="lazy" />
           </figure>
-          <div class="card-body p-3.5 gap-1">
-            <span class="text-[11px] font-semibold uppercase text-base-content/55">
+          <div class="card-body p-4 gap-1.5">
+            <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/55">
               {{ item.category }} · {{ item.location }}
             </span>
             <h3 class="font-bold text-sm line-clamp-1">{{ item.title }}</h3>
@@ -264,24 +245,21 @@ function applyPreset(preset: SavedFilterPreset) {
       </div>
     </section>
 
-    <!-- Safety Banner (H5 / H10) -->
-    <SafetyNotice compact />
-
     <!-- Featured / Top Listings -->
-    <section class="space-y-4">
+    <section class="space-y-6">
       <div class="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 class="text-2xl font-bold tracking-tight">
+        <div class="space-y-1.5">
+          <h2 class="text-2xl sm:text-3xl font-bold tracking-tight">
             {{
               store.state.selectedCity === 'All Metro Manila'
                 ? 'Top listings across Metro Manila'
                 : `Listings near ${store.state.selectedCity}`
             }}
           </h2>
-          <p v-if="isShowingFallbackCity" class="text-sm text-warning font-medium mt-0.5">
+          <p v-if="isShowingFallbackCity" class="text-sm text-warning font-medium">
             No exact matches in {{ store.state.selectedCity }} yet — showing nearby Metro Manila listings.
           </p>
-          <p v-else class="text-sm text-base-content/65">
+          <p v-else class="text-sm sm:text-base text-base-content/65">
             Showing {{ featuredListings.length }} of {{ locationFilteredListings.length }} active posts.
           </p>
         </div>
@@ -301,7 +279,7 @@ function applyPreset(preset: SavedFilterPreset) {
         </RouterLink>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
         <ListingCard v-for="listing in featuredListings" :key="listing.id" :listing="listing" />
       </div>
     </section>
