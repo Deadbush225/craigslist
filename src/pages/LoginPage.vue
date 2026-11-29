@@ -87,10 +87,6 @@ function handleRegister() {
   router.push(redirectTarget.value)
 }
 
-function signInAsDemo(userId: number | null) {
-  store.switchDemoUser(userId)
-  router.push(userId === null ? '/' : redirectTarget.value)
-}
 </script>
 
 <template>

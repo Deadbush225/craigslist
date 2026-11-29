@@ -230,7 +230,7 @@ function applyPreset(preset: SavedFilterPreset) {
       <div class="flex items-end justify-between gap-4">
         <div>
           <h2 class="text-xl font-bold tracking-tight">Pick up where you left off</h2>
-          <p class="text-sm text-base-content/65">Listings you recently viewed in this browser.</p>
+          <p class="text-sm text-base-content/65">Listings you recently viewed.</p>
         </div>
         <RouterLink to="/dashboard" class="btn btn-ghost btn-sm">
           Saved ({{ store.savedListings.value.length }})

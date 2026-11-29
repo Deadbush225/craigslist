@@ -71,11 +71,6 @@ function handleCitySelect(city: string) {
   closeActiveDropdown()
 }
 
-function handleSwitchUser(userId: number | null) {
-  store.switchDemoUser(userId)
-  closeActiveDropdown()
-}
-
 function handleSignOut() {
   store.logout()
   closeActiveDropdown()
