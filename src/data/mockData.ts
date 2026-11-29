@@ -61,9 +61,31 @@ export const categorySubcategories: Record<CategoryName, string[]> = {
 
 export const defaultUsers: UserAccount[] = [
   {
+    id: 103,
+    name: 'Saul Goodman',
+    email: 'saulgoodman@email.com',
+    password: 'saul12345',
+    phone: '+63 917 555 0138',
+    city: 'Makati',
+    role: 'buyer',
+    avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=300&q=80',
+    bio: 'Homeowner looking for a trustworthy services',
+    verified: true,
+    notifications: {
+      messages: true,
+      listingAlerts: true,
+      safetyTips: true,
+    },
+    privacy: {
+      showPhone: false,
+      showApproximateLocation: true,
+    },
+  },
+  {
     id: 101,
     name: 'Angela Flores',
     email: 'angela.flores@localmail.ph',
+    password: 'demo-pass-123',
     phone: '+63 917 555 0142',
     city: 'Quezon City',
     role: 'provider',
@@ -85,6 +107,7 @@ export const defaultUsers: UserAccount[] = [
     id: 102,
     name: 'Alex Rivera',
     email: 'alex.rivera@localmail.ph',
+    password: 'demo-pass-123',
     phone: '+63 918 555 0198',
     city: 'Makati',
     role: 'buyer',

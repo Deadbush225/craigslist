@@ -24,7 +24,7 @@ import type {
 } from '../types/models'
 
 const STORAGE_KEY = 'craigslist_hci_state_v1'
-const STATE_VERSION = 1
+const STATE_VERSION = 2
 
 function deepClone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T
@@ -256,7 +256,7 @@ export function useAppStore() {
     }
   }
 
-  function login(email: string): { ok: boolean; error?: string } {
+  function login(email: string, password: string): { ok: boolean; error?: string } {
     const normalized = email.trim().toLowerCase()
     const match = state.users.find((u) => u.email.toLowerCase() === normalized)
     if (!match) {
@@ -264,6 +264,9 @@ export function useAppStore() {
         ok: false,
         error: 'No account found with that email. Try a demo account below or create a new one.',
       }
+    }
+    if (match.password && match.password !== password) {
+      return { ok: false, error: 'The password is incorrect. Please try again.' }
     }
     state.currentUserId = match.id
     showToast({ message: `Welcome back, ${match.name}`, type: 'success' })
@@ -273,6 +276,7 @@ export function useAppStore() {
   function register(payload: {
     name: string
     email: string
+    password: string
     city: string
     role: 'provider' | 'buyer'
   }): { ok: boolean; error?: string } {
@@ -308,6 +312,7 @@ export function useAppStore() {
       id: nextId,
       name: payload.name.trim(),
       email: normalizedEmail,
+      password: payload.password,
       phone: '+63 917 000 0000',
       city: payload.city || 'Quezon City',
       role: payload.role,
