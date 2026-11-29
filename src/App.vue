@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import craigslistLogo from './assets/logo.png'
 import AppFooter from './components/AppFooter.vue'
 import AppNavbar from './components/AppNavbar.vue'
 import BrandLogo from './components/BrandLogo.vue'
@@ -12,11 +13,37 @@ import { useAppStore } from './stores/useAppStore'
 const route = useRoute()
 const store = useAppStore()
 const drawerOpen = ref(false)
+const manualCollapsed = ref(false)
+const sidebarCollapsed = ref(false)
 const footerRef = ref<HTMLElement | null>(null)
 const footerVisible = ref(false)
 let footerObserver: IntersectionObserver | null = null
 
 providePageBreadcrumbs()
+
+const isAuthRoute = computed(() => {
+  const path = route.path.toLowerCase()
+  const name = String(route.name ?? '').toLowerCase()
+  return (
+    ['/login', '/signin', '/sign-in', '/signup', '/sign-up', '/register'].includes(path) ||
+    ['login', 'signin', 'signup', 'register'].includes(name)
+  )
+})
+
+function toggleSidebar() {
+  sidebarCollapsed.value = !sidebarCollapsed.value
+  if (!isAuthRoute.value) {
+    manualCollapsed.value = sidebarCollapsed.value
+  }
+}
+
+watch(
+  isAuthRoute,
+  (onAuth) => {
+    sidebarCollapsed.value = onAuth ? true : manualCollapsed.value
+  },
+  { immediate: true },
+)
 
 watch(
   () => route.fullPath,
@@ -83,50 +110,140 @@ onBeforeUnmount(() => {
 
     <aside class="drawer-side z-40">
       <label for="app-drawer" aria-label="Close navigation" class="drawer-overlay"></label>
-      <div class="flex w-64 min-h-full flex-col border-r border-base-300 bg-base-100 p-4">
-        <RouterLink to="/" class="mb-4 mt-2 flex items-center gap-2 px-2" aria-label="Go to home page">
-          <BrandLogo subtitle="Metro Manila" />
+      <div
+        class="flex min-h-full flex-col overflow-x-hidden border-r border-base-300 bg-base-100 px-3 py-4 transition-[width] duration-300 ease-out"
+        :class="sidebarCollapsed ? 'w-64 lg:w-20' : 'w-64'"
+      >
+        <!-- Vertical Scroll Logo Transition -->
+        <RouterLink
+          to="/"
+          class="relative mb-4 mt-2 block h-11 w-full overflow-hidden shrink-0"
+          aria-label="Go to home page"
+        >
+          <!-- Full BrandLogo: swipes up on collapse, scrolls down on expand -->
+          <div
+            class="absolute inset-0 flex items-center px-2 transition-all duration-300 ease-out motion-reduce:transition-none"
+            :class="
+              sidebarCollapsed
+                ? 'lg:-translate-y-full lg:opacity-0 lg:pointer-events-none'
+                : 'translate-y-0 opacity-100'
+            "
+          >
+            <BrandLogo subtitle="Metro Manila" class="whitespace-nowrap" />
+          </div>
+
+          <!-- Compact Icon Logo: scrolls into view on collapse, rolls down on expand -->
+          <div
+            class="absolute inset-0 hidden lg:flex items-center justify-center transition-all duration-300 ease-out motion-reduce:transition-none"
+            :class="
+              sidebarCollapsed
+                ? 'translate-y-0 opacity-100'
+                : 'translate-y-full opacity-0 pointer-events-none'
+            "
+          >
+            <img
+              :src="craigslistLogo"
+              alt="Craigslist"
+              class="h-9 w-9 object-contain shrink-0"
+            />
+          </div>
         </RouterLink>
 
-        <ul class="menu w-full gap-1 flex-1">
-          <li class="menu-title">Browse</li>
+        <!-- Navigation Menu (constrained with min-w-0 so active pills and titles never clip) -->
+        <ul class="menu p-0 w-full min-w-0 gap-1 flex-1 *:w-full *:min-w-0">
+          <li
+            class="menu-title whitespace-nowrap px-4 transition-[padding,font-size] duration-300 ease-out"
+            :class="{ 'lg:px-1 lg:text-[11px]': sidebarCollapsed }"
+            >
+            Browse
+          </li>
           <li>
-            <RouterLink to="/" exact-active-class="menu-active">
-              <span class="material-symbols-outlined">home</span>
-              Home
+            <RouterLink
+              to="/"
+              exact-active-class="menu-active"
+              class="flex w-full min-w-0 items-center gap-3 overflow-hidden whitespace-nowrap px-4"
+              :title="sidebarCollapsed ? 'Home' : undefined"
+            >
+              <span class="material-symbols-outlined shrink-0 text-[24px] leading-none">home</span>
+              <span
+                class="transition-opacity duration-150"
+                :class="sidebarCollapsed ? 'lg:opacity-0 lg:pointer-events-none' : 'opacity-100'"
+              >
+                Home
+              </span>
             </RouterLink>
           </li>
           <li>
-            <RouterLink to="/services" active-class="menu-active">
-              <span class="material-symbols-outlined">explore</span>
-              Browse Listings
+            <RouterLink
+              to="/services"
+              active-class="menu-active"
+              class="flex w-full min-w-0 items-center gap-3 overflow-hidden whitespace-nowrap px-4"
+              :title="sidebarCollapsed ? 'Browse Listings' : undefined"
+            >
+              <span class="material-symbols-outlined shrink-0 text-[24px] leading-none">explore</span>
+              <span
+                class="transition-opacity duration-150"
+                :class="sidebarCollapsed ? 'lg:opacity-0 lg:pointer-events-none' : 'opacity-100'"
+              >
+                Browse Listings
+              </span>
             </RouterLink>
           </li>
           <li v-if="store.isAuthenticated.value">
-            <RouterLink to="/messaging" active-class="menu-active" class="justify-between">
-              <span class="flex items-center gap-2">
-                <span class="material-symbols-outlined">chat_bubble</span>
+            <RouterLink
+              to="/messaging"
+              active-class="menu-active"
+              class="flex w-full min-w-0 items-center gap-3 overflow-hidden whitespace-nowrap px-4"
+              :title="sidebarCollapsed ? 'Messages' : undefined"
+            >
+              <span class="relative inline-flex shrink-0">
+                <span class="material-symbols-outlined text-[24px] leading-none">chat_bubble</span>
+                <span
+                  v-if="sidebarCollapsed && store.totalUnreadMessages.value > 0"
+                  class="hidden lg:block absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-primary"
+                ></span>
+              </span>
+              <span
+                class="transition-opacity duration-150"
+                :class="sidebarCollapsed ? 'lg:opacity-0 lg:pointer-events-none' : 'opacity-100'"
+              >
                 Messages
               </span>
               <span
                 v-if="store.totalUnreadMessages.value > 0"
-                class="badge badge-primary badge-sm font-bold"
+                class="badge badge-primary badge-sm font-bold ml-auto shrink-0 transition-opacity duration-150"
+                :class="sidebarCollapsed ? 'lg:opacity-0 lg:pointer-events-none' : 'opacity-100'"
               >
                 {{ store.totalUnreadMessages.value }}
               </span>
             </RouterLink>
           </li>
 
-          <li v-if="store.isAuthenticated.value" class="menu-title mt-4">Account</li>
+          <li
+            v-if="store.isAuthenticated.value"
+            class="menu-title mt-4 whitespace-nowrap px-4 transition-[padding,font-size] duration-300 ease-out"
+            :class="{ 'lg:px-1 lg:text-[11px]': sidebarCollapsed }"
+            >
+            Account
+            </li>
           <li v-if="store.isAuthenticated.value">
-            <RouterLink to="/dashboard" active-class="menu-active" class="justify-between">
-              <span class="flex items-center gap-2">
-                <span class="material-symbols-outlined">dashboard</span>
+            <RouterLink
+              to="/dashboard"
+              active-class="menu-active"
+              class="flex w-full min-w-0 items-center gap-3 overflow-hidden whitespace-nowrap px-4"
+              :title="sidebarCollapsed ? 'Dashboard' : undefined"
+            >
+              <span class="material-symbols-outlined shrink-0 text-[24px] leading-none">dashboard</span>
+              <span
+                class="transition-opacity duration-150"
+                :class="sidebarCollapsed ? 'lg:opacity-0 lg:pointer-events-none' : 'opacity-100'"
+              >
                 Dashboard
               </span>
               <span
                 v-if="store.savedListings.value.length > 0"
-                class="badge badge-ghost badge-sm"
+                class="badge badge-ghost badge-sm ml-auto shrink-0 transition-opacity duration-150"
+                :class="sidebarCollapsed ? 'lg:opacity-0 lg:pointer-events-none' : 'opacity-100'"
                 title="Saved listings"
               >
                 {{ store.savedListings.value.length }}
@@ -134,31 +251,84 @@ onBeforeUnmount(() => {
             </RouterLink>
           </li>
           <li v-if="store.isAuthenticated.value">
-            <RouterLink to="/new-listing" active-class="menu-active" class="justify-between">
-              <span class="flex items-center gap-2">
-                <span class="material-symbols-outlined">add_box</span>
+            <RouterLink
+              to="/new-listing"
+              active-class="menu-active"
+              class="flex w-full min-w-0 items-center gap-3 overflow-hidden whitespace-nowrap px-4"
+              :title="sidebarCollapsed ? 'Post an Ad' : undefined"
+            >
+              <span class="material-symbols-outlined shrink-0 text-[24px] leading-none">add_box</span>
+              <span
+                class="transition-opacity duration-150"
+                :class="sidebarCollapsed ? 'lg:opacity-0 lg:pointer-events-none' : 'opacity-100'"
+              >
                 Post an Ad
               </span>
-              <span v-if="store.hasSavedDraft.value" class="badge badge-warning badge-xs">
+              <span
+                v-if="store.hasSavedDraft.value"
+                class="badge badge-warning badge-xs ml-auto shrink-0 transition-opacity duration-150"
+                :class="sidebarCollapsed ? 'lg:opacity-0 lg:pointer-events-none' : 'opacity-100'"
+              >
                 Draft
               </span>
             </RouterLink>
           </li>
           <li v-if="store.isAuthenticated.value">
-            <RouterLink to="/settings" active-class="menu-active">
-              <span class="material-symbols-outlined">settings</span>
-              Account Settings
+            <RouterLink
+              to="/settings"
+              active-class="menu-active"
+              class="flex w-full min-w-0 items-center gap-3 overflow-hidden whitespace-nowrap px-4"
+              :title="sidebarCollapsed ? 'Account Settings' : undefined"
+            >
+              <span class="material-symbols-outlined shrink-0 text-[24px] leading-none">settings</span>
+              <span
+                class="transition-opacity duration-150"
+                :class="sidebarCollapsed ? 'lg:opacity-0 lg:pointer-events-none' : 'opacity-100'"
+              >
+                Account Settings
+              </span>
             </RouterLink>
           </li>
 
-          <li class="menu-title mt-4">Support</li>
+          <li
+            class="menu-title mt-4 whitespace-nowrap px-4 transition-[padding,font-size] duration-300 ease-out"
+            :class="{ 'lg:px-1 lg:text-[11px]': sidebarCollapsed }"
+            >
+            Support
+            </li>
           <li>
-            <RouterLink to="/help" active-class="menu-active">
-              <span class="material-symbols-outlined">shield</span>
-              Help & Safety
+            <RouterLink
+              to="/help"
+              active-class="menu-active"
+              class="flex w-full min-w-0 items-center gap-3 overflow-hidden whitespace-nowrap px-4"
+              :title="sidebarCollapsed ? 'Help & Safety' : undefined"
+            >
+              <span class="material-symbols-outlined shrink-0 text-[24px] leading-none">shield</span>
+              <span
+                class="transition-opacity duration-150"
+                :class="sidebarCollapsed ? 'lg:opacity-0 lg:pointer-events-none' : 'opacity-100'"
+              >
+                Help & Safety
+              </span>
             </RouterLink>
           </li>
         </ul>
+
+        <!-- Bottom-right desktop sidebar toggle -->
+        <div class="mt-auto pt-3 border-t border-base-200 hidden lg:flex justify-end px-3">
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm btn-square text-base-content/70 hover:text-base-content"
+            :title="sidebarCollapsed ? 'Expand sidebar' : 'Minimize sidebar'"
+            :aria-label="sidebarCollapsed ? 'Expand sidebar' : 'Minimize sidebar'"
+            :aria-expanded="!sidebarCollapsed"
+            @click="toggleSidebar"
+          >
+            <span class="material-symbols-outlined text-[20px]">
+              {{ sidebarCollapsed ? 'chevron_right' : 'chevron_left' }}
+            </span>
+          </button>
+        </div>
       </div>
     </aside>
 
