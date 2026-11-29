@@ -44,6 +44,12 @@ const selectedCredentials = ref<string[]>([])
 const mobileFiltersOpen = ref(false)
 const presetLabelInput = ref('')
 const showSavePresetInput = ref(false)
+const activeView = ref<'browse' | 'inquiries'>(
+  route.query.tab === 'inquiries' ? 'inquiries' : 'browse',
+)
+const inquiryConversations = computed(() =>
+  store.state.conversations.filter((conversation) => conversation.category === 'Services'),
+)
 
 const categoryNames: CategoryFilter[] = [
   'All Categories',
@@ -390,6 +396,21 @@ watch(
 )
 
 watch([selectedLocation, freeQuoteOnly, verifiedOnly, sortBy], updateRoute)
+
+watch(
+  () => route.query.tab,
+  (tab) => {
+    activeView.value = tab === 'inquiries' ? 'inquiries' : 'browse'
+  },
+)
+
+function setActiveView(view: 'browse' | 'inquiries') {
+  activeView.value = view
+  router.replace({
+    path: '/services',
+    query: view === 'inquiries' ? { tab: 'inquiries' } : {},
+  })
+}
 </script>
 
 <template>
@@ -437,8 +458,82 @@ watch([selectedLocation, freeQuoteOnly, verifiedOnly, sortBy], updateRoute)
       </div>
     </form>
 
+    <div class="flex items-center gap-2 border-b border-base-300" role="tablist" aria-label="Services views">
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="activeView === 'browse'"
+        class="border-b-2 px-3 py-2.5 text-sm font-bold transition"
+        :class="activeView === 'browse' ? 'border-primary text-primary' : 'border-transparent text-base-content/60'"
+        @click="setActiveView('browse')"
+      >
+        Browse Listings
+      </button>
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="activeView === 'inquiries'"
+        class="border-b-2 px-3 py-2.5 text-sm font-bold transition"
+        :class="activeView === 'inquiries' ? 'border-primary text-primary' : 'border-transparent text-base-content/60'"
+        @click="setActiveView('inquiries')"
+      >
+        My Inquiries
+        <span v-if="inquiryConversations.length > 0" class="badge badge-primary badge-xs ml-1.5">
+          {{ inquiryConversations.length }}
+        </span>
+      </button>
+    </div>
+
+    <section v-if="activeView === 'inquiries'" class="card bg-base-100 border border-base-300 shadow-sm">
+      <div class="card-body p-5 sm:p-6 gap-4">
+        <div>
+          <h2 class="card-title">My service inquiries</h2>
+          <p class="text-sm text-base-content/65">
+            Continue conversations and keep track of provider replies.
+          </p>
+        </div>
+
+        <div v-if="inquiryConversations.length > 0" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <RouterLink
+            v-for="conversation in inquiryConversations"
+            :key="conversation.id"
+            :to="{ path: '/messaging', query: { conversation: String(conversation.id) } }"
+            class="card border border-base-300 bg-base-100 shadow-xs hover:border-primary/40 hover:shadow-sm transition"
+          >
+            <div class="card-body p-4 flex-row items-start gap-3">
+              <div class="avatar">
+                <div class="w-11 rounded-full">
+                  <img :src="conversation.image" :alt="conversation.name" />
+                </div>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-2">
+                  <strong class="truncate">{{ conversation.name }}</strong>
+                  <span class="text-xs text-base-content/55 shrink-0">{{ conversation.time }}</span>
+                </div>
+                <p class="mt-1 text-sm text-base-content/70 truncate">{{ conversation.preview }}</p>
+                <span class="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary">
+                  Open conversation
+                  <span class="material-symbols-outlined text-[15px]">arrow_forward</span>
+                </span>
+              </div>
+            </div>
+          </RouterLink>
+        </div>
+
+        <EmptyState
+          v-else
+          icon="chat_bubble_outline"
+          title="No service inquiries yet"
+          description="Open a verified provider profile or listing, then select “Message Provider Now” to start."
+          action-label="Browse listings"
+          @action="setActiveView('browse')"
+        />
+      </div>
+    </section>
+
     <!-- Subcategory Filter Row -->
-    <div v-if="availableSubcategories.length > 0" class="flex flex-wrap gap-2" aria-label="Subcategory filters">
+    <div v-if="activeView === 'browse' && availableSubcategories.length > 0" class="flex flex-wrap gap-2" aria-label="Subcategory filters">
       <button
         v-for="subcategory in availableSubcategories"
         :key="subcategory"
@@ -453,7 +548,7 @@ watch([selectedLocation, freeQuoteOnly, verifiedOnly, sortBy], updateRoute)
 
     <!-- Saved Filter Presets Row (H7 Flexibility & Efficiency) -->
     <div
-      v-if="store.state.savedFilterPresets.length > 0"
+      v-if="activeView === 'browse' && store.state.savedFilterPresets.length > 0"
       class="flex flex-wrap items-center gap-2 text-xs"
     >
       <span class="font-semibold text-base-content/60 inline-flex items-center gap-1">
@@ -484,7 +579,7 @@ watch([selectedLocation, freeQuoteOnly, verifiedOnly, sortBy], updateRoute)
     </div>
 
     <!-- Mobile Filter Toggle -->
-    <div class="flex items-center justify-between lg:hidden">
+    <div v-if="activeView === 'browse'" class="flex items-center justify-between lg:hidden">
       <button
         type="button"
         class="btn btn-outline btn-sm gap-1.5"
@@ -506,7 +601,7 @@ watch([selectedLocation, freeQuoteOnly, verifiedOnly, sortBy], updateRoute)
     </div>
 
     <!-- Main Layout: Sidebar Filters + Results -->
-    <div class="grid grid-cols-1 lg:grid-cols-[18.5rem_minmax(0,1fr)] gap-6">
+    <div v-if="activeView === 'browse'" class="grid grid-cols-1 lg:grid-cols-[18.5rem_minmax(0,1fr)] gap-6">
       <aside
         class="card bg-base-100 border border-base-300 shadow-sm h-fit lg:sticky lg:top-20"
         :class="mobileFiltersOpen ? 'block' : 'hidden lg:block'"
@@ -602,7 +697,7 @@ watch([selectedLocation, freeQuoteOnly, verifiedOnly, sortBy], updateRoute)
                 type="checkbox"
                 class="checkbox checkbox-primary checkbox-sm"
               />
-              <span class="text-sm">Verified seller / credentials</span>
+              <span class="text-sm">Verified Providers Only</span>
             </label>
             <label class="label cursor-pointer justify-start gap-3 py-1">
               <input

@@ -78,7 +78,7 @@ watch(
               Browse Listings
             </RouterLink>
           </li>
-          <li>
+          <li v-if="store.isAuthenticated.value">
             <RouterLink to="/messaging" active-class="menu-active" class="justify-between">
               <span class="flex items-center gap-2">
                 <span class="material-symbols-outlined">chat_bubble</span>

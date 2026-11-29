@@ -33,7 +33,7 @@ function deepClone<T>(value: T): T {
 function createInitialState(): PersistedAppState {
   return {
     version: STATE_VERSION,
-    currentUserId: defaultUsers[0]?.id ?? null,
+    currentUserId: null,
     users: deepClone(defaultUsers),
     selectedCity: 'All Metro Manila',
     listings: deepClone(seedListings),

@@ -200,7 +200,13 @@ function applyPreset(preset: SavedFilterPreset) {
         <RouterLink
           v-for="category in categories"
           :key="category.name"
-          :to="{ path: '/services', query: { category: category.name } }"
+          :to="{
+            path: '/services',
+            query:
+              category.name === 'Services'
+                ? { category: 'Services' }
+                : { category: category.name },
+          }"
           class="card bg-base-100 border border-base-300/80 shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
         >
           <div class="card-body flex-row items-center gap-3.5 p-4">
