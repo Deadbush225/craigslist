@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import Breadcrumbs, { type BreadcrumbItem } from '../components/Breadcrumbs.vue'
+import type { BreadcrumbItem } from '../components/Breadcrumbs.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ListingCard from '../components/ListingCard.vue'
 import ReportModal from '../components/ReportModal.vue'
 import SafetyNotice from '../components/SafetyNotice.vue'
+import { usePageBreadcrumbs } from '../composables/pageBreadcrumbs'
 import { useAppStore } from '../stores/useAppStore'
 
 const props = defineProps<{ id: string }>()
@@ -87,6 +88,7 @@ const breadcrumbItems = computed<BreadcrumbItem[]>(() => {
     { label: listing.value.title },
   ]
 })
+usePageBreadcrumbs(breadcrumbItems)
 
 const relatedListings = computed(() => {
   if (!listing.value) return []
@@ -155,8 +157,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown))
 
 <template>
   <div class="page-container">
-    <Breadcrumbs :items="breadcrumbItems" />
-
     <!-- Not Found Recovery (H9) -->
     <EmptyState
       v-if="!listing"

@@ -14,7 +14,7 @@ withDefaults(
 </script>
 
 <template>
-  <div class="flex items-center gap-2.5 pr-1">
+  <div class="flex items-center gap-2.5 pl-4">
     <img
       :src="Logo"
       alt="Craigslist logo"

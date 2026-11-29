@@ -6,11 +6,14 @@ import AppNavbar from './components/AppNavbar.vue'
 import BrandLogo from './components/BrandLogo.vue'
 import ConfirmModal from './components/ConfirmModal.vue'
 import ToastContainer from './components/ToastContainer.vue'
+import { providePageBreadcrumbs } from './composables/pageBreadcrumbs'
 import { useAppStore } from './stores/useAppStore'
 
 const route = useRoute()
 const store = useAppStore()
 const drawerOpen = ref(false)
+
+providePageBreadcrumbs()
 
 // Auto-close mobile drawer on route change (H3/H4)
 watch(

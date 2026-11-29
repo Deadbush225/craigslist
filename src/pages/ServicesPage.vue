@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import Breadcrumbs, { type BreadcrumbItem } from '../components/Breadcrumbs.vue'
+import type { BreadcrumbItem } from '../components/Breadcrumbs.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ListingCard from '../components/ListingCard.vue'
+import { usePageBreadcrumbs } from '../composables/pageBreadcrumbs'
 import { categories, categorySubcategories, metroCities } from '../data/mockData'
 import { useAppStore } from '../stores/useAppStore'
 import type { CategoryName, SavedFilterPreset } from '../types/models'
@@ -284,6 +285,7 @@ const breadcrumbItems = computed<BreadcrumbItem[]>(() => {
   }
   return items
 })
+usePageBreadcrumbs(breadcrumbItems)
 
 function syncBoundsToCategory() {
   minimumPrice.value = actualPriceBounds.value.min
@@ -417,8 +419,6 @@ function setActiveView(view: 'browse' | 'inquiries') {
 
 <template>
   <div class="page-container">
-    <Breadcrumbs :items="breadcrumbItems" />
-
     <!-- Search & Category Bar -->
     <form
       class="card bg-base-100 border border-base-300 shadow-sm p-3 sm:p-4"
@@ -721,7 +721,7 @@ function setActiveView(view: 'browse' | 'inquiries') {
             <legend class="fieldset-legend text-xs uppercase tracking-wide text-base-content/65">
               Credentials
             </legend>
-            <div class="max-h-48 overflow-y-auto space-y-1 pr-1">
+            <div class="flex flex-col max-h-70 overflow-y-auto space-y-1 pr-1">
               <label
                 v-for="credential in credentialOptions"
                 :key="credential"

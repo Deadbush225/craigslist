@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
-import Breadcrumbs, { type BreadcrumbItem } from '../components/Breadcrumbs.vue'
+import type { BreadcrumbItem } from '../components/Breadcrumbs.vue'
 import EmptyState from '../components/EmptyState.vue'
+import { usePageBreadcrumbs } from '../composables/pageBreadcrumbs'
 import { categories, categorySubcategories, metroCities } from '../data/mockData'
 import { useAppStore } from '../stores/useAppStore'
 import type { CategoryName, ListingDraft } from '../types/models'
@@ -201,6 +202,7 @@ const breadcrumbItems = computed<BreadcrumbItem[]>(() => [
   { label: 'Dashboard', to: '/dashboard' },
   { label: isEditMode.value ? 'Edit Listing' : 'Post an Ad' },
 ])
+usePageBreadcrumbs(breadcrumbItems)
 
 function toggleCredential(cred: string) {
   const idx = form.credentials.indexOf(cred)
@@ -337,8 +339,6 @@ onBeforeRouteLeave(async () => {
 
 <template>
   <div class="page-container max-w-6xl">
-    <Breadcrumbs :items="breadcrumbItems" />
-
     <!-- Missing Edit Target Recovery (H9) -->
     <EmptyState
       v-if="isEditMode && !existingListing"

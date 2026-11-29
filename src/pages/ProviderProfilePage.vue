@@ -2,10 +2,11 @@
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import BaseButton from '../components/BaseButton.vue'
-import Breadcrumbs, { type BreadcrumbItem } from '../components/Breadcrumbs.vue'
+import type { BreadcrumbItem } from '../components/Breadcrumbs.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ListingCard from '../components/ListingCard.vue'
 import ReportModal from '../components/ReportModal.vue'
+import { usePageBreadcrumbs } from '../composables/pageBreadcrumbs'
 import { useAppStore } from '../stores/useAppStore'
 
 const props = defineProps<{ id?: string }>()
@@ -112,6 +113,7 @@ const breadcrumbItems = computed<BreadcrumbItem[]>(() => [
   { label: 'Browse', to: '/services' },
   { label: provider.value?.name ?? 'Provider Not Found' },
 ])
+usePageBreadcrumbs(breadcrumbItems)
 
 function moveGallery(direction: number) {
   const len = galleryItems.value.length
@@ -146,8 +148,6 @@ watch(
 
 <template>
   <div class="page-container">
-    <Breadcrumbs :items="breadcrumbItems" />
-
     <EmptyState
       v-if="!provider"
       icon="person_off"

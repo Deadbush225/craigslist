@@ -12,7 +12,10 @@ defineProps<{
 </script>
 
 <template>
-  <nav class="breadcrumbs text-sm text-base-content/70 py-0" aria-label="Breadcrumb">
+  <nav
+    class="breadcrumbs whitespace-nowrap text-sm text-base-content/70 py-0"
+    aria-label="Breadcrumb"
+  >
     <ul>
       <li v-for="(item, index) in items" :key="`${item.label}-${index}`">
         <RouterLink

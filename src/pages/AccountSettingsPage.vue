@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
-import Breadcrumbs from '../components/Breadcrumbs.vue'
 import EmptyState from '../components/EmptyState.vue'
+import { usePageBreadcrumbs } from '../composables/pageBreadcrumbs'
 import { metroCities } from '../data/mockData'
 import { useAppStore } from '../stores/useAppStore'
 
 const router = useRouter()
 const store = useAppStore()
+
+usePageBreadcrumbs([{ label: 'Dashboard', to: '/dashboard' }, { label: 'Account Settings' }])
 
 const selectableCities = computed(() => metroCities.filter((c) => c !== 'All Metro Manila'))
 
@@ -203,8 +205,6 @@ onBeforeRouteLeave(async () => {
 
 <template>
   <div class="page-container max-w-5xl">
-    <Breadcrumbs :items="[{ label: 'Dashboard', to: '/dashboard' }, { label: 'Account Settings' }]" />
-
     <EmptyState
       v-if="!store.isAuthenticated.value"
       icon="manage_accounts"

@@ -1,13 +1,17 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BrandLogo from './BrandLogo.vue'
+import Breadcrumbs from './Breadcrumbs.vue'
 import { metroCities } from '../data/mockData'
+import { pageBreadcrumbsKey } from '../composables/pageBreadcrumbs'
 import { useAppStore } from '../stores/useAppStore'
 
 const route = useRoute()
 const router = useRouter()
 const store = useAppStore()
+const pageBreadcrumbs = inject(pageBreadcrumbsKey)
+const breadcrumbItems = computed(() => pageBreadcrumbs?.items.value ?? [])
 
 const searchQuery = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const searchFocused = ref(false)
@@ -107,7 +111,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleGlobalKeydown)
 <template>
   <header class="navbar sticky top-0 z-30 gap-2 border-b border-base-300 bg-base-100/95 backdrop-blur px-3 sm:px-6">
     <!-- Left: Mobile drawer trigger & logo -->
-    <div class="flex items-center gap-2 shrink-0">
+    <div class="flex min-w-0 flex-1 items-center gap-2">
       <label
         for="app-drawer"
         class="btn btn-ghost btn-circle btn-sm lg:hidden"
@@ -118,82 +122,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleGlobalKeydown)
       <RouterLink to="/" class="flex items-center lg:hidden" aria-label="Go to home page">
         <BrandLogo />
       </RouterLink>
-    </div>
-
-    <!-- Center: Global Search (H6 Recognition + H7 Shortcut '/') -->
-    <div class="relative flex-1 max-w-xl">
-      <form class="relative flex items-center" @submit.prevent="submitSearch()">
-        <span
-          class="material-symbols-outlined pointer-events-none absolute left-3 text-[20px] text-base-content/50"
-        >
-          search
-        </span>
-        <input
-          ref="searchInputRef"
-          v-model="searchQuery"
-          type="search"
-          placeholder="Search services, apartments, items, or jobs..."
-          class="input input-bordered input-sm sm:input-md w-full pl-10 pr-16 bg-base-200/60 focus:bg-base-100"
-          aria-label="Search listings"
-          @focus="searchFocused = true"
-          @blur="handleSearchBlur"
-        />
-        <button
-          v-if="searchQuery"
-          type="button"
-          class="btn btn-ghost btn-xs btn-circle absolute right-10"
-          aria-label="Clear search"
-          @mousedown.prevent="clearSearch"
-        >
-          <span class="material-symbols-outlined text-[16px]">close</span>
-        </button>
-        <kbd
-          v-else
-          class="kbd kbd-xs pointer-events-none absolute right-3 hidden sm:inline-flex text-base-content/50"
-          title="Press / to search"
-        >
-          /
-        </kbd>
-      </form>
-
-      <!-- Recent Searches Dropdown (H6) -->
-      <div
-        v-if="searchFocused && store.state.recentSearches.length > 0"
-        class="absolute left-0 right-0 top-full mt-1.5 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg z-40"
-      >
-        <div class="flex items-center justify-between px-2 py-1 text-xs font-semibold text-base-content/60">
-          <span>Recent searches</span>
-          <button
-            type="button"
-            class="link link-hover text-xs"
-            @mousedown.prevent="store.clearRecentSearches()"
-          >
-            Clear all
-          </button>
-        </div>
-        <ul class="menu menu-sm p-0">
-          <li v-for="term in store.state.recentSearches" :key="term">
-            <div class="flex items-center justify-between gap-2 py-1.5">
-              <button
-                type="button"
-                class="flex flex-1 items-center gap-2 text-left"
-                @mousedown.prevent="submitSearch(term)"
-              >
-                <span class="material-symbols-outlined text-[16px] text-base-content/50">history</span>
-                <span>{{ term }}</span>
-              </button>
-              <button
-                type="button"
-                class="btn btn-ghost btn-xs btn-circle"
-                :aria-label="`Remove ${term} from recent searches`"
-                @mousedown.prevent="store.removeRecentSearch(term)"
-              >
-                <span class="material-symbols-outlined text-[14px]">close</span>
-              </button>
-            </div>
-          </li>
-        </ul>
-      </div>
+      <Breadcrumbs
+        v-if="breadcrumbItems.length"
+        :items="breadcrumbItems"
+        class="min-w-0 flex-1 overflow-x-auto"
+      />
     </div>
 
     <!-- Right: Location, Post Ad, Unread Messages, Account / Demo Switcher -->

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
-import Breadcrumbs from '../components/Breadcrumbs.vue'
 import EmptyState from '../components/EmptyState.vue'
+import { usePageBreadcrumbs } from '../composables/pageBreadcrumbs'
 
 type FaqItem = {
   id: string
@@ -12,6 +12,8 @@ type FaqItem = {
 
 const searchQuery = ref('')
 const selectedTopic = ref<'All' | FaqItem['topic']>('All')
+
+usePageBreadcrumbs([{ label: 'Home', to: '/' }, { label: 'Help & Safety Center' }])
 
 const faqs: FaqItem[] = [
   {
@@ -119,8 +121,6 @@ const shortcuts = [
 
 <template>
   <div class="page-container max-w-5xl">
-    <Breadcrumbs :items="[{ label: 'Home', to: '/' }, { label: 'Help & Safety Center' }]" />
-
     <!-- Hero -->
     <section class="card border border-base-300 bg-linear-to-br from-base-100 to-primary/10 shadow-sm">
       <div class="card-body p-6 sm:p-8 gap-4">
