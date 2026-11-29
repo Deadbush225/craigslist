@@ -16,6 +16,14 @@ const isEditMode = computed(() => Boolean(props.id))
 const existingListing = computed(() =>
   props.id ? store.getListingById(Number(props.id)) : undefined,
 )
+const isOwner = computed(() => {
+  if (!existingListing.value || !store.currentUser.value) return false
+  return (
+    existingListing.value.ownerId === store.currentUser.value.id ||
+    (store.currentUser.value.providerId !== undefined &&
+      existingListing.value.providerId === store.currentUser.value.providerId)
+  )
+})
 
 const selectableCities = computed(() => metroCities.filter((c) => c !== 'All Metro Manila'))
 
@@ -260,6 +268,14 @@ function markAllTouched() {
 }
 
 function submitListing(status: 'active' | 'draft' = 'active') {
+  if (isEditMode.value && !isOwner.value) {
+    store.showToast({
+      message: 'You do not have permission to edit this listing.',
+      type: 'error',
+    })
+    return
+  }
+
   markAllTouched()
   if (!isFormValid.value) {
     store.showToast({
@@ -324,7 +340,7 @@ async function handleDiscardDraft() {
 }
 
 onBeforeRouteLeave(async () => {
-  if (!isEditMode.value || !isDirty.value || isSubmitting.value) return true
+  if (!isEditMode.value || !isOwner.value || !isDirty.value || isSubmitting.value) return true
   return await store.askConfirm({
     title: 'Leave without saving?',
     message: 'You have unsaved edits to this listing. Leaving now will discard them.',
@@ -348,6 +364,35 @@ onBeforeRouteLeave(async () => {
       action-label="Go to Dashboard"
       @action="router.push('/dashboard')"
     />
+
+    <!-- Sign-in Required to Edit -->
+    <EmptyState
+      v-else-if="isEditMode && !store.isAuthenticated.value"
+      icon="lock"
+      title="Sign in to edit this listing"
+      description="Only the signed-in owner of this listing can edit its details."
+      action-label="Sign In"
+      @action="router.push({ path: '/login', query: { redirect: `/listing/${existingListing!.id}/edit` } })"
+    >
+      <RouterLink
+        :to="{ name: 'listing-details', params: { id: String(existingListing!.id) } }"
+        class="btn btn-outline btn-sm"
+      >
+        View Listing
+      </RouterLink>
+    </EmptyState>
+
+    <!-- Ownership Guard for Signed-In Non-Owners -->
+    <EmptyState
+      v-else-if="isEditMode && !isOwner"
+      icon="lock"
+      title="You don't have permission to edit this listing"
+      description="Only the owner of this listing can make changes to it."
+      action-label="View Listing"
+      @action="router.push({ name: 'listing-details', params: { id: String(existingListing!.id) } })"
+    >
+      <RouterLink to="/dashboard" class="btn btn-outline btn-sm">Go to Dashboard</RouterLink>
+    </EmptyState>
 
     <template v-else>
       <!-- Header -->
