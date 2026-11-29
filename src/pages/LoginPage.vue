@@ -14,8 +14,8 @@ const showForgotHint = ref(false)
 const formError = ref('')
 
 // Login fields
-const loginEmail = ref('angela.flores@localmail.ph')
-const loginPassword = ref('demo-pass-123')
+const loginEmail = ref('saulgoodman@email.com')
+const loginPassword = ref('saul12345')
 const rememberMe = ref(true)
 
 // Register fields
@@ -30,7 +30,7 @@ const selectableCities = computed(() => metroCities.filter((c) => c !== 'All Met
 const redirectTarget = computed(() =>
   typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/')
     ? route.query.redirect
-    : '/dashboard',
+    : '/',
 )
 
 function switchMode(next: 'login' | 'register') {
@@ -50,7 +50,7 @@ function handleLogin() {
     return
   }
 
-  const result = store.login(loginEmail.value)
+  const result = store.login(loginEmail.value, loginPassword.value)
   if (!result.ok) {
     formError.value = result.error ?? 'Unable to sign in.'
     return
@@ -76,6 +76,7 @@ function handleRegister() {
   const result = store.register({
     name: regName.value,
     email: regEmail.value,
+    password: regPassword.value,
     city: regCity.value,
     role: regRole.value,
   })
@@ -202,8 +203,7 @@ function handleRegister() {
             <div v-if="showForgotHint" class="alert alert-info alert-soft text-xs py-2.5">
               <span class="material-symbols-outlined text-[18px]">info</span>
               <span>
-                This prototype stores accounts locally in your browser. Any 4+ character password works for
-                demo accounts, or pick a persona on the right.
+                Saul Goodman: saulgoodman@email.com / saul12345
               </span>
             </div>
 

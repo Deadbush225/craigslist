@@ -41,7 +41,7 @@ const stats = computed(() => [
   {
     label: 'Unread messages',
     value: String(store.totalUnreadMessages.value),
-    desc: `${store.state.conversations.length} active threads`,
+    desc: `${store.myConversations.value.length} active threads`,
     icon: 'chat_bubble',
   },
   {
@@ -367,7 +367,7 @@ function exportCsvReport() {
 
             <ul class="divide-y divide-base-200">
               <li
-                v-for="conv in store.state.conversations.slice(0, 5)"
+                v-for="conv in store.myConversations.value.slice(0, 5)"
                 :key="conv.id"
                 class="py-3 flex items-center justify-between gap-3"
               >

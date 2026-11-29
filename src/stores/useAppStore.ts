@@ -24,7 +24,10 @@ import type {
 } from '../types/models'
 
 const STORAGE_KEY = 'craigslist_hci_state_v1'
-const STATE_VERSION = 1
+const STATE_VERSION = 3
+const PREVIOUS_STATE_VERSION = 2
+const ADDED_LISTING_IDS = new Set([27, 28])
+const ADDED_PROVIDER_IDS = new Set([4, 5])
 
 const BROKEN_IMAGE_REPLACEMENTS: Record<string, string> = {
   'https://images.unsplash.com/photo-1600518464441-9306b1c0bd5c?auto=format&fit=crop&w=900&q=80':
@@ -42,7 +45,7 @@ function deepClone<T>(value: T): T {
 function createInitialState(): PersistedAppState {
   return {
     version: STATE_VERSION,
-    currentUserId: defaultUsers[0]?.id ?? null,
+    currentUserId: null,
     users: deepClone(defaultUsers),
     selectedCity: 'All Metro Manila',
     listings: deepClone(seedListings),
@@ -67,6 +70,37 @@ function loadStateFromStorage(): PersistedAppState {
     if (!raw) return fallback
 
     const parsed = JSON.parse(raw) as Partial<PersistedAppState>
+    if (parsed.version === PREVIOUS_STATE_VERSION) {
+      const storedListings = parsed.listings ?? fallback.listings
+      const storedProviders = parsed.providers ?? fallback.providers
+
+      return {
+        ...fallback,
+        ...parsed,
+        version: STATE_VERSION,
+        listings: [
+          ...storedListings,
+          ...fallback.listings.filter(
+            (listing) =>
+              ADDED_LISTING_IDS.has(listing.id) &&
+              !storedListings.some((stored) => stored.id === listing.id),
+          ),
+        ],
+        providers: [
+          ...storedProviders,
+          ...fallback.providers.filter(
+            (provider) =>
+              ADDED_PROVIDER_IDS.has(provider.id) &&
+              !storedProviders.some((stored) => stored.id === provider.id),
+          ),
+        ],
+        listingDraft: {
+          ...fallback.listingDraft,
+          ...(parsed.listingDraft ?? {}),
+        },
+      }
+    }
+
     if (parsed.version !== STATE_VERSION) return fallback
 
     const repairedListings = (parsed.listings ?? fallback.listings).map((listing) => ({
@@ -229,8 +263,18 @@ export function useAppStore() {
       .filter((item): item is Listing => Boolean(item)),
   )
 
+  const myConversations = computed(() => {
+    const userId = currentUser.value?.id
+    if (userId === 103) {
+      return state.conversations.filter((conversation) => conversation.ownerId === userId)
+    }
+    return state.conversations.filter(
+      (conversation) => conversation.ownerId === undefined || conversation.ownerId === userId,
+    )
+  })
+
   const totalUnreadMessages = computed(() =>
-    state.conversations.reduce((sum, conv) => sum + (conv.blocked ? 0 : conv.unread), 0),
+    myConversations.value.reduce((sum, conv) => sum + (conv.blocked ? 0 : conv.unread), 0),
   )
 
   const hasSavedDraft = computed(() =>
@@ -272,7 +316,7 @@ export function useAppStore() {
     }
   }
 
-  function login(email: string): { ok: boolean; error?: string } {
+  function login(email: string, password: string): { ok: boolean; error?: string } {
     const normalized = email.trim().toLowerCase()
     const match = state.users.find((u) => u.email.toLowerCase() === normalized)
     if (!match) {
@@ -280,6 +324,9 @@ export function useAppStore() {
         ok: false,
         error: 'No account found with that email. Try a demo account below or create a new one.',
       }
+    }
+    if (match.password && match.password !== password) {
+      return { ok: false, error: 'The password is incorrect. Please try again.' }
     }
     state.currentUserId = match.id
     showToast({ message: `Welcome back, ${match.name}`, type: 'success' })
@@ -289,6 +336,7 @@ export function useAppStore() {
   function register(payload: {
     name: string
     email: string
+    password: string
     city: string
     role: 'provider' | 'buyer'
   }): { ok: boolean; error?: string } {
@@ -324,6 +372,7 @@ export function useAppStore() {
       id: nextId,
       name: payload.name.trim(),
       email: normalizedEmail,
+      password: payload.password,
       phone: '+63 917 000 0000',
       city: payload.city || 'Quezon City',
       role: payload.role,
@@ -567,7 +616,10 @@ export function useAppStore() {
     const listing = getListingById(listingId)
     if (!listing) return null
 
-    const existing = state.conversations.find((c) => c.listingId === listingId)
+    const ownerId = currentUser.value?.id
+    const existing = state.conversations.find(
+      (c) => c.listingId === listingId && c.ownerId === ownerId,
+    )
     if (existing) {
       markConversationRead(existing.id)
       return existing
@@ -578,12 +630,16 @@ export function useAppStore() {
 
     const created: Conversation = {
       id: nextId,
+      ownerId,
       name: provider?.name ?? `${listing.location} Seller`,
       role: provider?.role ?? `${listing.category} poster`,
       image:
         provider?.image ??
         'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=300&q=80',
-      preview: `Started inquiry about ${listing.title}`,
+      preview:
+        ownerId === 103 && listing.category === 'Services' && listing.subcategory === 'Plumbing'
+          ? `Contacting ${provider?.name ?? 'the plumbing provider'}`
+          : `Started inquiry about ${listing.title}`,
       time: 'Just now',
       unread: 0,
       category: listing.category,
@@ -591,18 +647,38 @@ export function useAppStore() {
       listingId: listing.id,
       providerId: provider?.id,
       online: true,
-      thread: [
-        {
-          id: 1,
-          from: 'them',
-          text: `Hi! Thanks for checking out "${listing.title}" (${listing.price}). Let me know your preferred date or questions.`,
-          time: currentTimeLabel(),
-        },
-      ],
+      thread:
+        ownerId === 103 && listing.category === 'Services' && listing.subcategory === 'Plumbing'
+          ? []
+          : [
+              {
+                id: 1,
+                from: 'them',
+                text: `Hi! Thanks for checking out "${listing.title}" (${listing.price}). Let me know your preferred date or questions.`,
+                time: currentTimeLabel(),
+              },
+            ],
     }
 
     state.conversations.unshift(created)
     return created
+  }
+
+  function addAutomatedReply(conversationId: number, text: string) {
+    const conv = state.conversations.find((c) => c.id === conversationId)
+    if (!conv || conv.blocked || conv.thread.some((message) => message.automated)) return
+
+    conv.thread.push({
+      id: Math.max(0, ...conv.thread.map((message) => message.id)) + 1,
+      from: 'them',
+      text,
+      time: currentTimeLabel(),
+      automated: true,
+    })
+    conv.preview = text
+    conv.time = 'Just now'
+    conv.unread = 0
+    state.conversations = [conv, ...state.conversations.filter((c) => c.id !== conv.id)]
   }
 
   function sendMessage(conversationId: number, text: string) {
@@ -684,6 +760,7 @@ export function useAppStore() {
     myListings,
     savedListings,
     recentlyViewedListings,
+    myConversations,
     totalUnreadMessages,
     hasSavedDraft,
     // Lookups
@@ -711,6 +788,7 @@ export function useAppStore() {
     setListingStatus,
     deleteListing,
     openOrCreateConversationForListing,
+    addAutomatedReply,
     sendMessage,
     markConversationRead,
     toggleBlockConversation,

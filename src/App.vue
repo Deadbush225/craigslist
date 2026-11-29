@@ -78,7 +78,7 @@ watch(
               Browse Listings
             </RouterLink>
           </li>
-          <li>
+          <li v-if="store.isAuthenticated.value">
             <RouterLink to="/messaging" active-class="menu-active" class="justify-between">
               <span class="flex items-center gap-2">
                 <span class="material-symbols-outlined">chat_bubble</span>
@@ -93,8 +93,8 @@ watch(
             </RouterLink>
           </li>
 
-          <li class="menu-title mt-4">Account</li>
-          <li>
+          <li v-if="store.isAuthenticated.value" class="menu-title mt-4">Account</li>
+          <li v-if="store.isAuthenticated.value">
             <RouterLink to="/dashboard" active-class="menu-active" class="justify-between">
               <span class="flex items-center gap-2">
                 <span class="material-symbols-outlined">dashboard</span>
@@ -109,7 +109,7 @@ watch(
               </span>
             </RouterLink>
           </li>
-          <li>
+          <li v-if="store.isAuthenticated.value">
             <RouterLink to="/new-listing" active-class="menu-active" class="justify-between">
               <span class="flex items-center gap-2">
                 <span class="material-symbols-outlined">add_box</span>
@@ -120,7 +120,7 @@ watch(
               </span>
             </RouterLink>
           </li>
-          <li>
+          <li v-if="store.isAuthenticated.value">
             <RouterLink to="/settings" active-class="menu-active">
               <span class="material-symbols-outlined">settings</span>
               Account Settings

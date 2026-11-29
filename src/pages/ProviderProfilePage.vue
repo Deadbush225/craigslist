@@ -194,7 +194,7 @@ watch(
             <div class="flex flex-wrap gap-2">
               <BaseButton @click="handleMessageProvider">
                 <span class="material-symbols-outlined text-[18px]">chat</span>
-                Message Provider
+                Message Provider Now
               </BaseButton>
               <BaseButton variant="secondary" to="/services">Back to listings</BaseButton>
             </div>

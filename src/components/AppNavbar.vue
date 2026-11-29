@@ -228,13 +228,18 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleGlobalKeydown)
       </div>
 
       <!-- Post an Ad CTA (shows draft status indicator for H1/H3) -->
-      <RouterLink to="/new-listing" class="btn btn-primary btn-sm hidden sm:inline-flex gap-1">
+      <RouterLink
+        v-if="store.isAuthenticated.value"
+        to="/new-listing"
+        class="btn btn-primary btn-sm hidden sm:inline-flex gap-1"
+      >
         <span class="material-symbols-outlined text-[18px]">add</span>
         <span>{{ store.hasSavedDraft.value ? 'Resume Draft' : 'Post an Ad' }}</span>
       </RouterLink>
 
-      <!-- Messages Icon with Live Unread Count (H1) -->
+      <!-- Authenticated members see messages; guests use the login action -->
       <RouterLink
+        v-if="store.isAuthenticated.value"
         to="/messaging"
         class="btn btn-ghost btn-circle btn-sm indicator"
         aria-label="Messages"
@@ -247,9 +252,18 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleGlobalKeydown)
         </span>
         <span class="material-symbols-outlined text-[22px]">chat_bubble_outline</span>
       </RouterLink>
+      <RouterLink
+        v-else
+        to="/login"
+        class="btn btn-ghost btn-sm gap-1.5 font-semibold"
+      >
+        <span class="material-symbols-outlined text-[18px]">login</span>
+        <span class="hidden sm:inline">Log in / Sign up</span>
+        <span class="sm:hidden">Log in</span>
+      </RouterLink>
 
       <!-- Account & Demo Persona Menu (H7) -->
-      <div class="dropdown dropdown-end">
+      <div v-if="store.isAuthenticated.value" class="dropdown dropdown-end">
         <button
           type="button"
           tabindex="0"
