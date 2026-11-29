@@ -1,19 +1,29 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, ref } from 'vue'
 import EmptyState from '../components/EmptyState.vue'
 import { usePageBreadcrumbs } from '../composables/pageBreadcrumbs'
 
+type FaqTopic = 'Buying & Safety' | 'Posting Ads' | 'Accounts & Privacy'
+
 type FaqItem = {
   id: string
-  topic: 'Buying & Safety' | 'Posting Ads' | 'Accounts & Privacy'
+  topic: FaqTopic
   question: string
   answer: string
 }
 
 const searchQuery = ref('')
-const selectedTopic = ref<'All' | FaqItem['topic']>('All')
+const selectedTopics = ref<FaqTopic[]>([])
+const openFaqId = ref<string | null>('faq-scam')
+const faqSectionRef = ref<HTMLElement | null>(null)
 
 usePageBreadcrumbs([{ label: 'Home', to: '/' }, { label: 'Help & Safety Center' }])
+
+const topics: { id: FaqTopic; icon: string }[] = [
+  { id: 'Buying & Safety', icon: 'verified_user' },
+  { id: 'Posting Ads', icon: 'post_add' },
+  { id: 'Accounts & Privacy', icon: 'lock' },
+]
 
 const faqs: FaqItem[] = [
   {
@@ -67,196 +77,234 @@ const faqs: FaqItem[] = [
   },
 ]
 
-const filteredFaqs = computed(() => {
-  const q = searchQuery.value.trim().toLowerCase()
-  return faqs.filter((item) => {
-    const matchesTopic = selectedTopic.value === 'All' || item.topic === selectedTopic.value
-    const matchesQuery =
-      !q ||
-      item.question.toLowerCase().includes(q) ||
-      item.answer.toLowerCase().includes(q)
-    return matchesTopic && matchesQuery
-  })
-})
-
-const meetupChecklist = reactive([
-  { id: 'public', label: 'Meet in a well-lit public place (mall lobby, café, or barangay hall).', checked: false },
-  { id: 'companion', label: 'Bring a friend or share your live meetup location with family.', checked: false },
-  { id: 'inspect', label: 'Inspect the item or verify PRC/TESDA credentials before paying.', checked: false },
-  { id: 'no-otp', label: 'Never share bank OTPs, e-wallet MPINs, or verification links.', checked: false },
-  { id: 'receipt', label: 'Keep chat agreements and itemized quotes inside Messages.', checked: false },
-])
-
-const checkedCount = computed(() => meetupChecklist.filter((i) => i.checked).length)
-
 const redFlags = [
   {
     icon: 'payments',
-    title: 'Urgent reservation deposits',
-    desc: 'Pressure to send GCash/Maya "to hold the item" before you can see it.',
+    title: 'Urgent deposits',
+    desc: 'Pressure to send GCash/Maya before inspecting in person.',
   },
   {
     icon: 'phishing',
-    title: 'Fake courier or payment links',
-    desc: 'Links asking you to enter card details or e-wallet OTPs to receive money.',
+    title: 'Fake payment links',
+    desc: 'Links asking for card details or e-wallet OTPs to receive funds.',
   },
   {
     icon: 'sell',
-    title: 'Prices far below market value',
-    desc: 'High-demand electronics, cars, or BGC condos priced unrealistically low.',
+    title: 'Too-good-to-be-true prices',
+    desc: 'High-demand tech, cars, or condos priced far below market value.',
   },
   {
     icon: 'forum',
-    title: 'Moving off-platform immediately',
-    desc: 'Refusing to keep price and scope details documented in listing chat.',
+    title: 'Moving off-platform',
+    desc: 'Refusing to keep price and scope documented inside Messages.',
   },
 ]
 
 const shortcuts = [
-  { key: '/', action: 'Focus the global search bar from any page' },
-  { key: 'Esc', action: 'Close the search suggestions dropdown' },
-  { key: '← / →', action: 'Cycle through listing gallery photos on the detail page' },
+  { key: '/', action: 'Focus search' },
+  { key: 'Esc', action: 'Close suggestions' },
+  { key: '← / →', action: 'Cycle listing photos' },
 ]
+
+const isAllSelected = computed(() => selectedTopics.value.length === 0)
+
+function toggleTopic(topic: FaqTopic) {
+  const index = selectedTopics.value.indexOf(topic)
+  if (index === -1) {
+    selectedTopics.value.push(topic)
+  } else {
+    selectedTopics.value.splice(index, 1)
+  }
+  // If user selected every single topic, normalize back to "All"
+  if (selectedTopics.value.length === topics.length) {
+    selectedTopics.value = []
+  }
+}
+
+function selectAllTopics() {
+  selectedTopics.value = []
+}
+
+function getTopicCount(topic: FaqTopic) {
+  const q = searchQuery.value.trim().toLowerCase()
+  return faqs.filter((item) => {
+    if (item.topic !== topic) return false
+    if (!q) return true
+    return (
+      item.question.toLowerCase().includes(q) ||
+      item.answer.toLowerCase().includes(q) ||
+      item.topic.toLowerCase().includes(q)
+    )
+  }).length
+}
+
+const filteredFaqs = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  return faqs.filter((item) => {
+    const matchesTopic =
+      selectedTopics.value.length === 0 || selectedTopics.value.includes(item.topic)
+    const matchesQuery =
+      !q ||
+      item.question.toLowerCase().includes(q) ||
+      item.answer.toLowerCase().includes(q) ||
+      item.topic.toLowerCase().includes(q)
+    return matchesTopic && matchesQuery
+  })
+})
+
+function toggleFaq(id: string) {
+  openFaqId.value = openFaqId.value === id ? null : id
+}
+
+function scrollToFaqs() {
+  faqSectionRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+function resetFilters() {
+  searchQuery.value = ''
+  selectedTopics.value = []
+}
 </script>
 
 <template>
-  <div class="page-container max-w-5xl">
-    <!-- Hero -->
-    <section class="card border border-base-300 bg-linear-to-br from-base-100 to-primary/10 shadow-sm">
-      <div class="card-body p-6 sm:p-8 gap-4">
-        <span class="badge badge-primary badge-soft font-semibold w-fit gap-1">
-          <span class="material-symbols-outlined text-[16px]">shield</span>
-          Trust & Safety Documentation
+  <div class="page-container max-w-5xl space-y-8">
+    <!-- Compact Hero + Working Search -->
+    <section class="rounded-2xl border border-base-300 bg-linear-to-br from-base-100 to-primary/10 p-6 sm:p-7 shadow-sm space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="badge badge-primary badge-soft font-semibold gap-1">
+          <span class="material-symbols-outlined text-[15px]">shield</span>
+          Trust & Safety
         </span>
-        <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight">Help & Safety Center</h1>
-        <p class="max-w-2xl text-sm sm:text-base text-base-content/75">
-          Quick answers for buying, hiring local pros, posting clear ads, and avoiding common
-          classifieds scams in Metro Manila.
-        </p>
+        <RouterLink to="/messaging" class="btn btn-ghost btn-xs gap-1 text-base-content/75">
+          <span class="material-symbols-outlined text-[16px]">chat</span>
+          Open Messages
+        </RouterLink>
+      </div>
 
-        <label class="input input-bordered flex items-center gap-2 max-w-xl bg-base-100">
-          <span class="material-symbols-outlined text-base-content/50">search</span>
+      <div class="space-y-1">
+        <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Help & Safety Center</h1>
+        <p class="max-w-2xl text-sm text-base-content/75">
+          Answers for buying safely, posting ads, and avoiding common classifieds scams in Metro Manila.
+        </p>
+      </div>
+
+      <form class="space-y-2 max-w-xl" @submit.prevent="scrollToFaqs">
+        <label class="input input-bordered flex items-center gap-2 bg-base-100 w-full">
+          <span class="material-symbols-outlined text-base-content/50 text-[20px]">search</span>
           <input
             v-model="searchQuery"
-            type="search"
+            type="text"
             class="grow"
             placeholder="Search help articles (e.g., scams, drafts, privacy, editing)..."
             aria-label="Search help articles"
           />
+          <button
+            v-if="searchQuery"
+            type="button"
+            class="btn btn-ghost btn-xs btn-circle"
+            aria-label="Clear search"
+            @click="searchQuery = ''"
+          >
+            <span class="material-symbols-outlined text-[16px]">close</span>
+          </button>
         </label>
-      </div>
+
+        <!-- Immediate search feedback so users know filtering is active -->
+        <div v-if="searchQuery.trim()" class="flex items-center gap-2 text-xs text-base-content/70 px-1">
+          <span>
+            Found <strong class="text-base-content">{{ filteredFaqs.length }}</strong>
+            {{ filteredFaqs.length === 1 ? 'article' : 'articles' }} for "{{ searchQuery.trim() }}"
+          </span>
+          <button
+            v-if="filteredFaqs.length > 0"
+            type="button"
+            class="link link-primary font-medium"
+            @click="scrollToFaqs"
+          >
+            Jump to results
+          </button>
+        </div>
+      </form>
     </section>
 
-    <!-- Anti-Scam Red Flags -->
-    <section id="scam-prevention" class="space-y-4 scroll-mt-24">
-      <div>
-        <h2 class="text-xl sm:text-2xl font-bold tracking-tight">4 Red Flags to Watch Out For</h2>
-        <p class="text-sm text-base-content/65">
-          If a buyer or seller does any of the following, stop and use the Report button.
+    <!-- Horizontal Red Flags Strip (no heavy tiles) -->
+    <section id="scam-prevention" class="space-y-3 scroll-mt-24">
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 class="text-lg font-bold tracking-tight flex items-center gap-2">
+          <span class="material-symbols-outlined text-warning text-[20px]">warning</span>
+          Watch Out For
+        </h2>
+        <p class="text-xs text-base-content/65">
+          Spot any of these? Stop the transaction and use the Report button.
         </p>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="rounded-xl border border-warning/35 bg-base-100 divide-y lg:divide-y-0 lg:divide-x divide-base-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
         <div
           v-for="flag in redFlags"
           :key="flag.title"
-          class="card bg-base-100 border border-warning/40 shadow-sm"
+          class="p-4 flex items-start gap-3"
         >
-          <div class="card-body p-4 gap-2">
-            <span class="material-symbols-outlined text-2xl text-warning">{{ flag.icon }}</span>
-            <h3 class="font-bold text-sm">{{ flag.title }}</h3>
+          <span class="material-symbols-outlined text-warning text-[20px] mt-0.5 shrink-0">
+            {{ flag.icon }}
+          </span>
+          <div class="space-y-0.5 min-w-0">
+            <h3 class="font-semibold text-sm leading-snug">{{ flag.title }}</h3>
             <p class="text-xs text-base-content/70 leading-relaxed">{{ flag.desc }}</p>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Interactive Meetup Checklist + Keyboard Shortcuts -->
-    <section class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)] gap-6">
-      <div class="card bg-base-100 border border-base-300 shadow-sm">
-        <div class="card-body p-5 sm:p-6 gap-3">
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <h2 class="card-title text-lg">Pre-Meetup Safety Checklist</h2>
-              <p class="text-xs text-base-content/65">Tick these off before meeting a seller or contractor.</p>
-            </div>
-            <span
-              class="badge font-bold"
-              :class="checkedCount === meetupChecklist.length ? 'badge-success' : 'badge-ghost'"
-            >
-              {{ checkedCount }}/{{ meetupChecklist.length }}
-            </span>
-          </div>
-
-          <progress
-            class="progress progress-success w-full"
-            :value="checkedCount"
-            :max="meetupChecklist.length"
-          ></progress>
-
-          <div class="space-y-2 pt-1">
-            <label
-              v-for="item in meetupChecklist"
-              :key="item.id"
-              class="flex items-start gap-3 rounded-lg border border-base-200 p-2.5 cursor-pointer hover:bg-base-200/50"
-            >
-              <input
-                v-model="item.checked"
-                type="checkbox"
-                class="checkbox checkbox-success checkbox-sm mt-0.5"
-              />
-              <span
-                class="text-sm"
-                :class="item.checked ? 'line-through text-base-content/50' : ''"
-              >
-                {{ item.label }}
-              </span>
-            </label>
-          </div>
+    <!-- Searchable FAQ Section with Multi-Option Filter Box -->
+    <section ref="faqSectionRef" class="space-y-4 scroll-mt-24">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <h2 class="text-lg sm:text-xl font-bold tracking-tight">Frequently Asked Questions</h2>
+          <p class="text-xs text-base-content/65">
+            Select one or more topics to narrow down articles.
+          </p>
         </div>
-      </div>
 
-      <div class="card bg-base-100 border border-base-300 shadow-sm h-fit">
-        <div class="card-body p-5 sm:p-6 gap-3">
-          <h2 class="card-title text-lg flex items-center gap-1.5">
-            <span class="material-symbols-outlined text-primary">keyboard</span>
-            Keyboard Shortcuts
-          </h2>
-          <p class="text-xs text-base-content/65">Navigate faster without reaching for the mouse.</p>
-          <ul class="divide-y divide-base-200 text-sm">
-            <li
-              v-for="shortcut in shortcuts"
-              :key="shortcut.key"
-              class="flex items-center justify-between gap-3 py-2.5"
-            >
-              <span class="text-base-content/80 text-xs">{{ shortcut.action }}</span>
-              <kbd class="kbd kbd-sm font-bold shrink-0">{{ shortcut.key }}</kbd>
-            </li>
-          </ul>
-          <div class="pt-2">
-            <RouterLink to="/messaging" class="btn btn-outline btn-sm w-full gap-1.5">
-              <span class="material-symbols-outlined text-[18px]">chat</span>
-              Open Messages
-            </RouterLink>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Searchable FAQ Section -->
-    <section class="space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <h2 class="text-xl sm:text-2xl font-bold tracking-tight">Frequently Asked Questions</h2>
-        <div class="flex flex-wrap gap-1.5">
+        <!-- Multi-option segmented filter box -->
+        <div
+          role="group"
+          aria-label="Filter FAQ topics"
+          class="inline-flex flex-wrap items-center gap-1 rounded-xl border border-base-300 bg-base-200/70 p-1 w-fit"
+        >
           <button
-            v-for="topic in (['All', 'Buying & Safety', 'Posting Ads', 'Accounts & Privacy'] as const)"
-            :key="topic"
             type="button"
-            class="btn btn-xs rounded-full"
-            :class="selectedTopic === topic ? 'btn-primary' : 'btn-outline border-base-300 bg-base-100'"
-            @click="selectedTopic = topic"
+            class="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer"
+            :class="
+              isAllSelected
+                ? 'bg-base-100 text-primary shadow-xs ring-1 ring-base-300/80'
+                : 'text-base-content/70 hover:text-base-content hover:bg-base-100/50'
+            "
+            :aria-pressed="isAllSelected"
+            @click="selectAllTopics"
           >
-            {{ topic }}
+            All
+            <span class="text-[11px] opacity-60">{{ faqs.length }}</span>
+          </button>
+
+          <button
+            v-for="topic in topics"
+            :key="topic.id"
+            type="button"
+            class="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer"
+            :class="
+              selectedTopics.includes(topic.id)
+                ? 'bg-base-100 text-primary shadow-xs ring-1 ring-primary/30'
+                : 'text-base-content/70 hover:text-base-content hover:bg-base-100/50'
+            "
+            :aria-pressed="selectedTopics.includes(topic.id)"
+            @click="toggleTopic(topic.id)"
+          >
+            <span class="material-symbols-outlined text-[15px]">
+              {{ selectedTopics.includes(topic.id) ? 'check' : topic.icon }}
+            </span>
+            <span>{{ topic.id }}</span>
+            <span class="text-[11px] opacity-60">{{ getTopicCount(topic.id) }}</span>
           </button>
         </div>
       </div>
@@ -265,30 +313,44 @@ const shortcuts = [
         v-if="filteredFaqs.length === 0"
         icon="help_outline"
         title="No matching help topics"
-        description="Try clearing your search keyword or switching to All topics."
+        description="Try clearing your search keyword or resetting the selected topics."
         action-label="Show all FAQs"
-        @action="
-          () => {
-            searchQuery = ''
-            selectedTopic = 'All'
-          }
-        "
+        @action="resetFilters"
       />
 
       <div v-else class="join join-vertical w-full bg-base-100 border border-base-300 rounded-box shadow-sm">
         <div
-          v-for="(faq, index) in filteredFaqs"
+          v-for="faq in filteredFaqs"
           :key="faq.id"
           class="collapse collapse-arrow join-item border-b border-base-200 last:border-b-0"
+          :class="openFaqId === faq.id ? 'collapse-open' : 'collapse-close'"
         >
-          <input type="radio" name="help-faq" :checked="index === 0" />
-          <div class="collapse-title font-bold text-sm sm:text-base flex items-center gap-2">
-            <span class="badge badge-ghost badge-xs shrink-0">{{ faq.topic }}</span>
-            <span>{{ faq.question }}</span>
-          </div>
+          <button
+            type="button"
+            class="collapse-title w-full text-left font-semibold text-sm sm:text-base flex items-center justify-between gap-3 pe-12 cursor-pointer"
+            :aria-expanded="openFaqId === faq.id"
+            @click="toggleFaq(faq.id)"
+          >
+            <span class="leading-snug">{{ faq.question }}</span>
+            <span class="badge badge-ghost badge-sm font-medium shrink-0">{{ faq.topic }}</span>
+          </button>
           <div class="collapse-content text-sm text-base-content/75 leading-relaxed">
-            {{ faq.answer }}
+            <p class="pt-1">{{ faq.answer }}</p>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Compact Keyboard Shortcuts Strip -->
+    <section class="rounded-xl border border-base-300 bg-base-100 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div class="flex items-center gap-1.5 font-semibold text-base-content/80">
+        <span class="material-symbols-outlined text-primary text-[18px]">keyboard</span>
+        Keyboard Shortcuts
+      </div>
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
+        <div v-for="shortcut in shortcuts" :key="shortcut.key" class="flex items-center gap-2">
+          <kbd class="kbd kbd-xs font-bold">{{ shortcut.key }}</kbd>
+          <span class="text-base-content/70">{{ shortcut.action }}</span>
         </div>
       </div>
     </section>
