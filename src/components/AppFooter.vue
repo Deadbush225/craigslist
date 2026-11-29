@@ -31,9 +31,6 @@ async function handleResetDemo() {
             pricing, direct messaging, and built-in meetup safety guidance.
           </p>
           <div class="flex flex-wrap items-center gap-3 pt-1">
-            <span class="badge badge-outline badge-sm text-neutral-content/75">
-              State saved locally in browser
-            </span>
             <button
               type="button"
               class="btn btn-ghost btn-xs text-warning hover:bg-neutral-focus gap-1"
@@ -64,11 +61,6 @@ async function handleResetDemo() {
             <li><RouterLink to="/login" class="link link-hover">Sign in / Switch account</RouterLink></li>
           </ul>
         </div>
-      </div>
-
-      <div class="mt-8 border-t border-neutral-content/15 pt-5 flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-content/60">
-        <span>Craigslist Local Prototype · Designed for Nielsen's 10 Usability Heuristics</span>
-        <span>Never wire money or pay deposits before inspecting in person.</span>
       </div>
     </div>
   </footer>

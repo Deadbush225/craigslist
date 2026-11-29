@@ -135,25 +135,6 @@ async function handleResetDemo() {
             </RouterLink>
           </li>
         </ul>
-
-        <!-- Demo Persistence Status Footer -->
-        <div class="mt-4 rounded-box border border-base-300 bg-base-200/70 p-3 text-xs space-y-2">
-          <div class="flex items-center justify-between font-semibold">
-            <span class="inline-flex items-center gap-1 text-success">
-              <span class="material-symbols-outlined text-[15px]">cloud_done</span>
-              Local state active
-            </span>
-            <span class="text-base-content/50">{{ store.state.listings.length }} ads</span>
-          </div>
-          <button
-            type="button"
-            class="btn btn-outline btn-xs w-full gap-1"
-            @click="handleResetDemo"
-          >
-            <span class="material-symbols-outlined text-[15px]">restart_alt</span>
-            Reset Demo Data
-          </button>
-        </div>
       </div>
     </aside>
 

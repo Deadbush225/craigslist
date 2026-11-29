@@ -95,9 +95,9 @@ function signInAsDemo(userId: number | null) {
 
 <template>
   <div class="page-container max-w-4xl">
-    <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] gap-6 items-start">
+    <div class="mx-auto flex flex-col lg:flex-row gap-6 items-start justify-center">
       <!-- Main Auth Card -->
-      <section class="card bg-base-100 border border-base-300 shadow-sm">
+      <section class="card w-full  bg-base-100 border border-base-300 shadow-sm">
         <div class="card-body p-6 sm:p-8 gap-5">
           <div class="flex items-start gap-3">
             <div class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
@@ -297,71 +297,6 @@ function signInAsDemo(userId: number | null) {
           </form>
         </div>
       </section>
-
-      <!-- Instant Demo Persona Switcher (H7 Efficiency for Usability Tests) -->
-      <aside class="card bg-base-100 border border-base-300 shadow-sm">
-        <div class="card-body p-6 gap-4">
-          <div>
-            <span class="badge badge-primary badge-soft badge-sm font-semibold">HCI Testing Helper</span>
-            <h2 class="card-title text-lg mt-2">Instant Demo Personas</h2>
-            <p class="text-xs text-base-content/65 mt-1">
-              Switch accounts with one click to test buyer, seller/provider, or guest flows without
-              re-typing credentials.
-            </p>
-          </div>
-
-          <div class="space-y-2.5">
-            <button
-              v-for="user in store.state.users.slice(0, 3)"
-              :key="user.id"
-              type="button"
-              class="w-full flex items-center gap-3 rounded-box border p-3 text-left transition hover:border-primary hover:bg-primary/5"
-              :class="
-                store.state.currentUserId === user.id
-                  ? 'border-primary bg-primary/5'
-                  : 'border-base-300 bg-base-100'
-              "
-              @click="signInAsDemo(user.id)"
-            >
-              <div class="avatar">
-                <div class="w-10 rounded-full">
-                  <img :src="user.avatar" :alt="user.name" />
-                </div>
-              </div>
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-1.5">
-                  <strong class="text-sm truncate">{{ user.name }}</strong>
-                  <span class="badge badge-xs badge-ghost capitalize">{{ user.role }}</span>
-                </div>
-                <p class="text-xs text-base-content/60 truncate">{{ user.email }}</p>
-              </div>
-              <span
-                v-if="store.state.currentUserId === user.id"
-                class="material-symbols-outlined text-primary text-[20px]"
-              >
-                check_circle
-              </span>
-            </button>
-
-            <button
-              type="button"
-              class="btn btn-outline btn-sm w-full gap-1.5"
-              @click="signInAsDemo(null)"
-            >
-              <span class="material-symbols-outlined text-[18px]">person_off</span>
-              Continue browsing as Guest
-            </button>
-          </div>
-
-          <div class="rounded-box bg-base-200/70 p-3 text-xs text-base-content/70 space-y-1">
-            <p class="font-semibold text-base-content">No backend required</p>
-            <p>
-              All accounts, listings, and chats are persisted in your browser's local storage. Use
-              <strong>Reset Demo Data</strong> in the sidebar anytime to start fresh.
-            </p>
-          </div>
-        </div>
-      </aside>
     </div>
   </div>
 </template>

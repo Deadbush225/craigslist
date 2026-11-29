@@ -330,31 +330,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleGlobalKeydown)
           </li>
 
           <div class="divider my-1"></div>
-          <li class="menu-title text-[11px]">Quick Demo Persona (HCI Testing)</li>
-          <li v-for="user in store.state.users.slice(0, 2)" :key="user.id">
-            <button
-              type="button"
-              :class="{ 'menu-active': store.state.currentUserId === user.id }"
-              @click="handleSwitchUser(user.id)"
-            >
-              <span class="material-symbols-outlined text-[18px]">
-                {{ user.role === 'provider' ? 'engineering' : 'person' }}
-              </span>
-              <span class="truncate">{{ user.name }} ({{ user.role }})</span>
-            </button>
-          </li>
-          <li>
-            <button
-              type="button"
-              :class="{ 'menu-active': store.state.currentUserId === null }"
-              @click="handleSwitchUser(null)"
-            >
-              <span class="material-symbols-outlined text-[18px]">person_off</span>
-              Browse as Guest
-            </button>
-          </li>
-
-          <div class="divider my-1"></div>
           <li v-if="store.isAuthenticated.value">
             <button type="button" class="text-error" @click="handleSignOut">
               <span class="material-symbols-outlined text-[18px]">logout</span>
