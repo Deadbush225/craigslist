@@ -7,6 +7,25 @@ import SafetyNotice from '../components/SafetyNotice.vue'
 import { useAppStore } from '../stores/useAppStore'
 import type { Conversation } from '../types/models'
 
+const CHECKLIST_STORAGE_KEY = 'cl-meetup-checklist-v1'
+
+const meetupChecklistItems = [
+  { id: 'public', label: 'Meet in a well-lit public place (mall lobby, café, or barangay hall).' },
+  { id: 'companion', label: 'Bring a friend or share your live meetup location with family.' },
+  { id: 'inspect', label: 'Inspect the item or verify PRC/TESDA credentials before paying.' },
+  { id: 'no-otp', label: 'Never share bank OTPs, e-wallet MPINs, or verification links.' },
+  { id: 'receipt', label: 'Keep chat agreements and itemized quotes inside Messages.' },
+] as const
+
+function loadChecklistState(): Record<number, string[]> {
+  try {
+    const raw = window.localStorage.getItem(CHECKLIST_STORAGE_KEY)
+    return raw ? (JSON.parse(raw) as Record<number, string[]>) : {}
+  } catch {
+    return {}
+  }
+}
+
 const route = useRoute()
 const router = useRouter()
 const store = useAppStore()
@@ -20,6 +39,8 @@ const threadContainerRef = ref<HTMLElement | null>(null)
 const messageInputRef = ref<HTMLInputElement | null>(null)
 const reportOpen = ref(false)
 const providerTyping = ref(false)
+const checklistOpen = ref(false)
+const checkedByConversation = ref<Record<number, string[]>>(loadChecklistState())
 let automatedReplyTimer: number | undefined
 
 const routeConversationId = computed(() => Number(route.query.conversation))
@@ -65,6 +86,52 @@ const linkedListing = computed(() =>
 const showSafetyTips = computed(
   () => store.currentUser.value?.notifications.safetyTips ?? true,
 )
+
+const currentCheckedIds = computed(() => {
+  const id = selectedConversation.value?.id
+  if (!id) return []
+  return checkedByConversation.value[id] ?? []
+})
+
+const checkedCount = computed(() => currentCheckedIds.value.length)
+const checklistComplete = computed(() => checkedCount.value === meetupChecklistItems.length)
+
+function persistChecklist() {
+  try {
+    window.localStorage.setItem(CHECKLIST_STORAGE_KEY, JSON.stringify(checkedByConversation.value))
+  } catch {
+    // Ignore storage quota errors in prototype mode
+  }
+}
+
+function toggleChecklistItem(itemId: string) {
+  const convId = selectedConversation.value?.id
+  if (!convId) return
+
+  const current = new Set(checkedByConversation.value[convId] ?? [])
+  if (current.has(itemId)) {
+    current.delete(itemId)
+  } else {
+    current.add(itemId)
+  }
+
+  checkedByConversation.value = {
+    ...checkedByConversation.value,
+    [convId]: Array.from(current),
+  }
+  persistChecklist()
+}
+
+function resetCurrentChecklist() {
+  const convId = selectedConversation.value?.id
+  if (!convId) return
+
+  checkedByConversation.value = {
+    ...checkedByConversation.value,
+    [convId]: [],
+  }
+  persistChecklist()
+}
 
 // Context-aware quick replies (H7 Efficiency)
 const quickReplies = computed(() => {
@@ -271,6 +338,7 @@ watch(
 watch(
   () => selectedConversation.value?.id,
   () => {
+    checklistOpen.value = false
     cancelAutomatedReply()
     scheduleSaulPlumbingReply(selectedConversation.value)
   },
@@ -457,7 +525,7 @@ onBeforeUnmount(cancelAutomatedReply)
           </div>
         </div>
 
-        <!-- Linked Listing Context Bar (H6 Recognition) -->
+        <!-- Linked Listing Context Bar (H6 Recognition + Contextual Meetup Checklist) -->
         <div
           class="flex flex-wrap items-center justify-between gap-2 border-b border-base-200 bg-base-200/40 px-5 py-2.5 text-sm"
         >
@@ -474,14 +542,105 @@ onBeforeUnmount(cancelAutomatedReply)
             </span>
           </div>
 
-          <RouterLink
-            v-if="selectedConversation.listingId"
-            :to="{ name: 'listing-details', params: { id: String(selectedConversation.listingId) } }"
-            class="btn btn-outline btn-xs gap-1 shrink-0"
-          >
-            View listing
-            <span class="material-symbols-outlined text-[15px]">open_in_new</span>
-          </RouterLink>
+          <div class="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              class="btn btn-xs gap-1.5"
+              :class="
+                checklistComplete
+                  ? 'btn-success btn-soft'
+                  : checklistOpen
+                    ? 'btn-primary btn-soft'
+                    : 'btn-outline border-base-300 bg-base-100'
+              "
+              :aria-expanded="checklistOpen"
+              @click="checklistOpen = !checklistOpen"
+            >
+              <span class="material-symbols-outlined text-[15px]">
+                {{ checklistComplete ? 'verified_user' : 'checklist' }}
+              </span>
+              <span>Meetup Checklist</span>
+              <span class="badge badge-xs font-bold" :class="checklistComplete ? 'badge-success' : 'badge-ghost'">
+                {{ checkedCount }}/{{ meetupChecklistItems.length }}
+              </span>
+            </button>
+
+            <RouterLink
+              v-if="selectedConversation.listingId"
+              :to="{ name: 'listing-details', params: { id: String(selectedConversation.listingId) } }"
+              class="btn btn-outline btn-xs gap-1"
+            >
+              View listing
+              <span class="material-symbols-outlined text-[15px]">open_in_new</span>
+            </RouterLink>
+          </div>
+        </div>
+
+        <!-- Contextual Pre-Meetup Safety Checklist Drawer (H5 / H10) -->
+        <div
+          v-if="checklistOpen"
+          class="border-b border-base-300 bg-base-100 px-5 py-3.5 space-y-2.5"
+        >
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-xs font-bold uppercase tracking-wide text-base-content/80 flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-success text-[16px]">shield</span>
+                Pre-Meetup Safety Checklist
+              </h3>
+              <p class="text-xs text-base-content/60">
+                Tick these off before meeting {{ selectedConversation.name }}.
+              </p>
+            </div>
+            <div class="flex items-center gap-1">
+              <button
+                v-if="checkedCount > 0"
+                type="button"
+                class="btn btn-ghost btn-xs text-base-content/65"
+                @click="resetCurrentChecklist"
+              >
+                Reset
+              </button>
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs btn-circle"
+                aria-label="Close meetup checklist"
+                @click="checklistOpen = false"
+              >
+                <span class="material-symbols-outlined text-[16px]">close</span>
+              </button>
+            </div>
+          </div>
+
+          <progress
+            class="progress progress-success w-full h-1.5"
+            :value="checkedCount"
+            :max="meetupChecklistItems.length"
+          ></progress>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            <label
+              v-for="item in meetupChecklistItems"
+              :key="item.id"
+              class="flex items-start gap-2.5 rounded-lg border border-base-200 px-2.5 py-2 cursor-pointer hover:bg-base-200/50 transition"
+            >
+              <input
+                type="checkbox"
+                class="checkbox checkbox-success checkbox-xs mt-0.5"
+                :checked="currentCheckedIds.includes(item.id)"
+                @change="toggleChecklistItem(item.id)"
+              />
+              <span
+                class="text-xs leading-snug"
+                :class="
+                  currentCheckedIds.includes(item.id)
+                    ? 'line-through text-base-content/45'
+                    : 'text-base-content/85'
+                "
+              >
+                {{ item.label }}
+              </span>
+            </label>
+          </div>
         </div>
 
         <!-- Inline Anti-Scam Safety Banner (H5 / H10) -->

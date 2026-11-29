@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import AppFooter from './components/AppFooter.vue'
 import AppNavbar from './components/AppNavbar.vue'
@@ -12,10 +12,12 @@ import { useAppStore } from './stores/useAppStore'
 const route = useRoute()
 const store = useAppStore()
 const drawerOpen = ref(false)
+const footerRef = ref<HTMLElement | null>(null)
+const footerVisible = ref(false)
+let footerObserver: IntersectionObserver | null = null
 
 providePageBreadcrumbs()
 
-// Auto-close mobile drawer on route change (H3/H4)
 watch(
   () => route.fullPath,
   () => {
@@ -23,21 +25,30 @@ watch(
   },
 )
 
-// async function handleResetDemo() {
-//   const confirmed = await store.askConfirm({
-//     title: 'Reset demo data?',
-//     message:
-//       'Restore default listings, chats, drafts, and accounts to their clean starting state?',
-//     confirmText: 'Reset Now',
-//     cancelText: 'Cancel',
-//     tone: 'warning',
-//   })
+// Observe the footer wrapper whenever it mounts/unmounts across routes
+watch(
+  footerRef,
+  (el) => {
+    footerObserver?.disconnect()
+    footerObserver = null
+    footerVisible.value = false
 
-//   if (confirmed) {
-//     store.resetDemoData()
-//     drawerOpen.value = false
-//   }
-// }
+    if (!el) return
+
+    footerObserver = new IntersectionObserver(
+      ([entry]) => {
+        footerVisible.value = Boolean(entry?.isIntersecting)
+      },
+      { threshold: 0.15 },
+    )
+    footerObserver.observe(el)
+  },
+  { flush: 'post' },
+)
+
+onBeforeUnmount(() => {
+  footerObserver?.disconnect()
+})
 </script>
 
 <template>
@@ -50,14 +61,24 @@ watch(
       aria-label="Toggle navigation"
     />
 
-    <div class="drawer-content page-shell flex flex-col min-h-screen w-full">
+    <div class="drawer-content page-shell flex flex-col min-h-dvh w-full">
       <AppNavbar />
 
-      <main class="main-content flex-1">
+      <main class="main-content min-h-[calc(100dvh-4rem)]">
         <RouterView />
       </main>
 
-      <AppFooter />
+      <div
+        ref="footerRef"
+        class="transition-all duration-300 ease-out motion-reduce:transition-none motion-reduce:transform-none"
+        :class="
+          footerVisible
+            ? 'opacity-100 translate-y-0'
+            : 'opacity-0 translate-y-3 pointer-events-none'
+        "
+      >
+        <AppFooter />
+      </div>
     </div>
 
     <aside class="drawer-side z-40">

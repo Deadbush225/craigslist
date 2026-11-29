@@ -34,33 +34,6 @@ const userInitials = computed(() => {
     .toUpperCase()
 })
 
-function submitSearch(term?: string) {
-  const query = (term ?? searchQuery.value).trim()
-  searchQuery.value = query
-  searchFocused.value = false
-  if (query) {
-    store.addRecentSearch(query)
-  }
-  router.push({
-    path: '/services',
-    query: {
-      ...(query ? { q: query } : {}),
-      ...(store.state.selectedCity !== 'All Metro Manila'
-        ? { location: store.state.selectedCity }
-        : {}),
-    },
-  })
-}
-
-function clearSearch() {
-  searchQuery.value = ''
-  searchInputRef.value?.focus()
-}
-
-function handleSearchBlur() {
-  window.setTimeout(() => (searchFocused.value = false), 160)
-}
-
 function handleCitySelect(city: string) {
   store.setSelectedCity(city)
   if (route.path === '/services') {

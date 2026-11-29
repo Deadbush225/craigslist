@@ -12,37 +12,44 @@ import AccountSettingsPage from '../pages/AccountSettingsPage.vue'
 import HelpSafetyPage from '../pages/HelpSafetyPage.vue'
 import NotFoundPage from '../pages/NotFoundPage.vue'
 
+// 1. Add this at the top of src/router/index.ts (right after imports)
+declare module 'vue-router' {
+  interface RouteMeta {
+    hideFooter?: boolean
+  }
+}
+
 const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/', name: 'home', component: HomePage, meta: { title: 'Home' } },
-    { path: '/services', name: 'services', component: ServicesPage, meta: { title: 'Browse Listings' } },
-    { path: '/login', name: 'login', component: LoginPage, meta: { title: 'Sign In' } },
-    { path: '/dashboard', name: 'dashboard', component: DashboardPage, meta: { title: 'Dashboard' } },
-    { path: '/messaging', name: 'messaging', component: MessagingPage, meta: { title: 'Messages' } },
-    { path: '/new-listing', name: 'new-listing', component: ListingCreatePage, meta: { title: 'Post an Ad' } },
+    { path: '/services', name: 'services', component: ServicesPage, meta: { title: 'Browse Listings', hideFooter: true } },
+    { path: '/login', name: 'login', component: LoginPage, meta: { title: 'Sign In', hideFooter: true } },
+    { path: '/dashboard', name: 'dashboard', component: DashboardPage, meta: { title: 'Dashboard', hideFooter: true } },
+    { path: '/messaging', name: 'messaging', component: MessagingPage, meta: { title: 'Messages', hideFooter: true } },
+    { path: '/new-listing', name: 'new-listing', component: ListingCreatePage, meta: { title: 'Post an Ad', hideFooter: true } },
     {
       path: '/listing/:id/edit',
       name: 'edit-listing',
       component: ListingCreatePage,
       props: true,
-      meta: { title: 'Edit Listing' },
+      meta: { title: 'Edit Listing', hideFooter: true },
     },
     {
       path: '/provider/:id?',
       name: 'provider',
       component: ProviderProfilePage,
       props: true,
-      meta: { title: 'Provider Profile' },
+      meta: { title: 'Provider Profile', hideFooter: true },
     },
     {
       path: '/listing/:id',
       name: 'listing-details',
       component: ListingDetailsPage,
       props: true,
-      meta: { title: 'Listing Details' },
+      meta: { title: 'Listing Details', hideFooter: true },
     },
-    { path: '/settings', name: 'settings', component: AccountSettingsPage, meta: { title: 'Account Settings' } },
+    { path: '/settings', name: 'settings', component: AccountSettingsPage, meta: { title: 'Account Settings', hideFooter: true } },
     { path: '/help', name: 'help', component: HelpSafetyPage, meta: { title: 'Help & Safety' } },
     { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFoundPage, meta: { title: 'Page Not Found' } },
   ],
