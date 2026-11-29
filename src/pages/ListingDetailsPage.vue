@@ -38,13 +38,7 @@ const isOwner = computed(() => {
 
 const gallery = computed(() => {
   if (!listing.value) return []
-  const photos = listing.value.gallery?.length ? listing.value.gallery : [listing.value.image]
-  if (photos.length >= 2) return photos
-  return [
-    photos[0]!,
-    'https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=1200&q=80',
-    'https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&fit=crop&w=1200&q=80',
-  ]
+  return listing.value.gallery?.length ? listing.value.gallery : [listing.value.image]
 })
 
 const currentPhoto = computed(() => gallery.value[activeImage.value] ?? listing.value?.image ?? '')
