@@ -20,21 +20,21 @@ watch(
   },
 )
 
-async function handleResetDemo() {
-  const confirmed = await store.askConfirm({
-    title: 'Reset demo data?',
-    message:
-      'Restore default listings, chats, drafts, and accounts to their clean starting state?',
-    confirmText: 'Reset Now',
-    cancelText: 'Cancel',
-    tone: 'warning',
-  })
+// async function handleResetDemo() {
+//   const confirmed = await store.askConfirm({
+//     title: 'Reset demo data?',
+//     message:
+//       'Restore default listings, chats, drafts, and accounts to their clean starting state?',
+//     confirmText: 'Reset Now',
+//     cancelText: 'Cancel',
+//     tone: 'warning',
+//   })
 
-  if (confirmed) {
-    store.resetDemoData()
-    drawerOpen.value = false
-  }
-}
+//   if (confirmed) {
+//     store.resetDemoData()
+//     drawerOpen.value = false
+//   }
+// }
 </script>
 
 <template>
