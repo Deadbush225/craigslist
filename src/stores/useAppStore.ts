@@ -24,7 +24,10 @@ import type {
 } from '../types/models'
 
 const STORAGE_KEY = 'craigslist_hci_state_v1'
-const STATE_VERSION = 2
+const STATE_VERSION = 3
+const PREVIOUS_STATE_VERSION = 2
+const ADDED_LISTING_IDS = new Set([27, 28])
+const ADDED_PROVIDER_IDS = new Set([4, 5])
 
 function deepClone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T
@@ -58,6 +61,37 @@ function loadStateFromStorage(): PersistedAppState {
     if (!raw) return fallback
 
     const parsed = JSON.parse(raw) as Partial<PersistedAppState>
+    if (parsed.version === PREVIOUS_STATE_VERSION) {
+      const storedListings = parsed.listings ?? fallback.listings
+      const storedProviders = parsed.providers ?? fallback.providers
+
+      return {
+        ...fallback,
+        ...parsed,
+        version: STATE_VERSION,
+        listings: [
+          ...storedListings,
+          ...fallback.listings.filter(
+            (listing) =>
+              ADDED_LISTING_IDS.has(listing.id) &&
+              !storedListings.some((stored) => stored.id === listing.id),
+          ),
+        ],
+        providers: [
+          ...storedProviders,
+          ...fallback.providers.filter(
+            (provider) =>
+              ADDED_PROVIDER_IDS.has(provider.id) &&
+              !storedProviders.some((stored) => stored.id === provider.id),
+          ),
+        ],
+        listingDraft: {
+          ...fallback.listingDraft,
+          ...(parsed.listingDraft ?? {}),
+        },
+      }
+    }
+
     if (parsed.version !== STATE_VERSION) return fallback
 
     return {
