@@ -7,6 +7,7 @@ import ReportModal from '../components/ReportModal.vue'
 import SafetyNotice from '../components/SafetyNotice.vue'
 import { useAppStore } from '../stores/useAppStore'
 import type { Conversation } from '../types/models'
+import BaseSelect from '../components/BaseSelect.vue'
 
 const CHECKLIST_STORAGE_KEY = 'cl-meetup-checklist-v1'
 
@@ -47,6 +48,26 @@ let automatedReplyTimer: number | undefined
 const routeConversationId = computed(() => Number(route.query.conversation))
 const routeListingId = computed(() => Number(route.query.listing))
 const routeProviderId = computed(() => Number(route.query.provider))
+
+const listingOptions = computed(() => {
+  const servicesAndGigs = store.activeListings.value
+    .filter((l) => l.category === 'Services' || l.category === 'Gigs')
+    .map((item) => ({
+      value: String(item.id),
+      label: `${item.title} (${item.price})`,
+      group: 'Services & Gigs',
+    }))
+
+  const otherListings = store.activeListings.value
+    .filter((l) => l.category !== 'Services' && l.category !== 'Gigs')
+    .map((item) => ({
+      value: String(item.id),
+      label: `${item.title} (${item.price})`,
+      group: 'For Sale, Housing & Jobs',
+    }))
+
+  return [...servicesAndGigs, ...otherListings]
+})
 
 const filteredConversations = computed(() => {
   const q = inboxSearch.value.trim().toLowerCase()
@@ -783,7 +804,7 @@ onBeforeUnmount(cancelAutomatedReply)
 
     <!-- New Chat Modal -->
     <dialog ref="newChatDialog" class="modal">
-      <div class="modal-box max-w-md space-y-4">
+      <div class="modal-box max-w-xl space-y-4">
         <div>
           <h3 class="text-lg font-bold">Start a new inquiry</h3>
           <p class="text-sm text-base-content/65 mt-1">
@@ -793,31 +814,16 @@ onBeforeUnmount(cancelAutomatedReply)
 
         <fieldset class="fieldset">
           <legend class="fieldset-legend">Choose a listing</legend>
-          <select v-model="selectedListingId" class="select select-bordered w-full">
-            <option value="" disabled>Select a listing...</option>
-            <optgroup label="Services & Gigs">
-              <option
-                v-for="item in store.activeListings.value.filter(
-                  (l) => l.category === 'Services' || l.category === 'Gigs',
-                )"
-                :key="item.id"
-                :value="String(item.id)"
-              >
-                {{ item.title }} ({{ item.price }})
-              </option>
-            </optgroup>
-            <optgroup label="For Sale, Housing & Jobs">
-              <option
-                v-for="item in store.activeListings.value.filter(
-                  (l) => l.category !== 'Services' && l.category !== 'Gigs',
-                )"
-                :key="item.id"
-                :value="String(item.id)"
-              >
-                {{ item.title }} ({{ item.price }})
-              </option>
-            </optgroup>
-          </select>
+
+          <BaseSelect
+            v-model="selectedListingId"
+            :options="listingOptions"
+            placeholder="Select a listing..."
+            aria-label="Select a listing"
+            menu-width-class="w-full"
+            menu-height-class="max-h-96"
+            class="w-full"
+          />
         </fieldset>
 
         <div class="modal-action mt-2">

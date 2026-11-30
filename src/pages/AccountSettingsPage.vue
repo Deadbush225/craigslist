@@ -277,11 +277,13 @@ onBeforeRouteLeave(async () => {
 
               <fieldset class="fieldset">
                 <legend class="fieldset-legend">Primary city</legend>
-                <select v-model="form.city" class="select select-bordered w-full">
-                  <option v-for="city in selectableCities" :key="city" :value="city">
-                    {{ city }}
-                  </option>
-                </select>
+                <BaseSelect
+                v-model="form.city"
+                :options="selectableCities"
+                menu-title="Metro Manila area"
+                icon="location_on"
+                class="w-full"
+                />
               </fieldset>
 
               <fieldset class="fieldset">

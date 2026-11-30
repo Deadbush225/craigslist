@@ -9,6 +9,7 @@ import { usePageBreadcrumbs } from '../composables/pageBreadcrumbs'
 import { categories, categorySubcategories } from '../data/mockData'
 import { useAppStore } from '../stores/useAppStore'
 import type { CategoryName, SavedFilterPreset } from '../types/models'
+import BaseSelect from '../components/BaseSelect.vue'
 
 type CategoryFilter = 'All Categories' | CategoryName
 type SortOption = 'newest' | 'price-asc' | 'price-desc' | 'rating'
@@ -567,16 +568,13 @@ function setActiveView(view: 'browse' | 'inquiries') {
       @submit.prevent="handleSearchSubmit"
     >
       <div class="flex flex-col md:flex-row gap-2.5">
-        <select
+        <BaseSelect
           v-model="selectedCategory"
-          class="select select-bordered w-full md:w-48"
-          aria-label="Select category"
+          :options="categoryNames"
+          menu-title="Select category"
+          class=""
           @change="handleCategoryChange"
-        >
-          <option v-for="category in categoryNames" :key="category" :value="category">
-            {{ category }}
-          </option>
-        </select>
+        />
 
         <div class="input input-bordered flex flex-1 items-center gap-2">
           <span class="material-symbols-outlined text-base-content/50">search</span>
@@ -680,12 +678,20 @@ function setActiveView(view: 'browse' | 'inquiries') {
         </span>
       </button>
 
-      <select v-model="sortBy" class="select select-bordered select-sm" aria-label="Sort results">
-        <option value="newest">Sort: Newest</option>
-        <option value="rating">Sort: Highest rated</option>
-        <option value="price-asc">Sort: Price low to high</option>
-        <option value="price-desc">Sort: Price high to low</option>
-      </select>
+      <BaseSelect
+        id="desktop-sort"
+        v-model="sortBy"
+        size="sm"
+        align="end"
+        menu-title="Sort listings"
+        :options="[
+            { value: 'newest', label: 'Newest first' },
+            { value: 'rating', label: 'Highest rated' },
+            { value: 'price-asc', label: 'Price: Low to High' },
+            { value: 'price-desc', label: 'Price: High to Low' },
+        ]"
+        class="w-44"
+        />
     </div>
 
     <!-- Main Layout: Sidebar Filters + Results -->
@@ -958,16 +964,20 @@ function setActiveView(view: 'browse' | 'inquiries') {
 
           <div class="hidden lg:flex items-center gap-2">
             <label for="desktop-sort" class="text-xs font-semibold text-base-content/65 text-nowrap">Sort by</label>
-            <select
-              id="desktop-sort"
-              v-model="sortBy"
-              class="select select-bordered select-sm"
-            >
-              <option value="newest">Newest first</option>
-              <option value="rating">Highest rated</option>
-              <option value="price-asc">Price: Low to High</option>
-              <option value="price-desc">Price: High to Low</option>
-            </select>
+            <BaseSelect
+            id="desktop-sort"
+            v-model="sortBy"
+            size="sm"
+            align="end"
+            menu-title="Sort listings"
+            :options="[
+                { value: 'newest', label: 'Newest first' },
+                { value: 'rating', label: 'Highest rated' },
+                { value: 'price-asc', label: 'Price: Low to High' },
+                { value: 'price-desc', label: 'Price: High to Low' },
+            ]"
+            class="w-44"
+            />
           </div>
         </div>
 

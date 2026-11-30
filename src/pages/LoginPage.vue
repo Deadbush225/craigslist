@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { metroCities } from '../data/mockData'
 import { useAppStore } from '../stores/useAppStore'
+import BaseSelect from '../components/BaseSelect.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -246,19 +247,17 @@ function handleRegister() {
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <fieldset class="fieldset">
                 <legend class="fieldset-legend">City / Area</legend>
-                <select v-model="regCity" class="select select-bordered w-full">
-                  <option v-for="city in selectableCities" :key="city" :value="city">
-                    {{ city }}
-                  </option>
-                </select>
+                <BaseSelect v-model="regCity" :options="selectableCities" />
               </fieldset>
 
               <fieldset class="fieldset">
                 <legend class="fieldset-legend">Account type</legend>
-                <select v-model="regRole" class="select select-bordered w-full">
-                  <option value="buyer">Buyer / Seeker</option>
-                  <option value="provider">Service Provider / Seller</option>
-                </select>
+                <BaseSelect
+                  v-model="regRole"
+                  :options="[
+                    { label: 'Buyer / Seeker', value: 'buyer' },
+                    { label: 'Service Provider / Seller', value: 'provider' },
+                  ]"/>
               </fieldset>
             </div>
 

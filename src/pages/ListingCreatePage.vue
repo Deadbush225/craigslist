@@ -8,6 +8,7 @@ import { usePageBreadcrumbs } from '../composables/pageBreadcrumbs'
 import { categories, categorySubcategories, metroCities } from '../data/mockData'
 import { useAppStore } from '../stores/useAppStore'
 import type { CategoryName, ListingDraft } from '../types/models'
+import BaseSelect from '../components/BaseSelect.vue'
 
 const props = defineProps<{ id?: string }>()
 
@@ -493,20 +494,20 @@ onBeforeRouteLeave(async () => {
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <fieldset class="fieldset">
                     <legend class="fieldset-legend">Category <span class="text-error">*</span></legend>
-                    <select v-model="form.category" class="select select-bordered w-full">
-                      <option v-for="cat in categories" :key="cat.name" :value="cat.name">
-                        {{ cat.name }}
-                      </option>
-                    </select>
+                    <BaseSelect
+                      v-model="form.category"
+                      :options="categories.map((c) => ({ label: c.name, value: c.name }))"
+                      menu-title="Select category"
+                      class="w-full"/>
                   </fieldset>
 
                   <fieldset class="fieldset">
                     <legend class="fieldset-legend">Subcategory <span class="text-error">*</span></legend>
-                    <select v-model="form.subcategory" class="select select-bordered w-full">
-                      <option v-for="sub in availableSubcategories" :key="sub" :value="sub">
-                        {{ sub }}
-                      </option>
-                    </select>
+                    <BaseSelect
+                      v-model="form.subcategory"
+                      :options="availableSubcategories.map((sub) => ({ label: sub, value: sub }))"
+                      menu-title="Select subcategory"
+                      class="w-full"/>
                   </fieldset>
                 </div>
               </div>
@@ -525,27 +526,20 @@ onBeforeRouteLeave(async () => {
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <fieldset class="fieldset">
                     <legend class="fieldset-legend">City / Area <span class="text-error">*</span></legend>
-                    <select
-                      v-model="form.location"
-                      class="select select-bordered w-full"
-                      :class="{ 'select-error': touched.location && errors.location }"
-                      @blur="touched.location = true"
-                    >
-                      <option v-for="city in selectableCities" :key="city" :value="city">
-                        {{ city }}
-                      </option>
-                      <option value="Metro Manila">Metro Manila (All NCR)</option>
-                    </select>
+                    <BaseSelect v-model="form.location" :options="[...selectableCities, { label: 'Metro Manila (All NCR)', value: 'Metro Manila' }]" 
+                    class="w-full"/>
                   </fieldset>
 
                   <fieldset class="fieldset">
                     <legend class="fieldset-legend">Pricing type</legend>
-                    <select v-model="form.priceUnit" class="select select-bordered w-full">
-                      <option value="flat">Fixed / Starting price (₱)</option>
-                      <option value="/h">Hourly rate (₱/h)</option>
-                      <option value="/mo">Monthly rate / salary (₱/mo)</option>
-                      <option value="negotiable">Negotiable</option>
-                    </select>
+                    <BaseSelect v-model="form.priceUnit" :options="[
+                      { label: 'Fixed (₱)', value: 'flat' },
+                      { label: 'Hourly rate (₱/h)', value: '/h' },
+                      { label: 'Monthly rate / salary (₱/mo)', value: '/mo' },
+                      { label: 'Negotiable', value: 'negotiable' },
+                    ]"
+                    class="w-full"
+                    />
                   </fieldset>
 
                   <fieldset class="fieldset">
