@@ -36,11 +36,12 @@ const router = createRouter({
       meta: { title: 'Edit Listing', hideFooter: true },
     },
     {
-      path: '/provider/:id?',
+      path: '/profile/:id?',
+      alias: '/provider/:id?',
       name: 'provider',
       component: ProviderProfilePage,
       props: true,
-      meta: { title: 'Provider Profile', hideFooter: true },
+      meta: { title: 'Member Profile', hideFooter: true },
     },
     {
       path: '/listing/:id',

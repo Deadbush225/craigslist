@@ -9,6 +9,7 @@ import ReportModal from '../components/ReportModal.vue'
 import SafetyNotice from '../components/SafetyNotice.vue'
 import { usePageBreadcrumbs } from '../composables/pageBreadcrumbs'
 import { useAppStore } from '../stores/useAppStore'
+import { usePublicProfile } from '../composables/usePublicProfile'
 
 const props = defineProps<{ id: string }>()
 
@@ -21,6 +22,10 @@ const reportOpen = ref(false)
 
 const listingId = computed(() => Number(props.id))
 const listing = computed(() => store.getListingById(listingId.value))
+
+const { resolveProfileForListing } = usePublicProfile()
+
+const poster = computed(() => resolveProfileForListing(listing.value))
 
 const provider = computed(() =>
   listing.value?.providerId ? store.getProviderById(listing.value.providerId) : undefined,
@@ -450,48 +455,52 @@ onBeforeUnmount(() => {
                   </button>
                 </BaseTooltip>
 
-                <!-- Provider Card -->
-                <template v-if="provider">
-                    <div class="divider my-1"></div>
-                    <div class="flex items-center gap-3">
+                <!-- Poster Profile Card -->
+                <template v-if="poster">
+                  <div class="divider my-1"></div>
+                  <div class="flex items-center gap-3">
                     <div class="avatar">
-                        <div class="w-12 rounded-full ring ring-base-300">
-                        <img :src="provider.image" :alt="provider.name" />
-                        </div>
+                      <div class="w-12 rounded-full ring ring-base-300 overflow-hidden bg-base-200">
+                        <img v-if="poster.avatar" :src="poster.avatar" :alt="poster.name" />
+                      </div>
                     </div>
                     <div class="min-w-0 flex-1">
-                        <RouterLink
-                        :to="{ name: 'provider', params: { id: String(provider.id) } }"
+                      <RouterLink
+                        :to="{ name: 'provider', params: { id: String(poster.id) } }"
                         class="font-bold hover:text-primary inline-flex items-center gap-1"
-                        >
-                        <span class="truncate">{{ provider.name }}</span>
-                        <BaseTooltip v-if="provider.verified" text="Verified provider account" position="left">
-                            <span class="material-symbols-outlined material-symbols-filled text-[16px] text-success">
-                                verified
-                            </span>
+                      >
+                        <span class="truncate">{{ poster.name }}</span>
+                        <BaseTooltip v-if="poster.verified" text="Verified account" position="left">
+                          <span class="material-symbols-outlined material-symbols-filled text-[16px] text-success">
+                            verified
+                          </span>
                         </BaseTooltip>
-                        </RouterLink>
-                        <p class="text-xs text-base-content/65">{{ provider.role }} · {{ provider.city }}</p>
-                        <p class="mt-0.5 flex items-center gap-1 text-xs">
-                        <span class="material-symbols-outlined material-symbols-filled text-[14px] text-warning">star</span>
-                        <strong>{{ provider.rating.toFixed(1) }}</strong>
-                        <span class="text-base-content/60">({{ provider.reviews }} reviews)</span>
-                        </p>
+                      </RouterLink>
+                      <p class="text-xs text-base-content/65">
+                        {{ poster.roleLabel }} · {{ poster.city }}
+                      </p>
+                      <p v-if="poster.rating !== null" class="mt-0.5 flex items-center gap-1 text-xs">
+                        <span class="material-symbols-outlined material-symbols-filled text-[14px] text-warning">
+                          star
+                        </span>
+                        <strong>{{ poster.rating.toFixed(1) }}</strong>
+                        <span class="text-base-content/60">({{ poster.reviews }} reviews)</span>
+                      </p>
                     </div>
-                    </div>
+                  </div>
 
-                    <div class="rounded-box bg-base-200/80 p-3 text-xs text-base-content/75 flex items-center justify-between gap-2">
+                  <div class="rounded-box bg-base-200/80 p-3 text-xs text-base-content/75 flex items-center justify-between gap-2">
                     <span class="inline-flex items-center gap-1.5">
-                        <span class="status status-success"></span>
-                        {{ provider.responseTime }}
+                      <span class="status status-success"></span>
+                      {{ poster.responseTime }}
                     </span>
-                    <BaseTooltip text="View provider profile and reviews" position="left">
-                        <RouterLink
-                            :to="{ name: 'provider', params: { id: String(provider.id) } }"
-                            class="link link-primary font-semibold shrink-0"
-                        >
-                            View profile
-                        </RouterLink>
+                    <BaseTooltip text="View profile and active listings" position="left">
+                      <RouterLink
+                        :to="{ name: 'provider', params: { id: String(poster.id) } }"
+                        class="link link-primary font-semibold shrink-0"
+                      >
+                        View profile
+                      </RouterLink>
                     </BaseTooltip>
                   </div>
                 </template>

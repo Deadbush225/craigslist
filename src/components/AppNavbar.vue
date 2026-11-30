@@ -165,13 +165,18 @@ function closeActiveDropdown() {
               Dashboard & Saved ({{ store.savedListings.value.length }})
             </RouterLink>
           </li>
-          <li v-if="store.currentUser.value?.providerId">
+          <li v-if="store.currentUser.value?.role === 'provider'">
             <RouterLink
-              :to="`/provider/${store.currentUser.value.providerId}`"
+              :to="{
+                name: 'provider',
+                params: {
+                  id: String(store.currentUser.value.providerId ?? store.currentUser.value.id),
+                },
+              }"
               @click="closeActiveDropdown"
             >
               <span class="material-symbols-outlined text-[18px]">badge</span>
-              Public Provider Profile
+              Public Profile
             </RouterLink>
           </li>
           <li>

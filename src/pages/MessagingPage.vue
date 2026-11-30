@@ -49,6 +49,13 @@ const routeConversationId = computed(() => Number(route.query.conversation))
 const routeListingId = computed(() => Number(route.query.listing))
 const routeProviderId = computed(() => Number(route.query.provider))
 
+const activeProfileId = computed(
+  () =>
+    selectedConversation.value?.providerId ??
+    linkedListing.value?.providerId ??
+    linkedListing.value?.ownerId,
+)
+
 const listingOptions = computed(() => {
   const servicesAndGigs = store.activeListings.value
     .filter((l) => l.category === 'Services' || l.category === 'Gigs')
@@ -560,8 +567,8 @@ onBeforeUnmount(cancelAutomatedReply)
 
           <div class="flex items-center gap-1.5">
             <RouterLink
-              v-if="selectedConversation.providerId"
-              :to="{ name: 'provider', params: { id: String(selectedConversation.providerId) } }"
+              v-if="activeProfileId"
+              :to="{ name: 'provider', params: { id: String(activeProfileId) } }"
               class="btn btn-ghost btn-xs gap-1"
             >
               <span class="material-symbols-outlined text-[16px]">person</span>

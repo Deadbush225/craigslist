@@ -1,147 +1,152 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import BaseButton from '../components/BaseButton.vue'
+import BaseTooltip from '../components/BaseTooltip.vue'
 import type { BreadcrumbItem } from '../components/Breadcrumbs.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ListingCard from '../components/ListingCard.vue'
 import ReportModal from '../components/ReportModal.vue'
+import SafetyNotice from '../components/SafetyNotice.vue'
 import { usePageBreadcrumbs } from '../composables/pageBreadcrumbs'
+import { usePublicProfile } from '../composables/usePublicProfile'
 import { useAppStore } from '../stores/useAppStore'
 
 const props = defineProps<{ id?: string }>()
 
 const router = useRouter()
 const store = useAppStore()
+const { resolveProfileById } = usePublicProfile()
 
-const activeGalleryIndex = ref(0)
 const reportOpen = ref(false)
+const selectedCategory = ref('All')
 
-const provider = computed(() => {
-  if (!props.id) return store.state.providers[0]
-  return store.getProviderById(Number(props.id))
+const cityCoordinates: Record<string, [number, number]> = {
+  makati: [121.0244, 14.5547],
+  taguig: [121.0509, 14.5176],
+  bgc: [121.0509, 14.5176],
+  'quezon city': [121.0437, 14.676],
+  manila: [120.9842, 14.5995],
+  pasig: [121.0851, 14.5764],
+  mandaluyong: [121.0359, 14.5794],
+  'san juan': [121.0355, 14.6019],
+  paranaque: [121.0198, 14.4793],
+  'parañaque': [121.0198, 14.4793],
+  'las pinas': [120.9828, 14.4445],
+  'las piñas': [120.9828, 14.4445],
+  muntinlupa: [121.0415, 14.4081],
+  pasay: [120.9999, 14.5378],
+  marikina: [121.1029, 14.6507],
+  caloocan: [120.983, 14.657],
+  valenzuela: [120.983, 14.7011],
+  malabon: [120.9567, 14.6681],
+  navotas: [120.941, 14.6667],
+  pateros: [121.0687, 14.5454],
+}
+
+const profile = computed(() => resolveProfileById(props.id ? Number(props.id) : undefined))
+
+const isOwnProfile = computed(() => {
+  const current = store.currentUser.value
+  if (!current || !profile.value) return false
+  return (
+    (profile.value.userId !== undefined && current.id === profile.value.userId) ||
+    (profile.value.providerId !== undefined && current.providerId === profile.value.providerId)
+  )
 })
 
-const providerListings = computed(() => {
-  if (!provider.value) return []
-  return store.activeListings.value.filter((item) => item.providerId === provider.value!.id)
+const listingCategories = computed(() => {
+  if (!profile.value) return []
+  const unique = [...new Set(profile.value.listings.map((item) => item.category))]
+  return unique.length > 1 ? ['All', ...unique] : []
 })
 
-const providerCredentials = computed(() => {
-  if (!provider.value) return []
-  const fromListings = [...new Set(providerListings.value.flatMap((l) => l.credentials))]
-  if (fromListings.length > 0) return fromListings.slice(0, 4)
-  return provider.value.verified ? ['Identity Verified', 'Background Checked'] : ['New Member']
+const visibleListings = computed(() => {
+  if (!profile.value) return []
+  if (selectedCategory.value === 'All') return profile.value.listings
+  return profile.value.listings.filter((item) => item.category === selectedCategory.value)
 })
 
-const galleryItems = computed(() => {
-  const fromListings = providerListings.value.slice(0, 4).map((l) => ({
-    image: l.image,
-    label: l.subcategory,
-    caption: `${l.title} — ${l.location} (${l.price})`,
-  }))
-
-  if (fromListings.length >= 2) return fromListings
-
-  return [
-    {
-      image:
-        'https://images.unsplash.com/photo-1584622781564-1d987f7333c1?auto=format&fit=crop&w=1200&q=80',
-      label: 'Featured project',
-      caption: 'Completed residential work across Metro Manila with documented finish quality.',
-    },
-    {
-      image:
-        'https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=1200&q=80',
-      label: 'Client delivery',
-      caption: 'Delivered on schedule with transparent scoping and itemized billing.',
-    },
-    {
-      image:
-        'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=1200&q=80',
-      label: 'Workspace setup',
-      caption: 'Tailored around space constraints, lighting, and practical everyday use.',
-    },
-  ]
-})
-
-const activeGalleryItem = computed(
-  () => galleryItems.value[activeGalleryIndex.value] ?? galleryItems.value[0]!,
+const initials = computed(() =>
+  (profile.value?.name ?? 'M')
+    .split(' ')
+    .map((part) => part[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase(),
 )
 
-const rateCard = computed(() => {
-  if (!provider.value) return []
-  if (providerListings.value.length > 0) {
-    return providerListings.value.slice(0, 4).map((l) => ({
-      service: l.title,
-      scope: `${l.subcategory} · ${l.location}`,
-      price: l.price,
-      note: l.freeQuote ? 'Free quote available' : 'Upfront fixed rate',
-    }))
-  }
-  return [
-    {
-      service: 'Initial consultation',
-      scope: 'First 60 minutes',
-      price: '₱550',
-      note: 'Waived when booked',
-    },
-    {
-      service: 'Standard service package',
-      scope: 'Core scope',
-      price: provider.value.price,
-      note: 'Confirmed in chat',
-    },
-  ]
-})
+const mapEmbedUrl = computed(() => {
+  const rawCity = profile.value?.city.toLowerCase().trim() ?? ''
+  const matchedEntry = Object.entries(cityCoordinates).find(([key]) => rawCity.includes(key))
+  const [lon, lat] = matchedEntry?.[1] ?? [121.0223, 14.5995]
+  const lonDelta = 0.022
+  const latDelta = 0.014
+  const bbox = [
+    (lon - lonDelta).toFixed(4),
+    (lat - latDelta).toFixed(4),
+    (lon + lonDelta).toFixed(4),
+    (lat + latDelta).toFixed(4),
+  ].join('%2C')
 
-const coverageAreas = computed(() => {
-  const listingCities = providerListings.value.map((l) => l.location)
-  return [
-    ...new Set([
-      provider.value?.city ?? 'Metro Manila',
-      ...listingCities,
-      'Makati',
-      'Taguig / BGC',
-      'Quezon City',
-    ]),
-  ].slice(0, 6)
+  return `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik`
 })
 
 const breadcrumbItems = computed<BreadcrumbItem[]>(() => [
   { label: 'Home', to: '/' },
   { label: 'Browse', to: '/services' },
-  { label: provider.value?.name ?? 'Provider Not Found' },
+  { label: profile.value?.name ?? 'Profile Not Found' },
 ])
 usePageBreadcrumbs(breadcrumbItems)
 
-function moveGallery(direction: number) {
-  const len = galleryItems.value.length
-  if (len <= 1) return
-  activeGalleryIndex.value = (activeGalleryIndex.value + direction + len) % len
-}
-
-function handleMessageProvider() {
-  if (!provider.value) return
-  const firstListing = providerListings.value[0]
+function handleMessageMember() {
+  if (!profile.value) return
+  const firstListing = profile.value.listings[0]
   if (firstListing) {
     const conv = store.openOrCreateConversationForListing(firstListing.id)
     router.push({
       path: '/messaging',
       query: {
-        provider: String(provider.value.id),
+        ...(profile.value.providerId ? { provider: String(profile.value.providerId) } : {}),
+        listing: String(firstListing.id),
         ...(conv ? { conversation: String(conv.id) } : {}),
       },
     })
-  } else {
-    router.push({ path: '/messaging', query: { provider: String(provider.value.id) } })
+    return
+  }
+
+  if (profile.value.providerId) {
+    router.push({ path: '/messaging', query: { provider: String(profile.value.providerId) } })
+    return
+  }
+
+  router.push('/messaging')
+}
+
+async function shareProfile() {
+  if (!profile.value) return
+  const url = window.location.href
+  try {
+    if (navigator.share) {
+      await navigator.share({
+        title: `${profile.value.name} · ${profile.value.roleLabel}`,
+        text: profile.value.bio,
+        url,
+      })
+      store.showToast({ message: 'Profile shared', type: 'success' })
+    } else {
+      await navigator.clipboard.writeText(url)
+      store.showToast({ message: 'Profile link copied to clipboard', type: 'success' })
+    }
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') return
+    store.showToast({ message: 'Unable to share profile link', type: 'error' })
   }
 }
 
 watch(
   () => props.id,
   () => {
-    activeGalleryIndex.value = 0
+    selectedCategory.value = 'All'
   },
 )
 </script>
@@ -149,188 +154,142 @@ watch(
 <template>
   <div class="page-container">
     <EmptyState
-      v-if="!provider"
+      v-if="!profile"
       icon="person_off"
-      title="Provider profile not found"
-      description="We couldn't locate that provider. Browse active listings to discover verified pros near you."
+      title="Profile not found"
+      description="We couldn't locate that member profile. Browse active listings across Metro Manila instead."
       action-label="Browse listings"
       @action="router.push('/services')"
-    />
+    >
+      <RouterLink to="/" class="btn btn-outline btn-sm">Back to Home</RouterLink>
+    </EmptyState>
 
     <template v-else>
-      <!-- Hero Banner Card -->
-      <section v-reveal class="card bg-base-100 border border-base-300 shadow-sm overflow-hidden">
-        <div class="h-32 sm:h-40 bg-linear-to-r from-primary/20 via-secondary/15 to-accent/15"></div>
+      <!-- Hero Identity Card -->
+      <section class="card bg-base-100 border border-base-300 shadow-sm overflow-hidden">
+        <div
+          class="h-28 sm:h-34 bg-linear-to-r from-primary/15 via-primary/5 to-base-200 border-b border-base-200"
+        ></div>
 
-        <div class="card-body pt-0 px-5 sm:px-7 pb-6">
+        <div class="card-body pt-0 px-5 sm:px-7 pb-6 gap-4">
           <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 -mt-12">
             <div class="flex flex-col sm:flex-row sm:items-end gap-4">
               <div class="avatar">
-                <div class="w-24 sm:w-28 rounded-full ring-4 ring-base-100 bg-base-200 shadow-md">
-                  <img :src="provider.image" :alt="provider.name" />
+                <div class="w-24 sm:w-28 rounded-full ring-4 ring-base-100 bg-base-200 shadow-md overflow-hidden">
+                  <img v-if="profile.avatar" :src="profile.avatar" :alt="profile.name" />
+                  <span
+                    v-else
+                    class="grid h-full w-full place-items-center bg-primary text-2xl font-bold text-primary-content"
+                  >
+                    {{ initials }}
+                  </span>
                 </div>
               </div>
 
               <div class="space-y-1.5 pb-1">
-                <div class="flex flex-wrap gap-1.5">
-                  <span
-                    v-for="cred in providerCredentials"
-                    :key="cred"
-                    class="badge badge-soft badge-success badge-sm font-bold gap-1"
-                  >
-                    <span class="material-symbols-outlined material-symbols-filled text-[13px]">
-                      verified
-                    </span>
-                    {{ cred }}
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="badge badge-primary badge-outline font-semibold">
+                    {{ profile.roleLabel }}
+                  </span>
+                  <span class="badge badge-neutral badge-soft">
+                    Member since {{ profile.memberSince }}
                   </span>
                 </div>
-                <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight">{{ provider.name }}</h1>
-                <p class="text-sm text-base-content/70">
-                  {{ provider.role }} · {{ provider.city }} · Member since {{ provider.memberSince }}
-                </p>
+
+                <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight inline-flex items-center gap-2">
+                  <span>{{ profile.name }}</span>
+                  <BaseTooltip v-if="profile.verified" text="Verified community account" position="right">
+                    <span class="material-symbols-outlined material-symbols-filled text-2xl text-success">
+                      verified
+                    </span>
+                  </BaseTooltip>
+                </h1>
+
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-base-content/70">
+                  <span class="inline-flex items-center gap-1">
+                    <span class="material-symbols-outlined text-[18px] text-primary">location_on</span>
+                    {{ profile.city }}
+                    <span v-if="profile.showApproximateLocation" class="text-xs text-base-content/50">
+                      (approximate)
+                    </span>
+                  </span>
+                  <span v-if="profile.rating !== null" class="inline-flex items-center gap-1">
+                    <span class="material-symbols-outlined material-symbols-filled text-[18px] text-warning">
+                      star
+                    </span>
+                    <strong class="text-base-content">{{ profile.rating.toFixed(1) }}</strong>
+                    ({{ profile.reviews }} reviews)
+                  </span>
+                  <span class="inline-flex items-center gap-1">
+                    <span class="material-symbols-outlined text-[18px]">storefront</span>
+                    {{ profile.listings.length }}
+                    {{ profile.listings.length === 1 ? 'active listing' : 'active listings' }}
+                  </span>
+                </div>
               </div>
             </div>
 
-            <div class="flex flex-wrap gap-2">
-              <BaseButton @click="handleMessageProvider">
-                <span class="material-symbols-outlined text-[18px]">chat</span>
-                Message Provider Now
-              </BaseButton>
-              <BaseButton variant="secondary" to="/services">Back to listings</BaseButton>
+            <div class="flex flex-wrap items-center gap-2">
+              <BaseTooltip
+                v-if="isOwnProfile"
+                text="Update your bio, city, and privacy settings"
+                position="top"
+              >
+                <RouterLink to="/settings" class="btn btn-primary gap-2">
+                  <span class="material-symbols-outlined text-[19px]">manage_accounts</span>
+                  Edit Profile
+                </RouterLink>
+              </BaseTooltip>
+
+              <BaseTooltip
+                v-else
+                :text="`Start a conversation with ${profile.name}`"
+                position="top"
+              >
+                <button type="button" class="btn btn-primary gap-2" @click="handleMessageMember">
+                  <span class="material-symbols-outlined text-[19px]">chat</span>
+                  Message
+                </button>
+              </BaseTooltip>
+
+              <BaseTooltip text="Browse all active listings" position="top">
+                <RouterLink to="/services" class="btn btn-outline">
+                  Browse Listings
+                </RouterLink>
+              </BaseTooltip>
             </div>
+          </div>
+
+          <div v-if="profile.credentials.length > 0" class="flex flex-wrap gap-2 pt-1">
+            <BaseTooltip
+              v-for="cred in profile.credentials"
+              :key="cred"
+              text="Verified credential on file"
+              position="top"
+            >
+              <span class="badge badge-lg bg-success/10 text-success border-0 font-semibold gap-1">
+                <span class="material-symbols-outlined material-symbols-filled text-[16px]">
+                  verified
+                </span>
+                {{ cred }}
+              </span>
+            </BaseTooltip>
           </div>
         </div>
       </section>
 
       <!-- Main Profile Grid -->
-      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.45fr)_minmax(280px,0.55fr)] gap-6">
+      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.55fr)_minmax(290px,0.45fr)] gap-6">
         <div class="space-y-6 min-w-0">
-          <!-- Verified Work Gallery -->
-          <section v-reveal class="card bg-base-100 border border-base-300 shadow-sm">
-            <div class="card-body p-5 sm:p-6 gap-4">
-              <div class="flex items-start justify-between gap-4">
-                <div>
-                  <h2 class="card-title text-lg">Verified work gallery</h2>
-                  <p class="text-sm text-base-content/65">
-                    Recent projects documented across Metro Manila
-                  </p>
-                </div>
-                <span class="badge badge-ghost font-semibold">
-                  {{ activeGalleryIndex + 1 }} / {{ galleryItems.length }}
-                </span>
-              </div>
-
-              <div class="relative h-72 sm:h-80 overflow-hidden rounded-box bg-base-200">
-                <img
-                  :src="activeGalleryItem.image"
-                  :alt="activeGalleryItem.caption"
-                  class="h-full w-full object-cover"
-                />
-                <div
-                  class="absolute inset-x-3 bottom-3 flex flex-col sm:flex-row sm:items-end justify-between gap-3 rounded-box bg-neutral/85 p-3.5 text-neutral-content backdrop-blur-sm"
-                >
-                  <div>
-                    <strong class="text-xs uppercase tracking-wider text-success">
-                      {{ activeGalleryItem.label }}
-                    </strong>
-                    <p class="text-sm mt-0.5">{{ activeGalleryItem.caption }}</p>
-                  </div>
-                  <div v-if="galleryItems.length > 1" class="flex gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      class="btn btn-circle btn-xs bg-base-100 text-base-content border-0"
-                      aria-label="Previous gallery image"
-                      @click="moveGallery(-1)"
-                    >
-                      <span class="material-symbols-outlined text-[18px]">chevron_left</span>
-                    </button>
-                    <button
-                      type="button"
-                      class="btn btn-circle btn-xs bg-base-100 text-base-content border-0"
-                      aria-label="Next gallery image"
-                      @click="moveGallery(1)"
-                    >
-                      <span class="material-symbols-outlined text-[18px]">chevron_right</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div v-if="galleryItems.length > 1" class="grid grid-cols-4 gap-2">
-                <button
-                  v-for="(item, index) in galleryItems"
-                  :key="`${item.image}-${index}`"
-                  type="button"
-                  class="h-16 overflow-hidden rounded-box border-2 transition cursor-pointer"
-                  :class="
-                    index === activeGalleryIndex
-                      ? 'border-primary opacity-100'
-                      : 'border-transparent opacity-65 hover:opacity-100'
-                  "
-                  :aria-label="`Show gallery image ${index + 1}`"
-                  @click="activeGalleryIndex = index"
-                >
-                  <img :src="item.image" :alt="item.label" class="h-full w-full object-cover" />
-                </button>
-              </div>
-            </div>
-          </section>
-
-          <!-- Upfront Rate Card -->
+          <!-- About & Trust Summary -->
           <section class="card bg-base-100 border border-base-300 shadow-sm">
-            <div class="card-body p-5 sm:p-6 gap-4">
-              <div class="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <h2 class="card-title text-lg">Standard rate card & upfront pricing</h2>
-                  <p class="text-sm text-base-content/65">
-                    Transparent Philippine Peso rates before work begins.
-                  </p>
-                </div>
-                <span class="badge badge-soft badge-success font-bold">
-                  Transparent PHP rates
-                </span>
-              </div>
+            <div class="card-body p-5 sm:p-7 gap-4">
+              <h2 class="card-title text-lg">About {{ profile.name }}</h2>
+              <p class="leading-7 text-base-content/80">{{ profile.bio }}</p>
 
-              <div class="overflow-x-auto">
-                <table class="table table-zebra text-sm">
-                  <thead>
-                    <tr>
-                      <th>Service</th>
-                      <th>Scope</th>
-                      <th class="text-right">Rate</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="rate in rateCard" :key="rate.service">
-                      <td>
-                        <div class="font-bold">{{ rate.service }}</div>
-                        <div class="text-xs text-base-content/60">{{ rate.note }}</div>
-                      </td>
-                      <td class="text-base-content/75">{{ rate.scope }}</td>
-                      <td class="text-right font-extrabold text-primary whitespace-nowrap">
-                        {{ rate.price }}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              <p class="text-xs font-semibold text-success">
-                Free quote consultation available. Senior citizen and PWD discounts honored on
-                standard labor.
-              </p>
-            </div>
-          </section>
-
-          <!-- About & Stats -->
-          <section class="card bg-base-100 border border-base-300 shadow-sm">
-            <div class="card-body p-5 sm:p-6 gap-4">
-              <h2 class="card-title text-lg">About {{ provider.name }}</h2>
-              <p class="leading-7 text-base-content/75">{{ provider.bio }}</p>
-
-              <div class="flex flex-wrap gap-2">
+              <div v-if="profile.specialties.length > 0" class="flex flex-wrap gap-2">
                 <span
-                  v-for="specialty in provider.specialties"
+                  v-for="specialty in profile.specialties"
                   :key="specialty"
                   class="badge badge-soft badge-primary font-semibold py-3"
                 >
@@ -342,143 +301,229 @@ watch(
                 class="stats stats-vertical sm:stats-horizontal border border-base-200 bg-base-200/40 w-full"
               >
                 <div class="stat py-3">
-                  <div class="stat-title text-xs">Rating</div>
+                  <div class="stat-title text-xs">Active Listings</div>
+                  <div class="stat-value text-2xl">{{ profile.listings.length }}</div>
+                </div>
+                <div v-if="profile.rating !== null" class="stat py-3">
+                  <div class="stat-title text-xs">Average Rating</div>
                   <div class="stat-value text-2xl flex items-center gap-1">
-                    {{ provider.rating.toFixed(1) }}
-                    <span
-                      class="material-symbols-outlined material-symbols-filled text-warning text-xl"
-                    >
+                    {{ profile.rating.toFixed(1) }}
+                    <span class="material-symbols-outlined material-symbols-filled text-warning text-xl">
                       star
                     </span>
                   </div>
                 </div>
-                <div class="stat py-3">
+                <div v-if="profile.reviews > 0" class="stat py-3">
                   <div class="stat-title text-xs">Verified Reviews</div>
-                  <div class="stat-value text-2xl">{{ provider.reviews }}</div>
+                  <div class="stat-value text-2xl">{{ profile.reviews }}</div>
                 </div>
-                <div class="stat py-3">
+                <div v-if="profile.completedJobs !== null" class="stat py-3">
                   <div class="stat-title text-xs">Completed Jobs</div>
-                  <div class="stat-value text-2xl">{{ provider.completedJobs }}</div>
+                  <div class="stat-value text-2xl">{{ profile.completedJobs }}</div>
                 </div>
               </div>
             </div>
+          </section>
+
+          <!-- Active Listings (Single Source of Truth for Rates, Photos & Specs) -->
+          <section class="space-y-4">
+            <div class="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p class="text-xs font-bold uppercase tracking-wide text-primary">
+                  Rates, photos &amp; details
+                </p>
+                <h2 class="text-2xl font-bold tracking-tight">
+                  Active listings by {{ profile.name }}
+                </h2>
+              </div>
+
+              <div v-if="listingCategories.length > 0" class="flex flex-wrap gap-1.5">
+                <button
+                  v-for="cat in listingCategories"
+                  :key="cat"
+                  type="button"
+                  class="btn btn-xs rounded-full"
+                  :class="
+                    selectedCategory === cat
+                      ? 'btn-primary'
+                      : 'btn-outline border-base-300 bg-base-100'
+                  "
+                  @click="selectedCategory = cat"
+                >
+                  {{ cat }}
+                </button>
+              </div>
+            </div>
+
+            <div
+              v-if="visibleListings.length > 0"
+              class="grid grid-cols-1 sm:grid-cols-2 gap-5"
+            >
+              <ListingCard v-for="item in visibleListings" :key="item.id" :listing="item" />
+            </div>
+
+            <EmptyState
+              v-else
+              icon="storefront"
+              title="No active listings right now"
+              :description="
+                isOwnProfile
+                  ? 'Post a service, item, or rental and it will appear here automatically.'
+                  : `${profile.name} does not have any active public listings at the moment.`
+              "
+              :action-label="isOwnProfile ? 'Post an Ad' : 'Browse all listings'"
+              @action="router.push(isOwnProfile ? '/new-listing' : '/services')"
+            />
           </section>
         </div>
 
-        <!-- Sidebar -->
-        <aside class="space-y-5">
-          <section class="card bg-base-100 border border-base-300 shadow-sm">
-            <div class="card-body p-5 gap-3">
-              <h3 class="card-title text-lg">Service details</h3>
+        <!-- Sticky Sidebar -->
+        <aside class="space-y-4">
+          <div class="flex flex-col lg:sticky lg:top-20 gap-4">
+            <section class="card bg-base-100 border border-base-300 shadow-sm">
+              <div class="card-body p-5 gap-3">
+                <h3 class="card-title text-base">Member details</h3>
 
-              <dl class="space-y-3 text-sm">
-                <div class="flex justify-between gap-2">
-                  <dt class="text-base-content/60">Average response</dt>
-                  <dd class="font-semibold text-right">
-                    {{ provider.responseTime.replace('Usually replies in ', '') }}
-                  </dd>
-                </div>
-                <div class="flex justify-between gap-2">
-                  <dt class="text-base-content/60">Operating hours</dt>
-                  <dd class="font-semibold text-right">Mon–Sat, 8 AM–7 PM</dd>
-                </div>
-                <div class="flex justify-between gap-2">
-                  <dt class="text-base-content/60">Payments</dt>
-                  <dd class="font-semibold text-right">Cash, GCash, Maya, Bank</dd>
-                </div>
-                <div class="flex justify-between gap-2">
-                  <dt class="text-base-content/60">Primary base</dt>
-                  <dd class="font-semibold text-right">{{ provider.city }}</dd>
-                </div>
-              </dl>
-
-              <div class="divider my-0"></div>
-
-              <div class="flex items-baseline justify-between">
-                <span class="text-xs font-semibold uppercase text-base-content/60">
-                  Starting rate
-                </span>
-                <strong class="text-2xl font-extrabold text-primary">{{ provider.price }}</strong>
-              </div>
-
-              <ul class="space-y-1.5 text-xs text-base-content/70">
-                <li class="flex items-center gap-1.5">
-                  <span class="status status-success"></span>
-                  Free quote consultation
-                </li>
-                <li class="flex items-center gap-1.5">
-                  <span class="status status-success"></span>
-                  Flexible Metro Manila scheduling
-                </li>
-              </ul>
-
-              <button
-                type="button"
-                class="btn btn-ghost btn-xs text-error justify-start gap-1 mt-1"
-                @click="reportOpen = true"
-              >
-                <span class="material-symbols-outlined text-[16px]">flag</span>
-                Report provider profile
-              </button>
-            </div>
-          </section>
-
-          <section class="card bg-base-100 border border-base-300 shadow-sm">
-            <div class="card-body p-5 gap-3">
-              <div class="flex items-center justify-between">
-                <h3 class="font-bold text-base">Service coverage</h3>
-                <span class="badge badge-ghost badge-xs">NCR</span>
-              </div>
-
-              <div
-                class="relative grid h-40 place-items-center overflow-hidden rounded-box border border-base-300 bg-base-200 bg-[radial-gradient(color-mix(in_oklab,var(--color-primary)_22%,transparent)_1px,transparent_1px)] bg-size-[16px_16px]"
-                role="img"
-                aria-label="Provider Metro Manila service coverage"
-              >
-                <div
-                  class="flex items-center gap-2 rounded-box border border-base-300 bg-base-100 px-3.5 py-2 shadow-md"
+                <BaseTooltip
+                  v-if="isOwnProfile"
+                  text="Manage your account settings"
+                  position="left"
+                  wrapper-class="w-full"
                 >
-                  <span class="material-symbols-outlined text-primary text-2xl">location_on</span>
-                  <div class="leading-tight">
-                    <strong class="block text-xs">{{ provider.city }} Dispatch</strong>
-                    <span class="text-[11px] font-bold text-success">Avg. 20–40 min arrival</span>
+                  <RouterLink to="/settings" class="btn btn-primary w-full gap-2">
+                    <span class="material-symbols-outlined text-[20px]">manage_accounts</span>
+                    Account Settings
+                  </RouterLink>
+                </BaseTooltip>
+
+                <BaseTooltip
+                  v-else
+                  :text="`Start a conversation with ${profile.name}`"
+                  position="left"
+                  wrapper-class="w-full"
+                >
+                  <button
+                    type="button"
+                    class="btn btn-primary w-full gap-2"
+                    @click="handleMessageMember"
+                  >
+                    <span class="material-symbols-outlined text-[20px]">chat</span>
+                    Message {{ profile.name.split(' ')[0] }}
+                  </button>
+                </BaseTooltip>
+
+                <BaseTooltip text="Copy profile link to clipboard" position="left" wrapper-class="w-full">
+                  <button type="button" class="btn btn-ghost btn-sm w-full gap-1.5" @click="shareProfile">
+                    <span class="material-symbols-outlined text-[18px]">share</span>
+                    Share Profile
+                  </button>
+                </BaseTooltip>
+
+                <div class="divider my-1"></div>
+
+                <dl class="space-y-2.5 text-sm">
+                  <div class="flex justify-between gap-2">
+                    <dt class="text-base-content/60">Primary area</dt>
+                    <dd class="font-semibold text-right">{{ profile.city }}</dd>
+                  </div>
+                  <div class="flex justify-between gap-2">
+                    <dt class="text-base-content/60">Response time</dt>
+                    <dd class="font-semibold text-right">
+                      {{ profile.responseTime.replace('Usually replies in ', '') }}
+                    </dd>
+                  </div>
+                  <div class="flex justify-between gap-2">
+                    <dt class="text-base-content/60">Contact phone</dt>
+                    <dd class="font-semibold text-right">
+                      {{ profile.phone ?? 'In-app chat only' }}
+                    </dd>
+                  </div>
+                  <div class="flex justify-between gap-2">
+                    <dt class="text-base-content/60">Member since</dt>
+                    <dd class="font-semibold text-right">{{ profile.memberSince }}</dd>
+                  </div>
+                </dl>
+
+                <template v-if="!isOwnProfile">
+                  <div class="divider my-1"></div>
+                  <BaseTooltip text="Report suspicious or inaccurate profile" position="left" wrapper-class="w-full">
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-xs text-error justify-start gap-1.5 w-full"
+                      @click="reportOpen = true"
+                    >
+                      <span class="material-symbols-outlined text-[16px]">flag</span>
+                      Report profile
+                    </button>
+                  </BaseTooltip>
+                </template>
+              </div>
+            </section>
+
+            <!-- Service Coverage (Rendered Only for Members with Active Services/Gigs) -->
+            <section
+              v-if="profile.hasServiceListings"
+              class="card bg-base-100 border border-base-300 shadow-sm"
+            >
+              <div class="card-body p-5 gap-3">
+                <div class="flex items-center justify-between">
+                  <h3 class="font-bold text-base">Service area</h3>
+                  <span class="badge badge-primary badge-soft badge-xs font-semibold">NCR</span>
+                </div>
+
+                <div
+                  class="relative grid h-44 place-items-center overflow-hidden rounded-box border border-base-300 bg-base-200 select-none pointer-events-none"
+                  role="img"
+                  :aria-label="`Map background showing ${profile.city} service area`"
+                >
+                  <iframe
+                    :src="mapEmbedUrl"
+                    title=""
+                    tabindex="-1"
+                    aria-hidden="true"
+                    loading="lazy"
+                    class="absolute inset-0 h-full w-full border-0 opacity-85 saturate-90 contrast-95 pointer-events-none"
+                  ></iframe>
+
+                  <div
+                    class="absolute inset-0 bg-linear-to-t from-base-100/75 via-base-100/15 to-base-100/25 pointer-events-none"
+                  ></div>
+
+                  <div
+                    class="relative z-10 flex items-center gap-2.5 rounded-box border border-base-300 bg-base-100/95 px-3.5 py-2 shadow-md backdrop-blur-xs"
+                  >
+                    <span class="material-symbols-outlined text-primary text-2xl">location_on</span>
+                    <div class="leading-tight">
+                      <strong class="block text-xs text-base-content">{{ profile.city }}</strong>
+                      <span class="text-[11px] font-semibold text-primary">Metro Manila coverage</span>
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div class="flex flex-wrap gap-1.5 pt-1">
-                <span
-                  v-for="area in coverageAreas"
-                  :key="area"
-                  class="badge badge-ghost badge-sm font-semibold"
-                >
-                  {{ area }}
-                </span>
+                <div class="flex flex-wrap gap-1.5 pt-1">
+                  <span
+                    v-for="area in profile.coverageAreas"
+                    :key="area"
+                    class="badge badge-ghost badge-sm font-semibold"
+                  >
+                    {{ area }}
+                  </span>
+                </div>
               </div>
-            </div>
-          </section>
+            </section>
+
+            <SafetyNotice
+              message="Keep agreements in chat and inspect items or verify credentials in person before sending payment."
+            />
+          </div>
         </aside>
       </div>
-
-      <!-- Provider's Active Listings -->
-      <section v-if="providerListings.length > 0" class="space-y-4 pt-2">
-        <div>
-          <h2 class="text-2xl font-bold tracking-tight">Active listings by {{ provider.name }}</h2>
-          <p class="text-sm text-base-content/65">
-            {{ providerListings.length }} verified
-            {{ providerListings.length === 1 ? 'listing' : 'listings' }} available now.
-          </p>
-        </div>
-        <div v-reveal class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          <ListingCard v-for="item in providerListings" :key="item.id" :listing="item" />
-        </div>
-      </section>
 
       <ReportModal
         :open="reportOpen"
         target-type="provider"
-        :target-id="provider.id"
-        :target-title="provider.name"
+        :target-id="profile.id"
+        :target-title="profile.name"
         @close="reportOpen = false"
       />
     </template>
