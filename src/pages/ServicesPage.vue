@@ -12,6 +12,9 @@ import type { CategoryName } from '../types/models'
 type CategoryFilter = 'All Categories' | CategoryName
 type SortOption = 'newest' | 'price-asc' | 'price-desc' | 'rating'
 
+const SLIDER_STEPS = 1000
+const PIVOT_STEP = 750
+
 const route = useRoute()
 const router = useRouter()
 const store = useAppStore()
@@ -69,17 +72,105 @@ const categoryListings = computed(() =>
     : store.activeListings.value.filter((listing) => listing.category === selectedCategory.value),
 )
 
-const actualPriceBounds = computed(() => {
-  const prices = categoryListings.value
+const sortedCategoryPrices = computed(() =>
+  categoryListings.value
     .map((listing) => listing.priceValue)
     .filter((price) => price > 0)
+    .sort((a, b) => a - b),
+)
 
+const actualPriceBounds = computed(() => {
+  const prices = sortedCategoryPrices.value
   if (prices.length === 0) return { min: 0, max: 100000 }
   return {
-    min: Math.min(...prices),
-    max: Math.max(...prices),
+    min: prices[0]!,
+    max: prices[prices.length - 1]!,
   }
 })
+
+const priceScale = computed(() => {
+  const { min, max } = actualPriceBounds.value
+  const prices = sortedCategoryPrices.value
+  const isSinglePoint = min >= max
+
+  if (isSinglePoint || prices.length < 3) {
+    return {
+      min,
+      max,
+      isSinglePoint,
+      hasOutlier: false,
+      pivotPrice: max,
+    }
+  }
+
+  const p80Index = Math.min(prices.length - 1, Math.floor(0.8 * (prices.length - 1)))
+  const p80 = prices[p80Index]!
+  const hasOutlier = p80 > min && max > p80 * 2.5
+
+  return {
+    min,
+    max,
+    isSinglePoint: false,
+    hasOutlier,
+    pivotPrice: hasOutlier ? p80 : max,
+  }
+})
+
+function priceToStep(price: number): number {
+  const { min, max, isSinglePoint, hasOutlier, pivotPrice } = priceScale.value
+  if (isSinglePoint) return SLIDER_STEPS
+  const clamped = Math.min(max, Math.max(min, price))
+
+  if (!hasOutlier) {
+    return Math.round(((clamped - min) / (max - min)) * SLIDER_STEPS)
+  }
+
+  if (clamped <= pivotPrice) {
+    return Math.round(((clamped - min) / (pivotPrice - min)) * PIVOT_STEP)
+  }
+
+  return Math.round(
+    PIVOT_STEP + ((clamped - pivotPrice) / (max - pivotPrice)) * (SLIDER_STEPS - PIVOT_STEP),
+  )
+}
+
+function roundToNiceStep(value: number, zoneSpan: number): number {
+  let increment = 50
+  if (zoneSpan >= 100000) increment = 1000
+  else if (zoneSpan >= 20000) increment = 500
+  else if (zoneSpan >= 3000) increment = 100
+  else if (zoneSpan < 500) increment = 10
+  return Math.round(value / increment) * increment
+}
+
+function stepToPrice(step: number): number {
+  const { min, max, isSinglePoint, hasOutlier, pivotPrice } = priceScale.value
+  if (isSinglePoint || step <= 0) return min
+  if (step >= SLIDER_STEPS) return max
+
+  if (!hasOutlier) {
+    const raw = min + (step / SLIDER_STEPS) * (max - min)
+    return Math.min(max, Math.max(min, roundToNiceStep(raw, max - min)))
+  }
+
+  if (step <= PIVOT_STEP) {
+    const ratio = step / PIVOT_STEP
+    const raw = min + ratio * (pivotPrice - min)
+    return Math.min(pivotPrice, Math.max(min, roundToNiceStep(raw, pivotPrice - min)))
+  }
+
+  const tailRatio = (step - PIVOT_STEP) / (SLIDER_STEPS - PIVOT_STEP)
+  const raw = pivotPrice + tailRatio * (max - pivotPrice)
+  return Math.min(max, Math.max(pivotPrice, roundToNiceStep(raw, max - pivotPrice)))
+}
+
+function formatScalePeso(value: number): string {
+  if (value >= 10000) {
+    const compact = Number((value / 1000).toFixed(1))
+    return `₱${compact}k`
+  }
+  return `₱${value.toLocaleString()}`
+}
 
 const minimumPrice = ref(actualPriceBounds.value.min)
 const maximumPrice = ref(
@@ -88,13 +179,16 @@ const maximumPrice = ref(
     : actualPriceBounds.value.max,
 )
 
-const priceRangeStyle = computed(() => {
-  const { min, max } = actualPriceBounds.value
-  const span = max - min || 1
-  const clamp = (v: number) => Math.min(100, Math.max(0, v))
+const minStep = computed(() =>
+  priceScale.value.isSinglePoint ? 0 : priceToStep(minimumPrice.value),
+)
+const maxStep = computed(() =>
+  priceScale.value.isSinglePoint ? SLIDER_STEPS : priceToStep(maximumPrice.value),
+)
 
-  const start = clamp(((minimumPrice.value - min) / span) * 100)
-  const end = clamp(((maximumPrice.value - min) / span) * 100)
+const priceRangeStyle = computed(() => {
+  const start = (minStep.value / SLIDER_STEPS) * 100
+  const end = (maxStep.value / SLIDER_STEPS) * 100
 
   return {
     '--range-start': `${Math.min(start, end)}%`,
@@ -102,22 +196,57 @@ const priceRangeStyle = computed(() => {
   }
 })
 
-const minThumbInFront = computed(() => {
-  const { min, max } = actualPriceBounds.value
-  const span = max - min || 1
-  return minimumPrice.value > max - span * 0.1
+const minThumbInFront = computed(() => minStep.value > SLIDER_STEPS * 0.9)
+
+const clusterTicks = computed(() => {
+  if (priceScale.value.isSinglePoint) return []
+  return sortedCategoryPrices.value.map((price, index) => ({
+    key: `${price}-${index}`,
+    percent: (priceToStep(price) / SLIDER_STEPS) * 100,
+    inRange: price >= minimumPrice.value && price <= maximumPrice.value,
+  }))
 })
 
-function handleMinPriceInput() {
-  if (minimumPrice.value > maximumPrice.value) {
-    minimumPrice.value = maximumPrice.value
+const scaleMarkers = computed(() => {
+  const { min, max, isSinglePoint, hasOutlier, pivotPrice } = priceScale.value
+  if (isSinglePoint) return []
+
+  if (hasOutlier) {
+    return [
+      { percent: 0, label: formatScalePeso(min), align: 'left' as const },
+      { percent: (PIVOT_STEP / SLIDER_STEPS) * 100, label: formatScalePeso(pivotPrice), align: 'center' as const },
+      { percent: 100, label: formatScalePeso(max), align: 'right' as const },
+    ]
   }
+
+  return [
+    { percent: 0, label: formatScalePeso(min), align: 'left' as const },
+    { percent: 100, label: formatScalePeso(max), align: 'right' as const },
+  ]
+})
+
+function handleMinStepInput(event: Event) {
+  if (priceScale.value.isSinglePoint) return
+  const nextStep = Math.min(Number((event.target as HTMLInputElement).value), maxStep.value)
+  minimumPrice.value = Math.min(stepToPrice(nextStep), maximumPrice.value)
+}
+
+function handleMaxStepInput(event: Event) {
+  if (priceScale.value.isSinglePoint) return
+  const nextStep = Math.max(Number((event.target as HTMLInputElement).value), minStep.value)
+  maximumPrice.value = Math.max(stepToPrice(nextStep), minimumPrice.value)
+}
+
+function handleMinPriceInput() {
+  const { min, max } = actualPriceBounds.value
+  const clamped = Math.min(max, Math.max(min, Number(minimumPrice.value) || min))
+  minimumPrice.value = Math.min(clamped, maximumPrice.value)
 }
 
 function handleMaxPriceInput() {
-  if (maximumPrice.value < minimumPrice.value) {
-    maximumPrice.value = minimumPrice.value
-  }
+  const { min, max } = actualPriceBounds.value
+  const clamped = Math.min(max, Math.max(min, Number(maximumPrice.value) || max))
+  maximumPrice.value = Math.max(clamped, minimumPrice.value)
 }
 
 const credentialOptions = computed(() => {
@@ -190,8 +319,9 @@ const activeFilterChips = computed(() => {
     })
   }
   if (
-    minimumPrice.value > actualPriceBounds.value.min ||
-    maximumPrice.value < actualPriceBounds.value.max
+    !priceScale.value.isSinglePoint &&
+    (minimumPrice.value > actualPriceBounds.value.min ||
+      maximumPrice.value < actualPriceBounds.value.max)
   ) {
     chips.push({
       key: 'price',
@@ -502,12 +632,12 @@ function setActiveView(view: 'browse' | 'inquiries') {
           <div class="flex items-center justify-between gap-2">
             <h2 class="card-title text-lg">Filters</h2>
             <button
-                v-if="hasActiveFilters"
-                type="button"
-                class="btn btn-ghost btn-xs text-primary"
-                @click="resetFilters"
+              v-if="hasActiveFilters"
+              type="button"
+              class="btn btn-ghost btn-xs text-primary"
+              @click="resetFilters"
             >
-                Reset all
+              Reset all
             </button>
           </div>
 
@@ -525,6 +655,7 @@ function setActiveView(view: 'browse' | 'inquiries') {
                   class="input input-bordered input-sm w-full"
                   :min="actualPriceBounds.min"
                   :max="maximumPrice"
+                  :disabled="priceScale.isSinglePoint"
                   @change="handleMinPriceInput"
                 />
               </label>
@@ -536,6 +667,7 @@ function setActiveView(view: 'browse' | 'inquiries') {
                   class="input input-bordered input-sm w-full"
                   :min="minimumPrice"
                   :max="actualPriceBounds.max"
+                  :disabled="priceScale.isSinglePoint"
                   @change="handleMaxPriceInput"
                 />
               </label>
@@ -543,38 +675,76 @@ function setActiveView(view: 'browse' | 'inquiries') {
 
             <div
               class="dual-range"
+              :class="{
+                'dual-range--locked': priceScale.isSinglePoint,
+                'dual-range--has-ticks': clusterTicks.length > 0,
+              }"
               role="group"
               aria-label="Adjust minimum and maximum price"
               :style="priceRangeStyle"
             >
               <div class="dual-range__rail bg-base-content/15"></div>
               <div class="dual-range__track-wrap">
+                <!-- Listing Price Cluster Ticks -->
+                <span
+                  v-for="tick in clusterTicks"
+                  :key="tick.key"
+                  class="dual-range__tick"
+                  :class="tick.inRange ? 'bg-primary/75' : 'bg-base-content/20'"
+                  :style="{ left: `${tick.percent}%` }"
+                ></span>
+
+                <!-- Adaptive Scale Break Marker (75% Pivot) -->
+                <span
+                  v-if="priceScale.hasOutlier"
+                  class="dual-range__pivot bg-base-content/45"
+                  :style="{ left: `${(PIVOT_STEP / SLIDER_STEPS) * 100}%` }"
+                ></span>
+
                 <div class="dual-range__track bg-primary"></div>
               </div>
               <input
-                v-model.number="minimumPrice"
                 type="range"
                 class="dual-range__input"
                 :class="{ 'dual-range__input--front': minThumbInFront }"
-                :min="actualPriceBounds.min"
-                :max="actualPriceBounds.max"
+                :min="0"
+                :max="SLIDER_STEPS"
+                :value="minStep"
+                :disabled="priceScale.isSinglePoint"
                 aria-label="Minimum price"
-                @input="handleMinPriceInput"
+                @input="handleMinStepInput"
               />
               <input
-                v-model.number="maximumPrice"
                 type="range"
                 class="dual-range__input"
-                :min="actualPriceBounds.min"
-                :max="actualPriceBounds.max"
+                :min="0"
+                :max="SLIDER_STEPS"
+                :value="maxStep"
+                :disabled="priceScale.isSinglePoint"
                 aria-label="Maximum price"
-                @input="handleMaxPriceInput"
+                @input="handleMaxStepInput"
               />
             </div>
 
-            <div class="flex justify-between text-xs text-base-content/60">
+            <div
+              v-if="priceScale.isSinglePoint"
+              class="flex justify-between text-xs text-base-content/60"
+            >
               <span>₱{{ actualPriceBounds.min.toLocaleString() }}</span>
-              <span>₱{{ actualPriceBounds.max.toLocaleString() }}</span>
+              <span>Single price point</span>
+            </div>
+
+            <div v-else class="dual-range__scale text-xs text-base-content/60">
+              <div
+                v-for="marker in scaleMarkers"
+                :key="marker.label"
+                class="dual-range__scale-item"
+                :class="`dual-range__scale-item--${marker.align}`"
+                :style="{ left: `${marker.percent}%` }"
+              >
+                <span class="dual-range__scale-mark bg-base-content/35"></span>
+                <span class="tabular-nums">{{ marker.label }}</span>
+              </div>
             </div>
           </fieldset>
 
@@ -686,17 +856,17 @@ function setActiveView(view: 'browse' | 'inquiries') {
 
         <!-- Active Filter Chips (H1 Status + H3 Easy Undo/Clear) -->
         <div v-if="activeFilterChips.length > 0" class="flex flex-wrap items-center gap-2">
-        <button
+          <button
             v-for="chip in activeFilterChips"
             :key="chip.key"
             type="button"
             class="badge badge-outline gap-1.5 py-3 px-2.5 bg-base-100 hover:badge-error hover:text-error-content cursor-pointer transition"
             :aria-label="`Remove filter ${chip.label}`"
             @click="chip.clear"
-        >
+          >
             <span>{{ chip.label }}</span>
             <span class="material-symbols-outlined text-[14px]">close</span>
-        </button>
+          </button>
         </div>
 
         <div v-if="filteredListings.length > 0" class="grid grid-cols-1 xl:grid-cols-2 gap-5">
@@ -727,6 +897,10 @@ function setActiveView(view: 'browse' | 'inquiries') {
   margin-top: 6px;
 }
 
+.dual-range--has-ticks {
+  margin-top: 12px;
+}
+
 .dual-range__rail {
   position: absolute;
   top: 50%;
@@ -745,6 +919,26 @@ function setActiveView(view: 'browse' | 'inquiries') {
   height: var(--track-height);
   transform: translateY(-50%);
   pointer-events: none;
+}
+
+.dual-range__tick {
+  position: absolute;
+  bottom: calc(100% + 3px);
+  width: 2px;
+  height: 7px;
+  transform: translateX(-50%);
+  border-radius: 9999px;
+  transition: background-color 150ms ease;
+}
+
+.dual-range__pivot {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 1.5px;
+  transform: translateX(-50%);
+  border-radius: 9999px;
+  z-index: 1;
 }
 
 .dual-range__track {
@@ -810,5 +1004,55 @@ function setActiveView(view: 'browse' | 'inquiries') {
   background: var(--color-primary, oklch(var(--p)));
   border: 2px solid var(--color-base-100, oklch(var(--b1)));
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+}
+
+.dual-range--locked .dual-range__input::-webkit-slider-thumb {
+  pointer-events: none;
+  cursor: not-allowed;
+  opacity: 0.75;
+}
+
+.dual-range--locked .dual-range__input::-moz-range-thumb {
+  pointer-events: none;
+  cursor: not-allowed;
+  opacity: 0.75;
+}
+
+.dual-range__scale {
+  --thumb-size: 16px;
+  position: relative;
+  height: 22px;
+  margin-left: calc(var(--thumb-size) / 2);
+  margin-right: calc(var(--thumb-size) / 2);
+}
+
+.dual-range__scale-item {
+  position: absolute;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+.dual-range__scale-item--left {
+  align-items: flex-start;
+  transform: translateX(0);
+}
+
+.dual-range__scale-item--center {
+  align-items: center;
+  transform: translateX(-50%);
+}
+
+.dual-range__scale-item--right {
+  align-items: flex-end;
+  transform: translateX(-100%);
+}
+
+.dual-range__scale-mark {
+  display: block;
+  width: 1px;
+  height: 5px;
 }
 </style>
