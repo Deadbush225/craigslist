@@ -5,9 +5,9 @@ import type { BreadcrumbItem } from '../components/Breadcrumbs.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ListingCard from '../components/ListingCard.vue'
 import { usePageBreadcrumbs } from '../composables/pageBreadcrumbs'
-import { categories, categorySubcategories, metroCities } from '../data/mockData'
+import { categories, categorySubcategories } from '../data/mockData'
 import { useAppStore } from '../stores/useAppStore'
-import type { CategoryName, SavedFilterPreset } from '../types/models'
+import type { CategoryName } from '../types/models'
 
 type CategoryFilter = 'All Categories' | CategoryName
 type SortOption = 'newest' | 'price-asc' | 'price-desc' | 'rating'
@@ -391,16 +391,6 @@ function setActiveView(view: 'browse' | 'inquiries') {
         >
           <option v-for="category in categoryNames" :key="category" :value="category">
             {{ category }}
-          </option>
-        </select>
-
-        <select
-          v-model="selectedLocation"
-          class="select select-bordered w-full md:w-44"
-          aria-label="Select city"
-        >
-          <option v-for="city in metroCities" :key="city" :value="city">
-            {{ city }}
           </option>
         </select>
 
