@@ -346,6 +346,41 @@ async function handleToggleBlock() {
   store.toggleBlockConversation(conv.id)
 }
 
+const seenMessageKeys = new Set<string>()
+const animatingMessageKeys = ref<Set<string>>(new Set())
+
+function messageKey(convId: number, msgId: number) {
+  return `${convId}:${msgId}`
+}
+
+watch(
+  () => [selectedConversation.value?.id, selectedConversation.value?.thread.length] as const,
+  ([convId, len], previous) => {
+    const conv = selectedConversation.value
+    if (!conv || !convId || !len) return
+
+    const prevConvId = previous?.[0]
+    if (convId !== prevConvId) {
+      for (const msg of conv.thread) {
+        seenMessageKeys.add(messageKey(convId, msg.id))
+      }
+      animatingMessageKeys.value = new Set()
+      return
+    }
+
+    const nextAnimating = new Set(animatingMessageKeys.value)
+    for (const msg of conv.thread) {
+      const key = messageKey(convId, msg.id)
+      if (!seenMessageKeys.has(key)) {
+        seenMessageKeys.add(key)
+        nextAnimating.add(key)
+      }
+    }
+    animatingMessageKeys.value = nextAnimating
+  },
+  { immediate: true },
+)
+
 watch(
   () => route.query,
   () => {
@@ -483,10 +518,8 @@ onBeforeUnmount(cancelAutomatedReply)
       </aside>
 
       <!-- Active Chat Pane -->
-      <Transition name="fade-scale" mode="out-in">
       <section
         v-if="selectedConversation"
-        :key="selectedConversation.id"
         class="card bg-base-100 border border-base-300 shadow-sm overflow-hidden flex flex-col"
       >
         <!-- Conversation Header -->
@@ -697,44 +730,53 @@ onBeforeUnmount(cancelAutomatedReply)
         <!-- Message Thread -->
         <div
           ref="threadContainerRef"
-          class="flex h-88 flex-col gap-3 overflow-y-auto bg-base-200/40 px-5 py-4"
+          class="flex h-88 flex-col overflow-y-auto bg-base-200/40 px-5 py-4"
           aria-live="polite"
           aria-relevant="additions text"
         >
-          <div
-            v-for="message in selectedConversation.thread"
-            :key="message.id"
-            class="chat message-enter"
-            :class="message.from === 'me' ? 'chat-end' : 'chat-start'"
-          >
-            <span
-              v-if="message.automated"
-              class="chat-header mb-1 text-[11px] font-semibold text-base-content/55"
-            >
-              This is an automated message from {{ selectedConversation.name }}
-            </span>
+          <div :key="selectedConversation.id" class="flex flex-col gap-3 thread-fade">
             <div
-              class="chat-bubble text-sm"
-              :class="
-                message.from === 'me'
-                  ? 'chat-bubble-primary'
-                  : 'bg-base-100 text-base-content border border-base-300 shadow-xs'
-              "
+              v-for="message in selectedConversation.thread"
+              :key="message.id"
+              class="chat"
+              :class="[
+                message.from === 'me' ? 'chat-end' : 'chat-start',
+                {
+                  'message-enter': animatingMessageKeys.has(
+                    messageKey(selectedConversation.id, message.id),
+                  ),
+                },
+              ]"
             >
-              {{ message.text }}
+              <span
+                v-if="message.automated"
+                class="chat-header mb-1 text-[11px] font-semibold text-base-content/55"
+              >
+                This is an automated message from {{ selectedConversation.name }}
+              </span>
+              <div
+                class="chat-bubble text-sm"
+                :class="
+                  message.from === 'me'
+                    ? 'chat-bubble-primary'
+                    : 'bg-base-100 text-base-content border border-base-300 shadow-xs'
+                "
+              >
+                {{ message.text }}
+              </div>
+              <time class="chat-footer text-[11px] opacity-60 mt-0.5">{{ message.time }}</time>
             </div>
-            <time class="chat-footer text-[11px] opacity-60 mt-0.5">{{ message.time }}</time>
-          </div>
-          <div
-            v-if="providerTyping"
-            class="chat chat-start provider-typing"
-            role="status"
-            aria-label="Provider is typing"
-          >
-            <div class="chat-bubble flex items-center gap-1 bg-base-100 border border-base-300 shadow-xs">
-              <span class="typing-dot"></span>
-              <span class="typing-dot"></span>
-              <span class="typing-dot"></span>
+            <div
+              v-if="providerTyping"
+              class="chat chat-start provider-typing"
+              role="status"
+              aria-label="Provider is typing"
+            >
+              <div class="chat-bubble flex items-center gap-1 bg-base-100 border border-base-300 shadow-xs">
+                <span class="typing-dot"></span>
+                <span class="typing-dot"></span>
+                <span class="typing-dot"></span>
+              </div>
             </div>
           </div>
         </div>
@@ -801,15 +843,6 @@ onBeforeUnmount(cancelAutomatedReply)
           </form>
         </div>
       </section>
-      <EmptyState
-        v-else
-        icon="chat_bubble_outline"
-        title="No conversation selected"
-        description="Start a new inquiry from any listing or pick an existing chat on the left."
-        action-label="Start New Inquiry"
-        @action="openNewChat"
-      />
-      </Transition>
     </div>
 
     <!-- New Chat Modal -->
@@ -868,12 +901,16 @@ onBeforeUnmount(cancelAutomatedReply)
 </template>
 
 <style scoped>
+.thread-fade {
+  animation: thread-fade 140ms ease-out both;
+}
+
 .message-enter {
-  animation: message-enter 260ms var(--ease-out-expo) both;
+  animation: message-enter 160ms var(--ease-out-expo, cubic-bezier(0.22, 1, 0.36, 1)) both;
 }
 
 .provider-typing {
-  animation: message-enter 220ms var(--ease-out-expo) both;
+  animation: message-enter 150ms var(--ease-out-expo, cubic-bezier(0.22, 1, 0.36, 1)) both;
 }
 
 .typing-dot {
@@ -882,7 +919,7 @@ onBeforeUnmount(cancelAutomatedReply)
   border-radius: 9999px;
   background: currentColor;
   opacity: 0.45;
-  animation: typing-pulse 900ms var(--ease-in-out-smooth) infinite;
+  animation: typing-pulse 900ms var(--ease-in-out-smooth, ease-in-out) infinite;
 }
 
 .typing-dot:nth-child(2) {
@@ -893,10 +930,19 @@ onBeforeUnmount(cancelAutomatedReply)
   animation-delay: 240ms;
 }
 
+@keyframes thread-fade {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @keyframes message-enter {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(3px);
   }
   to {
     opacity: 1;
@@ -918,6 +964,7 @@ onBeforeUnmount(cancelAutomatedReply)
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .thread-fade,
   .message-enter,
   .provider-typing,
   .typing-dot {

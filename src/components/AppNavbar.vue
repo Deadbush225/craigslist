@@ -62,7 +62,6 @@ function closeActiveDropdown() {
         <BrandLogo />
       </RouterLink>
       <Breadcrumbs
-        v-if="breadcrumbItems.length"
         :items="breadcrumbItems"
         class="min-w-0 flex-1 overflow-x-auto"
       />
