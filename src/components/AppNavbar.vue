@@ -23,6 +23,21 @@ watch(
   },
 )
 
+const isProvider = computed(() => store.currentUser.value?.role === 'provider')
+
+function handleQuickRoleSwitch() {
+  const user = store.currentUser.value
+  if (!user) return
+
+  const nextRole = user.role === 'provider' ? 'buyer' : 'provider'
+  store.setCurrentUserRole(nextRole)
+  closeActiveDropdown()
+
+  if (nextRole === 'buyer' && (route.name === 'new-listing' || route.name === 'edit-listing')) {
+    router.push('/dashboard')
+  }
+}
+
 const userInitials = computed(() => {
   const name = store.currentUser.value?.name ?? 'Guest'
   return name
@@ -165,6 +180,18 @@ function closeActiveDropdown() {
               Dashboard & Saved ({{ store.savedListings.value.length }})
             </RouterLink>
           </li>
+          <li>
+            <RouterLink to="/settings" @click="closeActiveDropdown">
+              <span class="material-symbols-outlined text-[18px]">settings</span>
+              Account Settings
+            </RouterLink>
+          </li>
+          <li>
+            <button type="button" class="font-medium" @click="handleQuickRoleSwitch">
+              <span class="material-symbols-outlined text-[18px]">swap_horiz</span>
+              {{ isProvider ? 'Switch to Buyer view' : 'Switch to Provider view' }}
+            </button>
+          </li>
           <li v-if="store.currentUser.value?.role === 'provider'">
             <RouterLink
               :to="{
@@ -179,12 +206,7 @@ function closeActiveDropdown() {
               Public Profile
             </RouterLink>
           </li>
-          <li>
-            <RouterLink to="/settings" @click="closeActiveDropdown">
-              <span class="material-symbols-outlined text-[18px]">settings</span>
-              Account Settings
-            </RouterLink>
-          </li>
+          <div class="divider my-1"></div>
           <li>
             <RouterLink to="/help" @click="closeActiveDropdown">
               <span class="material-symbols-outlined text-[18px]">shield</span>

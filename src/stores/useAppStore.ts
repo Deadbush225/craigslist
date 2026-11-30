@@ -751,6 +751,21 @@ export function useAppStore() {
     })
   }
 
+  function setCurrentUserRole(role: UserAccount['role']) {
+  const user = currentUser.value
+  if (!user || user.role === role) return
+
+  user.role = role
+  persistState() // use your store's existing persistence helper if named differently
+  showToast({
+    message:
+      role === 'provider'
+        ? 'Switched to Provider view — posting and listing tools unlocked'
+        : 'Switched to Buyer view — streamlined browsing and saved items',
+    type: 'info',
+  })
+}
+
   // Safety Reports
   function submitReport(payload: Omit<SafetyReport, 'id' | 'createdAt'>) {
     const nextId = Math.max(0, ...state.reports.map((r) => r.id)) + 1
@@ -823,6 +838,7 @@ export function useAppStore() {
     toggleBlockConversation,
     submitReport,
     resetDemoData,
+    setCurrentUserRole,
     // UI Feedback
     showToast,
     dismissToast,

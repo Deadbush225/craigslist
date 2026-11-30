@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import BaseTooltip from '../components/BaseTooltip.vue'
 import BaseSelect from '../components/BaseSelect.vue'
@@ -7,6 +7,7 @@ import EmptyState from '../components/EmptyState.vue'
 import { usePageBreadcrumbs } from '../composables/pageBreadcrumbs'
 import { metroCities } from '../data/mockData'
 import { useAppStore } from '../stores/useAppStore'
+import type { UserAccount } from '../types/models'
 
 const router = useRouter()
 const store = useAppStore()
@@ -23,6 +24,7 @@ const form = reactive({
   name: '',
   email: '',
   phone: '',
+  role: 'buyer' as UserAccount['role'],
   city: 'Quezon City',
   bio: '',
   avatar: '',
@@ -45,7 +47,6 @@ const password = reactive({
 
 const showPassword = ref(false)
 const avatarError = ref('')
-const dirty = ref(false)
 
 function loadFromCurrentUser() {
   const user = store.currentUser.value
@@ -54,6 +55,7 @@ function loadFromCurrentUser() {
   form.email = user.email
   form.phone = user.phone
   form.city = user.city
+  form.role = user.role
   form.bio = user.bio
   form.avatar = user.avatar
   form.notifications = { ...user.notifications }
@@ -61,30 +63,39 @@ function loadFromCurrentUser() {
   password.current = ''
   password.next = ''
   password.confirm = ''
-  dirty.value = false
 }
+
+watch(
+  () => store.currentUser.value?.role,
+  (nextRole) => {
+    if (nextRole) form.role = nextRole
+  },
+)
 
 loadFromCurrentUser()
 
 watch(() => store.state.currentUserId, loadFromCurrentUser)
 
-watch(
-  () => ({
-    name: form.name,
-    email: form.email,
-    phone: form.phone,
-    city: form.city,
-    bio: form.bio,
-    avatar: form.avatar,
-    notifications: { ...form.notifications },
-    privacy: { ...form.privacy },
-    nextPass: password.next,
-  }),
-  () => {
-    dirty.value = true
-  },
-  { deep: true },
-)
+const dirty = computed(() => {
+  const user = store.currentUser.value
+  if (!user) return false
+
+  return (
+    form.name.trim() !== user.name ||
+    form.email.trim() !== user.email ||
+    form.phone.trim() !== user.phone ||
+    form.city !== user.city ||
+    form.role !== user.role ||
+    form.bio.trim() !== user.bio ||
+    form.avatar !== user.avatar ||
+    form.notifications.messages !== user.notifications.messages ||
+    form.notifications.listingAlerts !== user.notifications.listingAlerts ||
+    form.notifications.safetyTips !== user.notifications.safetyTips ||
+    form.privacy.showPhone !== user.privacy.showPhone ||
+    form.privacy.showApproximateLocation !== user.privacy.showApproximateLocation ||
+    Boolean(password.current || password.next || password.confirm)
+  )
+})
 
 const validationErrors = computed(() => {
   const errs: Record<string, string> = {}
@@ -151,11 +162,13 @@ function saveChanges() {
     email: form.email.trim(),
     phone: form.phone.trim(),
     city: form.city,
+    role: form.role,
     bio: form.bio.trim(),
     avatar: form.avatar,
     notifications: { ...form.notifications },
     privacy: { ...form.privacy },
   })
+  loadFromCurrentUser()
 
   if (password.next) {
     password.current = ''
@@ -163,8 +176,6 @@ function saveChanges() {
     password.confirm = ''
     store.showToast({ message: 'Password updated for this demo session', type: 'success' })
   }
-
-  dirty.value = false
 }
 
 async function discardChanges() {
@@ -191,7 +202,6 @@ async function handleSignOut() {
     tone: 'primary',
   })
   if (confirmed) {
-    dirty.value = false
     store.logout()
     router.push('/login')
   }
@@ -225,26 +235,11 @@ onBeforeRouteLeave(async () => {
     </EmptyState>
 
     <form v-else class="space-y-6" novalidate @submit.prevent="saveChanges">
-      <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight">Account settings</h1>
-          <p class="mt-1 text-sm text-base-content/65">
-            Changes sync immediately to your public profile and browser storage.
-          </p>
-        </div>
-
-        <div class="flex items-center gap-2">
-          <Transition name="fade-scale">
-            <span v-if="dirty" class="badge badge-warning badge-soft font-semibold">Unsaved changes</span>
-          </Transition>
-          <button type="button" class="btn btn-ghost btn-sm" :disabled="!dirty" @click="discardChanges">
-            Discard
-          </button>
-          <button type="submit" class="btn btn-primary btn-sm gap-1.5" :disabled="!dirty">
-            <span class="material-symbols-outlined text-[18px]">save</span>
-            Save Changes
-          </button>
-        </div>
+      <header>
+        <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight">Account settings</h1>
+        <p class="mt-1 text-sm text-base-content/65">
+          Changes sync immediately to your public profile and browser storage.
+        </p>
       </header>
 
       <!-- Profile Section -->
@@ -402,6 +397,73 @@ onBeforeRouteLeave(async () => {
         </div>
       </section>
 
+      <!-- Account Mode / View Switcher -->
+      <section class="card bg-base-100 border border-base-300 shadow-sm">
+        <div class="card-body p-5 sm:p-7 gap-4">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 class="card-title text-lg">Account type &amp; view</h2>
+              <p class="text-xs text-base-content/60">
+                Choose how your dashboard, navigation, and posting tools are tailored. You can switch anytime.
+              </p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Account type">
+            <label
+              class="flex items-start gap-3.5 rounded-box border p-4 cursor-pointer transition-colors"
+              :class="
+                form.role === 'buyer'
+                  ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
+                  : 'border-base-300 bg-base-100 hover:border-base-content/25'
+              "
+            >
+              <input
+                v-model="form.role"
+                type="radio"
+                name="account-role"
+                value="buyer"
+                class="radio radio-primary radio-sm mt-0.5"
+              />
+              <div class="min-w-0 space-y-1">
+                <div class="flex items-center gap-1.5 font-bold text-sm">
+                  <span class="material-symbols-outlined text-[18px] text-primary">shopping_bag</span>
+                  <span>Buyer view</span>
+                </div>
+                <p class="text-xs text-base-content/65 leading-relaxed">
+                  Focused on browsing listings, saving favorites, and messaging sellers or service pros.
+                </p>
+              </div>
+            </label>
+
+            <label
+              class="flex items-start gap-3.5 rounded-box border p-4 cursor-pointer transition-colors"
+              :class="
+                form.role === 'provider'
+                  ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
+                  : 'border-base-300 bg-base-100 hover:border-base-content/25'
+              "
+            >
+              <input
+                v-model="form.role"
+                type="radio"
+                name="account-role"
+                value="provider"
+                class="radio radio-primary radio-sm mt-0.5"
+              />
+              <div class="min-w-0 space-y-1">
+                <div class="flex items-center gap-1.5 font-bold text-sm">
+                  <span class="material-symbols-outlined text-[18px] text-primary">storefront</span>
+                  <span>Provider view</span>
+                </div>
+                <p class="text-xs text-base-content/65 leading-relaxed">
+                </p>
+              </div>
+            </label>
+          </div>
+        </div>
+      </section>
+
       <!-- Password & Security -->
       <section class="card bg-base-100 border border-base-300 shadow-sm">
         <div class="card-body p-5 sm:p-7 gap-4">
@@ -458,6 +520,57 @@ onBeforeRouteLeave(async () => {
           </div>
         </div>
       </section>
+
+      <!-- Always-Visible Sticky Save Bar -->
+      <!-- Sticky Save Bar (Visible Only When Unsaved Changes Exist) -->
+      <Transition name="save-bar">
+        <div v-if="dirty" class="sticky bottom-4 z-20 pt-2">
+          <div
+            class="flex flex-wrap items-center justify-between gap-3 rounded-box border border-primary/40 bg-base-100/95 px-4 py-3 shadow-lg ring-1 ring-primary/10 backdrop-blur-md"
+          >
+            <div class="flex items-center gap-2 text-xs sm:text-sm">
+              <span class="font-medium text-base-content">You have unsaved changes</span>
+            </div>
+
+            <div class="flex items-center gap-2 ml-auto">
+              <button type="button" class="btn btn-ghost btn-sm" @click="discardChanges">
+                Discard
+              </button>
+              <button type="submit" class="btn btn-primary btn-sm gap-1.5">
+                <span class="material-symbols-outlined text-[18px]">save</span>
+                Save Changes
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
     </form>
   </div>
 </template>
+
+<style scoped>
+.save-bar-enter-active {
+  transition:
+    opacity 180ms var(--ease-out-expo, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 180ms var(--ease-out-expo, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.save-bar-leave-active {
+  transition:
+    opacity 130ms ease-out,
+    transform 130ms ease-out;
+}
+
+.save-bar-enter-from,
+.save-bar-leave-to {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .save-bar-enter-active,
+  .save-bar-leave-active {
+    transition: none;
+  }
+}
+</style>

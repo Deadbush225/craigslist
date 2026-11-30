@@ -4,9 +4,9 @@ import { useRouter } from 'vue-router'
 import BaseTooltip from '../components/BaseTooltip.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ListingCard from '../components/ListingCard.vue'
+import { usePageBreadcrumbs } from '../composables/pageBreadcrumbs'
 import { useAppStore } from '../stores/useAppStore'
 import type { Listing, ListingStatus } from '../types/models'
-import { usePageBreadcrumbs } from '../composables/pageBreadcrumbs'
 
 usePageBreadcrumbs([{ label: 'Home', to: '/' }, { label: 'Dashboard' }])
 
@@ -19,6 +19,7 @@ const statusFilter = ref<'all' | ListingStatus>('all')
 
 watch(isBuyer, (buyer) => {
   if (buyer && activeTab.value === 'listings') activeTab.value = 'saved'
+  else if (!buyer && activeTab.value === 'saved') activeTab.value = 'listings'
 })
 
 const activeMyListingsCount = computed(
@@ -28,6 +29,13 @@ const activeMyListingsCount = computed(
 const totalViews = computed(() =>
   store.myListings.value.reduce((sum, l) => sum + (l.views ?? 0), 0),
 )
+
+const statusCounts = computed(() => ({
+  all: store.myListings.value.length,
+  active: store.myListings.value.filter((l) => l.status === 'active').length,
+  paused: store.myListings.value.filter((l) => l.status === 'paused').length,
+  draft: store.myListings.value.filter((l) => l.status === 'draft').length,
+}))
 
 const filteredMyListings = computed(() => {
   if (statusFilter.value === 'all') return store.myListings.value
@@ -65,16 +73,28 @@ const stats = computed(() => [
   },
 ])
 
-function statusBadgeClass(status: ListingStatus): string {
+function statusPillStyle(status: ListingStatus): { pill: string; dot: string } {
   switch (status) {
     case 'active':
-      return 'badge-success'
+      return {
+        pill: 'bg-emerald-500/12 text-emerald-800 border-emerald-500/25',
+        dot: 'bg-emerald-600',
+      }
     case 'paused':
-      return 'badge-warning'
+      return {
+        pill: 'bg-amber-500/15 text-amber-800 border-amber-500/30',
+        dot: 'bg-amber-600',
+      }
     case 'draft':
-      return 'badge-ghost'
+      return {
+        pill: 'bg-base-200 text-base-content/75 border-base-300',
+        dot: 'bg-base-content/45',
+      }
     default:
-      return 'badge-neutral'
+      return {
+        pill: 'bg-base-200 text-base-content/70 border-base-300',
+        dot: 'bg-base-content/40',
+      }
   }
 }
 
@@ -240,111 +260,179 @@ function exportCsvReport() {
       </div>
 
       <!-- Tab 1: My Listings -->
-      <section v-if="!isBuyer && activeTab === 'listings'" class="space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex flex-wrap gap-1.5">
-            <button
-              v-for="status in (['all', 'active', 'paused', 'draft'] as const)"
-              :key="status"
-              type="button"
-              class="btn btn-xs rounded-full capitalize"
-              :class="statusFilter === status ? 'btn-primary' : 'btn-outline border-base-300 bg-base-100'"
-              @click="statusFilter = status"
-            >
-              {{ status }}
-            </button>
-          </div>
-          <span class="text-xs text-base-content/60">
-            Showing {{ filteredMyListings.length }} of {{ store.myListings.value.length }} listings
-          </span>
-        </div>
-
+      <section v-if="!isBuyer && activeTab === 'listings'">
         <EmptyState
-          v-if="filteredMyListings.length === 0"
+          v-if="store.myListings.value.length === 0"
           icon="post_add"
-          :title="statusFilter === 'all' ? 'No listings posted yet' : `No ${statusFilter} listings`"
+          title="No listings posted yet"
           description="Post your first service, item, or apartment rental and manage visibility anytime."
           action-label="Post an Ad"
           @action="router.push('/new-listing')"
         />
 
         <div v-else class="card bg-base-100 border border-base-300 shadow-sm overflow-hidden">
-          <div class="overflow-x-auto">
-            <table class="table table-zebra">
-              <thead>
-                <tr>
-                  <th>Listing</th>
-                  <th>Status</th>
-                  <th>Views</th>
-                  <th class="text-right">Price</th>
-                  <th class="text-right">Actions</th>
+          <!-- Integrated Filter Toolbar -->
+          <div
+            class="flex flex-wrap items-center justify-between gap-3 border-b border-base-200 bg-base-100 px-5 py-3.5"
+          >
+            <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter listings by status">
+              <button
+                v-for="status in (['all', 'active', 'paused', 'draft'] as const)"
+                :key="status"
+                type="button"
+                class="btn btn-xs rounded-full capitalize gap-1"
+                :class="
+                  statusFilter === status
+                    ? 'btn-primary'
+                    : 'btn-outline border-base-300 bg-base-100 text-base-content/75'
+                "
+                @click="statusFilter = status"
+              >
+                <span>{{ status }}</span>
+                <span class="opacity-70 tabular-nums">({{ statusCounts[status] }})</span>
+              </button>
+            </div>
+
+            <span class="text-xs font-medium text-base-content/60 tabular-nums">
+              Showing {{ filteredMyListings.length }} of {{ store.myListings.value.length }}
+              {{ store.myListings.value.length === 1 ? 'listing' : 'listings' }}
+            </span>
+          </div>
+
+          <!-- Filtered Empty State -->
+          <div
+            v-if="filteredMyListings.length === 0"
+            class="px-6 py-12 text-center space-y-2.5"
+          >
+            <p class="text-sm font-semibold text-base-content/80">
+              No {{ statusFilter }} listings found.
+            </p>
+            <p class="text-xs text-base-content/60">
+              Switch back to view all of your managed ads or post a new listing.
+            </p>
+            <div class="pt-1">
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs text-primary"
+                @click="statusFilter = 'all'"
+              >
+                Show all listings
+              </button>
+            </div>
+          </div>
+
+          <!-- Listings Table -->
+          <div v-else class="overflow-x-auto">
+            <table class="table w-full">
+              <thead class="bg-base-200/60 border-b border-base-200">
+                <tr class="text-[11px] font-bold uppercase tracking-wider text-base-content/60">
+                  <th class="py-3.5 pl-5 pr-4 text-left">Listing</th>
+                  <th class="w-36 px-3 py-3.5 text-center">Status</th>
+                  <th class="w-28 px-3 py-3.5 text-center">Views</th>
+                  <th class="w-36 px-3 py-3.5 text-center">Price</th>
+                  <th class="w-52 pl-3 pr-5 py-3.5 text-center">Actions</th>
                 </tr>
               </thead>
-              <TransitionGroup name="list-item" tag="tbody">
-                <tr v-for="listing in filteredMyListings" :key="listing.id">
-                  <td>
-                    <div class="flex items-center gap-3 min-w-55">
+              <TransitionGroup name="list-item" tag="tbody" class="divide-y divide-base-200">
+                <tr
+                  v-for="listing in filteredMyListings"
+                  :key="listing.id"
+                  class="hover:bg-base-200/40 transition-colors"
+                >
+                  <td class="py-3.5 pl-5 pr-4">
+                    <div class="flex items-center gap-3.5 min-w-64">
                       <img
                         :src="listing.image"
                         :alt="listing.title"
-                        class="h-12 w-12 rounded-lg object-cover shrink-0 bg-base-200"
+                        class="h-12 w-16 rounded-lg border border-base-200 object-cover shrink-0 bg-base-200"
                       />
-                      <div class="min-w-0">
+                      <div class="min-w-0 space-y-0.5">
                         <RouterLink
                           :to="{ name: 'listing-details', params: { id: String(listing.id) } }"
-                          class="font-bold hover:text-primary line-clamp-1"
+                          class="font-bold text-sm text-base-content hover:text-primary line-clamp-1 transition-colors"
                         >
                           {{ listing.title }}
                         </RouterLink>
-                        <div class="text-xs text-base-content/60">
-                          {{ listing.category }} · {{ listing.location }}
+                        <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-base-content/60">
+                          <span>{{ listing.category }} · {{ listing.location }}</span>
+                          <span
+                            v-if="listing.rating > 0"
+                            class="inline-flex items-center gap-0.5 font-medium text-base-content/75"
+                          >
+                            <span class="material-symbols-outlined material-symbols-filled text-[13px] text-warning">
+                              star
+                            </span>
+                            {{ listing.rating.toFixed(1) }}
+                          </span>
                         </div>
                       </div>
                     </div>
                   </td>
-                  <td>
-                    <span class="badge badge-sm capitalize font-semibold" :class="statusBadgeClass(listing.status)">
+
+                  <td class="px-3 py-3.5 text-center align-middle">
+                    <span
+                      class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold capitalize whitespace-nowrap"
+                      :class="statusPillStyle(listing.status).pill"
+                    >
+                      <span
+                        class="h-1.5 w-1.5 rounded-full shrink-0"
+                        :class="statusPillStyle(listing.status).dot"
+                      ></span>
                       {{ listing.status }}
                     </span>
                   </td>
-                  <td class="text-sm font-medium">{{ listing.views }}</td>
-                  <td class="text-right font-bold text-primary whitespace-nowrap">
-                    {{ listing.price }}
+
+                  <td class="px-3 py-3.5 text-center align-middle">
+                    <span class="inline-flex items-center justify-center gap-1 text-sm font-medium text-base-content/80 tabular-nums">
+                      <span class="material-symbols-outlined text-[15px] text-base-content/45">
+                        visibility
+                      </span>
+                      {{ listing.views.toLocaleString() }}
+                    </span>
                   </td>
-                  <td>
-                    <div class="flex items-center justify-end gap-1">
+
+                  <td class="px-3 py-3.5 text-center align-middle">
+                    <span class="font-bold text-sm text-primary tabular-nums whitespace-nowrap">
+                      {{ listing.price }}
+                    </span>
+                  </td>
+
+                  <td class="pl-3 pr-5 py-3.5 text-center align-middle">
+                    <div class="inline-flex items-center justify-center gap-1.5">
                       <BaseTooltip text="Edit listing details" position="top">
                         <RouterLink
                           :to="{ name: 'edit-listing', params: { id: String(listing.id) } }"
-                          class="btn btn-ghost btn-xs"
+                          class="btn btn-ghost btn-xs gap-1"
                         >
-                          <span class="material-symbols-outlined text-[17px]">edit</span>
+                          <span class="material-symbols-outlined text-[16px]">edit</span>
                           Edit
                         </RouterLink>
                       </BaseTooltip>
+
                       <BaseTooltip
                         :text="listing.status === 'active' ? 'Hide from public browse' : 'Make listing visible again'"
                         position="top"
                       >
                         <button
                           type="button"
-                          class="btn btn-ghost btn-xs"
+                          class="btn btn-ghost btn-xs gap-1"
                           @click="togglePause(listing)"
                         >
-                          <span class="material-symbols-outlined text-[17px]">
+                          <span class="material-symbols-outlined text-[16px]">
                             {{ listing.status === 'active' ? 'pause_circle' : 'play_circle' }}
                           </span>
                           {{ listing.status === 'active' ? 'Pause' : 'Publish' }}
                         </button>
                       </BaseTooltip>
+
                       <BaseTooltip text="Delete listing" position="top">
                         <button
                           type="button"
-                          class="btn btn-ghost btn-xs text-error"
+                          class="btn btn-ghost btn-xs btn-square text-error hover:bg-error/10"
                           aria-label="Delete listing"
                           @click="handleDelete(listing)"
                         >
-                          <span class="material-symbols-outlined text-[17px]">delete</span>
+                          <span class="material-symbols-outlined text-[16px]">delete</span>
                         </button>
                       </BaseTooltip>
                     </div>
