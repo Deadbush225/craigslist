@@ -11,6 +11,8 @@ import ToastContainer from './components/ToastContainer.vue'
 import { providePageBreadcrumbs } from './composables/pageBreadcrumbs'
 import { useKeyboardShortcuts } from './composables/useKeyboardShortcuts'
 import { useAppStore } from './stores/useAppStore'
+import { provideNavigationStack } from './composables/useNavigationStack'
+
 
 const route = useRoute()
 const store = useAppStore()
@@ -18,6 +20,7 @@ const drawerOpen = ref(false)
 const manualCollapsed = ref(false)
 const sidebarCollapsed = ref(false)
 providePageBreadcrumbs()
+const navStack = provideNavigationStack()
 useKeyboardShortcuts(toggleSidebar)
 
 function handleEscape() {
@@ -73,7 +76,29 @@ watch(
     <div class="drawer-content page-shell flex flex-col min-h-dvh w-full">
       <AppNavbar />
 
-      <main class="main-content min-h-[calc(100dvh-4rem)]">
+        <main class="main-content relative min-h-[calc(100dvh-4rem)]">
+        <!-- Floating Top-Left Stack Back Button -->
+        <div class="sticky top-18 z-20 h-0 overflow-visible pointer-events-none px-3 sm:px-5">
+          <Transition name="fade-scale">
+            <BaseTooltip
+              v-if="navStack.canGoBack.value && navStack.previousEntry.value"
+              :text="`Back to ${navStack.previousEntry.value.label}`"
+              position="right"
+              wrapper-class="pointer-events-auto inline-block"
+            >
+              <button
+                type="button"
+                class="btn btn-sm rounded-full border border-base-300/90 bg-base-100/90 px-3 gap-1.5 shadow-md backdrop-blur-md text-base-content hover:border-primary/40 hover:bg-base-100 hover:text-primary"
+                :aria-label="`Back to ${navStack.previousEntry.value.label}`"
+                @click="navStack.goBack()"
+              >
+                <span class="material-symbols-outlined text-[16px]">arrow_back</span>
+                <span class="text-xs font-semibold">{{ navStack.previousEntry.value.label }}</span>
+              </button>
+            </BaseTooltip>
+          </Transition>
+        </div>
+
         <RouterView v-slot="{ Component }">
           <Transition name="page" mode="out-in">
             <component :is="Component" :key="route.path" />
