@@ -255,8 +255,8 @@ function handleRegister() {
                 <BaseSelect
                   v-model="regRole"
                   :options="[
-                    { label: 'Buyer / Seeker', value: 'buyer' },
-                    { label: 'Service Provider / Seller', value: 'provider' },
+                    { label: 'Buyer', value: 'buyer' },
+                    { label: 'Service Provider', value: 'provider' },
                   ]"/>
               </fieldset>
             </div>

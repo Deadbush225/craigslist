@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import BaseTooltip from '../components/BaseTooltip.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -10,8 +10,13 @@ import type { Listing, ListingStatus } from '../types/models'
 const router = useRouter()
 const store = useAppStore()
 
-const activeTab = ref<'listings' | 'saved' | 'activity'>('listings')
+const isBuyer = computed(() => store.currentUser.value?.role === 'buyer')
+const activeTab = ref<'listings' | 'saved' | 'activity'>(isBuyer.value ? 'saved' : 'listings')
 const statusFilter = ref<'all' | ListingStatus>('all')
+
+watch(isBuyer, (buyer) => {
+  if (buyer && activeTab.value === 'listings') activeTab.value = 'saved'
+})
 
 const activeMyListingsCount = computed(
   () => store.myListings.value.filter((l) => l.status === 'active').length,
@@ -27,18 +32,22 @@ const filteredMyListings = computed(() => {
 })
 
 const stats = computed(() => [
-  {
-    label: 'Active listings',
-    value: String(activeMyListingsCount.value),
-    desc: `${store.myListings.value.length} total managed`,
-    icon: 'storefront',
-  },
-  {
-    label: 'Total listing views',
-    value: totalViews.value.toLocaleString(),
-    desc: 'Across your ads',
-    icon: 'visibility',
-  },
+  ...(!isBuyer.value
+    ? [
+        {
+          label: 'Active listings',
+          value: String(activeMyListingsCount.value),
+          desc: `${store.myListings.value.length} total managed`,
+          icon: 'storefront',
+        },
+        {
+          label: 'Total listing views',
+          value: totalViews.value.toLocaleString(),
+          desc: 'Across your ads',
+          icon: 'visibility',
+        },
+      ]
+    : []),
   {
     label: 'Unread messages',
     value: String(store.totalUnreadMessages.value),
@@ -153,7 +162,7 @@ function exportCsvReport() {
             <span class="material-symbols-outlined text-[18px]">download</span>
             Export CSV
           </button>
-          <RouterLink to="/new-listing" class="btn btn-primary btn-sm gap-1.5">
+          <RouterLink v-if="!isBuyer" to="/new-listing" class="btn btn-primary btn-sm gap-1.5">
             <span class="material-symbols-outlined text-[18px]">add</span>
             {{ store.hasSavedDraft.value ? 'Resume Draft' : 'Post an Ad' }}
           </RouterLink>
@@ -194,6 +203,7 @@ function exportCsvReport() {
       <!-- Workspace Tabs -->
       <div role="tablist" class="tabs tabs-border border-b border-base-300">
         <button
+          v-if="!isBuyer"
           type="button"
           role="tab"
           class="tab font-semibold gap-2"
@@ -226,7 +236,7 @@ function exportCsvReport() {
       </div>
 
       <!-- Tab 1: My Listings -->
-      <section v-if="activeTab === 'listings'" class="space-y-4">
+      <section v-if="!isBuyer && activeTab === 'listings'" class="space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex flex-wrap gap-1.5">
             <button

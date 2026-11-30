@@ -2,6 +2,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import BaseTooltip from '../components/BaseTooltip.vue'
+import BaseSelect from '../components/BaseSelect.vue'
 import EmptyState from '../components/EmptyState.vue'
 import { usePageBreadcrumbs } from '../composables/pageBreadcrumbs'
 import { metroCities } from '../data/mockData'

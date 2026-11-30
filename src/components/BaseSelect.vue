@@ -80,11 +80,18 @@ const selectedOption = computed(() =>
 const displayLabel = computed(() => selectedOption.value?.label ?? props.placeholder)
 const activeIcon = computed(() => selectedOption.value?.icon ?? props.icon)
 
-const sizeClass: Record<'xs' | 'sm' | 'md' | 'lg', string> = {
+const ghostSizeClass: Record<'xs' | 'sm' | 'md' | 'lg', string> = {
   xs: 'btn-xs text-xs',
   sm: 'btn-sm text-sm',
   md: 'btn-md text-sm',
   lg: 'btn-lg text-sm',
+}
+
+const borderedSizeClass: Record<'xs' | 'sm' | 'md' | 'lg', string> = {
+  xs: 'input-xs',
+  sm: 'input-sm',
+  md: 'input-md',
+  lg: 'input-lg',
 }
 
 function positionMenu() {
@@ -279,13 +286,15 @@ onBeforeUnmount(() => {
       ref="triggerRef"
       type="button"
       class="btn w-full justify-between gap-2 shadow-none"
-      :class="[
-        sizeClass[props.size],
+      :class="
         props.variant === 'ghost'
-          ? 'btn-ghost font-medium'
-          : 'bg-base-100 border font-normal text-base-content hover:bg-base-100 hover:border-base-content/30',
-        props.variant === 'bordered' && (props.error ? 'border-error' : 'border-base-300'),
-      ]"
+            ? ['btn btn-ghost font-medium shadow-none', ghostSizeClass[props.size]]
+            : [
+                'input flex items-center cursor-pointer text-left font-normal bg-base-100',
+                borderedSizeClass[props.size],
+                { 'input-error': props.error },
+            ]
+        "
       :disabled="props.disabled"
       :aria-label="props.ariaLabel"
       aria-haspopup="listbox"

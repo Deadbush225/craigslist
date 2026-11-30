@@ -271,7 +271,7 @@ onBeforeUnmount(() => {
             </RouterLink>
           </BaseTooltip>
           <BaseTooltip
-            v-if="store.isAuthenticated.value"
+            v-if="store.isAuthenticated.value && store.currentUser.value?.role !== 'buyer'"
             wrapper-tag="li"
             wrapper-class="w-full min-w-0"
             text="Post an Ad"
