@@ -179,39 +179,6 @@ const filteredListings = computed(() => {
 const activeFilterChips = computed(() => {
   const chips: Array<{ key: string; label: string; clear: () => void }> = []
 
-  if (selectedCategory.value !== 'All Categories') {
-    chips.push({
-      key: 'category',
-      label: `Category: ${selectedCategory.value}`,
-      clear: () => {
-        selectedCategory.value = 'All Categories'
-        selectedSubcategory.value = 'All'
-        selectedCredentials.value = []
-        syncBoundsToCategory()
-        updateRoute()
-      },
-    })
-  }
-  if (selectedSubcategory.value !== 'All') {
-    chips.push({
-      key: 'subcategory',
-      label: selectedSubcategory.value,
-      clear: () => {
-        selectedSubcategory.value = 'All'
-        updateRoute()
-      },
-    })
-  }
-  if (selectedLocation.value !== 'All Metro Manila') {
-    chips.push({
-      key: 'location',
-      label: `Area: ${selectedLocation.value}`,
-      clear: () => {
-        selectedLocation.value = 'All Metro Manila'
-        updateRoute()
-      },
-    })
-  }
   if (searchQuery.value.trim()) {
     chips.push({
       key: 'q',
@@ -269,6 +236,13 @@ const activeFilterChips = computed(() => {
   return chips
 })
 
+const hasActiveFilters = computed(
+  () =>
+    activeFilterChips.value.length > 0 ||
+    selectedCategory.value !== 'All Categories' ||
+    selectedSubcategory.value !== 'All' ||
+    selectedLocation.value !== 'All Metro Manila',
+)
 const breadcrumbItems = computed<BreadcrumbItem[]>(() => {
   const items: BreadcrumbItem[] = [
     { label: 'Home', to: '/' },
@@ -586,12 +560,12 @@ function setActiveView(view: 'browse' | 'inquiries') {
           <div class="flex items-center justify-between gap-2">
             <h2 class="card-title text-lg">Filters</h2>
             <button
-              v-if="activeFilterChips.length > 0"
-              type="button"
-              class="btn btn-ghost btn-xs text-primary"
-              @click="resetFilters"
+                v-if="hasActiveFilters"
+                type="button"
+                class="btn btn-ghost btn-xs text-primary"
+                @click="resetFilters"
             >
-              Reset all
+                Reset all
             </button>
           </div>
 
@@ -770,20 +744,17 @@ function setActiveView(view: 'browse' | 'inquiries') {
 
         <!-- Active Filter Chips (H1 Status + H3 Easy Undo/Clear) -->
         <div v-if="activeFilterChips.length > 0" class="flex flex-wrap items-center gap-2">
-          <button
+        <button
             v-for="chip in activeFilterChips"
             :key="chip.key"
             type="button"
             class="badge badge-outline gap-1.5 py-3 px-2.5 bg-base-100 hover:badge-error hover:text-error-content cursor-pointer transition"
             :aria-label="`Remove filter ${chip.label}`"
             @click="chip.clear"
-          >
+        >
             <span>{{ chip.label }}</span>
             <span class="material-symbols-outlined text-[14px]">close</span>
-          </button>
-          <button type="button" class="btn btn-ghost btn-xs" @click="resetFilters">
-            Clear all
-          </button>
+        </button>
         </div>
 
         <div v-if="filteredListings.length > 0" class="grid grid-cols-1 xl:grid-cols-2 gap-5">
