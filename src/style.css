@@ -4,8 +4,91 @@
   themes: light --default;
 }
 
+@font-face {
+  font-family: 'OpenDyslexic';
+  src: url('/fonts/OpenDyslexic-Regular.otf') format('opentype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'OpenDyslexic';
+  src: url('/fonts/OpenDyslexic-Bold.otf') format('opentype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'OpenDyslexic';
+  src: url('/fonts/OpenDyslexic-Italic.otf') format('opentype');
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'OpenDyslexic';
+  src: url('/fonts/OpenDyslexic-BoldItalic.otf') format('opentype');
+  font-weight: 700;
+  font-style: italic;
+  font-display: swap;
+}
+
 @theme {
   --font-sans: 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
+}
+
+html.a11y-dyslexic {
+  --font-sans: 'OpenDyslexic', 'Segoe UI', sans-serif;
+}
+
+html.a11y-dyslexic body {
+  letter-spacing: 0.015em;
+  line-height: 1.6;
+}
+
+[data-theme='high-contrast'] {
+  color-scheme: dark;
+  --color-base-100: #000000;
+  --color-base-200: #0c0c0c;
+  --color-base-300: #ffffff;
+  --color-base-content: #ffffff;
+  --color-primary: #ffff00;
+  --color-primary-content: #000000;
+  --color-secondary: #00ffff;
+  --color-secondary-content: #000000;
+  --color-accent: #ff99ff;
+  --color-accent-content: #000000;
+  --color-neutral: #1a1a1a;
+  --color-neutral-content: #ffffff;
+  --color-info: #00ffff;
+  --color-info-content: #000000;
+  --color-success: #00ff66;
+  --color-success-content: #000000;
+  --color-warning: #ffcc00;
+  --color-warning-content: #000000;
+  --color-error: #ff5555;
+  --color-error-content: #000000;
+}
+
+[data-theme='high-contrast'] .card,
+[data-theme='high-contrast'] .input,
+[data-theme='high-contrast'] .select,
+[data-theme='high-contrast'] .textarea,
+[data-theme='high-contrast'] .dropdown-content {
+  border-color: #ffffff;
+}
+
+[data-theme='high-contrast'] .btn-outline,
+[data-theme='high-contrast'] .btn-ghost {
+  border: 1px solid #ffffff;
+}
+
+[data-theme='high-contrast'] :focus-visible {
+  outline: 3px solid #ffff00;
+  outline-offset: 2px;
 }
 
 @layer base {
