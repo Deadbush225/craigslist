@@ -135,10 +135,15 @@ export type SavedFilterPreset = {
   id: string
   label: string
   category: CategoryName | 'All'
+  subcategory?: string
   location: string
+  query?: string
+  minPrice?: number | null
   maxPrice: number | null
   freeQuoteOnly: boolean
   verifiedOnly: boolean
+  credentials?: string[]
+  sortBy?: 'newest' | 'price-asc' | 'price-desc' | 'rating'
 }
 
 export type PersistedAppState = {

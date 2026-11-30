@@ -173,7 +173,11 @@ function formatScalePeso(value: number): string {
   return `₱${value.toLocaleString()}`
 }
 
-const minimumPrice = ref(actualPriceBounds.value.min)
+const minimumPrice = ref(
+  typeof route.query.minPrice === 'string' && !Number.isNaN(Number(route.query.minPrice))
+    ? Math.max(Number(route.query.minPrice), actualPriceBounds.value.min)
+    : actualPriceBounds.value.min,
+)
 const maximumPrice = ref(
   typeof route.query.maxPrice === 'string' && !Number.isNaN(Number(route.query.maxPrice))
     ? Math.min(Number(route.query.maxPrice), actualPriceBounds.value.max)
@@ -406,6 +410,9 @@ function updateRoute() {
   if (freeQuoteOnly.value) query.freeQuote = 'true'
   if (verifiedOnly.value) query.verified = 'true'
   if (sortBy.value !== 'newest') query.sort = sortBy.value
+  if (minimumPrice.value > actualPriceBounds.value.min) {
+    query.minPrice = String(minimumPrice.value)
+  }
   if (maximumPrice.value < actualPriceBounds.value.max) {
     query.maxPrice = String(maximumPrice.value)
   }
@@ -441,10 +448,15 @@ function handleSavePreset() {
   store.saveFilterPreset({
     label,
     category: selectedCategory.value === 'All Categories' ? 'All' : selectedCategory.value,
+    subcategory: selectedSubcategory.value,
     location: selectedLocation.value,
+    query: searchQuery.value.trim(),
+    minPrice: minimumPrice.value > actualPriceBounds.value.min ? minimumPrice.value : null,
     maxPrice: maximumPrice.value < actualPriceBounds.value.max ? maximumPrice.value : null,
     freeQuoteOnly: freeQuoteOnly.value,
     verifiedOnly: verifiedOnly.value,
+    credentials: [...selectedCredentials.value],
+    sortBy: sortBy.value,
   })
   presetLabelInput.value = ''
   showSavePresetInput.value = false
@@ -452,15 +464,26 @@ function handleSavePreset() {
 
 function applyPreset(preset: SavedFilterPreset) {
   selectedCategory.value = preset.category === 'All' ? 'All Categories' : preset.category
-  selectedSubcategory.value = 'All'
+  selectedSubcategory.value = preset.subcategory ?? 'All'
   selectedLocation.value = preset.location
-  searchQuery.value = ''
+  store.state.selectedCity = preset.location
+  searchQuery.value = preset.query ?? ''
   freeQuoteOnly.value = preset.freeQuoteOnly
   verifiedOnly.value = preset.verifiedOnly
-  selectedCredentials.value = []
+  selectedCredentials.value = [...(preset.credentials ?? [])]
+  sortBy.value = preset.sortBy ?? 'newest'
   syncBoundsToCategory()
+  if (preset.minPrice !== null && preset.minPrice !== undefined) {
+    minimumPrice.value = Math.min(
+      Math.max(preset.minPrice, actualPriceBounds.value.min),
+      actualPriceBounds.value.max,
+    )
+  }
   if (preset.maxPrice !== null) {
-    maximumPrice.value = Math.min(preset.maxPrice, actualPriceBounds.value.max)
+    maximumPrice.value = Math.max(
+      Math.min(preset.maxPrice, actualPriceBounds.value.max),
+      minimumPrice.value,
+    )
   }
   updateRoute()
   store.showToast({ message: `Applied "${preset.label}"`, type: 'success' })
@@ -506,6 +529,9 @@ watch(
     if (categoryChanged) {
       minimumPrice.value = actualPriceBounds.value.min
       maximumPrice.value = actualPriceBounds.value.max
+    }
+    if (typeof query.minPrice === 'string' && !Number.isNaN(Number(query.minPrice))) {
+      minimumPrice.value = Math.max(Number(query.minPrice), actualPriceBounds.value.min)
     }
     if (typeof query.maxPrice === 'string' && !Number.isNaN(Number(query.maxPrice))) {
       maximumPrice.value = Math.min(Number(query.maxPrice), actualPriceBounds.value.max)
@@ -849,7 +875,7 @@ function setActiveView(view: 'browse' | 'inquiries') {
           </fieldset>
 
           <!-- Save Current Filter Preset (H7) -->
-          <div class="border-t border-base-200 pt-3">
+          <div class="border-t border-base-200 pt-3 space-y-3">
             <BaseTooltip
               v-if="!showSavePresetInput"
               text="Save current filters for quick reuse"
@@ -882,33 +908,37 @@ function setActiveView(view: 'browse' | 'inquiries') {
                   Cancel
                 </button>
               </div>
-              <div v-if="store.state.savedFilterPresets.length" class="space-y-1.5 border-t border-base-200 pt-3">
-                <p class="text-xs font-semibold text-base-content/65">Saved presets</p>
-                <div
-                  v-for="preset in store.state.savedFilterPresets"
-                  :key="preset.id"
-                  class="flex items-center gap-1"
+            </form>
+
+            <div
+              v-if="store.state.savedFilterPresets.length"
+              class="space-y-1.5 border-t border-base-200 pt-3"
+            >
+              <p class="text-xs font-semibold text-base-content/65">Saved presets</p>
+              <div
+                v-for="preset in store.state.savedFilterPresets"
+                :key="preset.id"
+                class="flex items-center gap-1"
+              >
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-xs min-w-0 flex-1 justify-start truncate"
+                  @click="applyPreset(preset)"
                 >
+                  {{ preset.label }}
+                </button>
+                <BaseTooltip text="Delete saved preset" position="left">
                   <button
                     type="button"
-                    class="btn btn-ghost btn-xs min-w-0 flex-1 justify-start truncate"
-                    @click="applyPreset(preset)"
+                    class="btn btn-ghost btn-xs btn-circle"
+                    :aria-label="`Delete saved preset ${preset.label}`"
+                    @click="store.deleteFilterPreset(preset.id)"
                   >
-                    {{ preset.label }}
+                    <span class="material-symbols-outlined text-[14px]">close</span>
                   </button>
-                  <BaseTooltip text="Delete saved preset" position="left">
-                    <button
-                      type="button"
-                      class="btn btn-ghost btn-xs btn-circle"
-                      :aria-label="`Delete saved preset ${preset.label}`"
-                      @click="store.deleteFilterPreset(preset.id)"
-                    >
-                      <span class="material-symbols-outlined text-[14px]">close</span>
-                    </button>
-                  </BaseTooltip>
-                </div>
+                </BaseTooltip>
               </div>
-            </form>
+            </div>
           </div>
         </div>
       </aside>
