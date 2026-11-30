@@ -71,14 +71,10 @@ function handleMessage() {
 
 <template>
   <article
-    class="card group bg-base-100 border border-base-300/70 shadow-sm transition-transform duration-200 hover:-translate-y-1 hover:shadow-md flex flex-col"
+    class="card relative group bg-base-100 border border-base-300/70 shadow-sm transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-primary/35 flex flex-col"
   >
     <figure class="relative h-52 bg-base-200">
-      <RouterLink
-        :to="{ name: 'listing-details', params: { id: String(listing.id) } }"
-        class="block h-full w-full overflow-hidden rounded-t-box"
-        :aria-label="`View details for ${listing.title}`"
-      >
+      <div class="h-full w-full overflow-hidden rounded-t-box">
         <img
           :src="listing.image"
           :alt="listing.title"
@@ -86,7 +82,7 @@ function handleMessage() {
           class="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
           @error="handleImageError"
         />
-      </RouterLink>
+      </div>
 
       <div class="absolute left-3 top-3 flex flex-wrap items-center gap-1.5 pointer-events-none">
         <span class="badge badge-neutral badge-sm font-semibold shadow-sm">{{ listing.badge }}</span>
@@ -102,7 +98,7 @@ function handleMessage() {
       <BaseTooltip
         :text="isSaved ? 'Remove from favorites' : 'Save to favorites'"
         position="bottom"
-        wrapper-class="absolute right-3 top-3"
+        wrapper-class="absolute right-3 top-3 z-20"
       >
         <button
           type="button"
@@ -131,19 +127,24 @@ function handleMessage() {
         </span>
       </div>
 
-      <h3 class="card-title text-base leading-snug line-clamp-2">
+      <h3 class="card-title text-base leading-snug">
         <RouterLink
           :to="{ name: 'listing-details', params: { id: String(listing.id) } }"
-          class="hover:text-primary transition-colors"
+          class="group-hover:text-primary transition-colors after:absolute after:inset-0 after:z-10 after:rounded-box after:content-['']"
         >
-          {{ listing.title }}
+          <span class="line-clamp-2">{{ listing.title }}</span>
         </RouterLink>
       </h3>
 
       <p class="text-sm text-base-content/70 line-clamp-2">{{ listing.description }}</p>
 
       <div class="flex flex-wrap items-center gap-2 pt-1 text-xs">
-        <BaseTooltip v-if="listing.verified" text="Identity and credentials verified" position="top">
+        <BaseTooltip
+          v-if="listing.verified"
+          text="Identity and credentials verified"
+          position="top"
+          wrapper-class="relative z-20"
+        >
           <span class="inline-flex items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 font-semibold text-success">
             <span class="material-symbols-outlined text-[14px] material-symbols-filled">verified</span>
             Verified
@@ -169,7 +170,7 @@ function handleMessage() {
 
         <div class="flex items-center gap-2">
           <div class="text-base font-extrabold text-primary">{{ listing.price }}</div>
-          <BaseTooltip text="Start a conversation" position="left">
+          <BaseTooltip text="Start a conversation" position="left" wrapper-class="relative z-20">
             <button
               type="button"
               class="btn btn-primary btn-sm btn-circle"

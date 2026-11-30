@@ -603,7 +603,7 @@ function setActiveView(view: 'browse' | 'inquiries') {
     </form>
 
     <section v-if="activeView === 'inquiries'" class="card bg-base-100 border border-base-300 shadow-sm">
-      <div class="card-body p-5 sm:p-6 gap-4">
+      <div class="card-body p-5 sm:p-6 gap-2">
         <div>
           <h2 class="card-title">My service inquiries</h2>
           <p class="text-sm text-base-content/65">
@@ -703,12 +703,12 @@ function setActiveView(view: 'browse' | 'inquiries') {
     <!-- Main Layout: Sidebar Filters + Results -->
     <div v-if="activeView === 'browse'" class="grid grid-cols-1 lg:grid-cols-[18.5rem_minmax(0,1fr)] gap-6">
       <Transition name="collapse-panel">
-      <aside
+        <aside
         v-show="mobileFiltersOpen"
-        class="card bg-base-100 border border-base-300 shadow-sm h-fit lg:sticky lg:top-20 lg:!block"
+        class="card bg-base-100 border border-base-300 shadow-sm h-fit lg:sticky lg:top-20 lg:!flex lg:flex-col lg:max-h-[calc(100dvh-6.5rem)]"
       >
-        <div class="card-body p-5 gap-4">
-          <div class="flex items-center justify-between gap-2">
+        <div class="card-body p-5 gap-3.5 flex flex-col min-h-0 flex-auto">
+          <div class="flex items-center justify-between gap-2 shrink-0">
             <h2 class="card-title text-lg">Filters</h2>
             <BaseTooltip v-if="hasActiveFilters" text="Reset all active filters" shortcut="R" position="left">
               <button
@@ -722,7 +722,7 @@ function setActiveView(view: 'browse' | 'inquiries') {
           </div>
 
           <!-- Dual-Range Price Slider -->
-          <fieldset class="fieldset">
+          <fieldset class="fieldset shrink-0">
             <legend class="fieldset-legend text-xs uppercase tracking-wide text-base-content/65">
               Price range (PHP)
             </legend>
@@ -843,7 +843,7 @@ function setActiveView(view: 'browse' | 'inquiries') {
           </fieldset>
 
           <!-- Trust & Availability -->
-          <fieldset class="fieldset">
+          <fieldset class="fieldset shrink-0">
             <legend class="fieldset-legend text-xs uppercase tracking-wide text-base-content/65">
               Trust & availability
             </legend>
@@ -865,16 +865,24 @@ function setActiveView(view: 'browse' | 'inquiries') {
             </label>
           </fieldset>
 
-          <!-- Credentials -->
-          <fieldset v-if="credentialOptions.length > 0" class="fieldset">
-            <legend class="fieldset-legend text-xs uppercase tracking-wide text-base-content/65">
+          <!-- Credentials (Flexible height so Saved Presets stays in view) -->
+          <div
+            v-if="credentialOptions.length > 0"
+            role="group"
+            aria-labelledby="credentials-filter-heading"
+            class="flex flex-col min-h-0 shrink"
+          >
+            <p
+              id="credentials-filter-heading"
+              class="fieldset-legend text-xs uppercase tracking-wide text-base-content/65 shrink-0 pb-1"
+            >
               Credentials
-            </legend>
-            <div class="flex flex-col max-h-70 overflow-y-auto space-y-1 pr-1">
+            </p>
+            <div class="flex flex-col min-h-0 flex-auto max-h-60 lg:max-h-none overflow-y-auto space-y-1 pr-1">
               <label
                 v-for="credential in credentialOptions"
                 :key="credential"
-                class="label cursor-pointer justify-start gap-3 py-1"
+                class="label cursor-pointer justify-start gap-3 py-1 shrink-0"
               >
                 <input
                   v-model="selectedCredentials"
@@ -885,10 +893,10 @@ function setActiveView(view: 'browse' | 'inquiries') {
                 <span class="text-sm">{{ credential }}</span>
               </label>
             </div>
-          </fieldset>
+          </div>
 
-          <!-- Save Current Filter Preset (H7) -->
-          <div class="border-t border-base-200 pt-3 space-y-3">
+          <!-- Save Current Filter Preset (Pinned in view at bottom of sidebar) -->
+          <div class="border-t border-base-200 pt-3 space-y-3 shrink-0">
             <BaseTooltip
               v-if="!showSavePresetInput"
               text="Save current filters for quick reuse"
@@ -928,28 +936,30 @@ function setActiveView(view: 'browse' | 'inquiries') {
               class="space-y-1.5 border-t border-base-200 pt-3"
             >
               <p class="text-xs font-semibold text-base-content/65">Saved presets</p>
-              <div
-                v-for="preset in store.state.savedFilterPresets"
-                :key="preset.id"
-                class="flex items-center gap-1"
-              >
-                <button
-                  type="button"
-                  class="btn btn-ghost btn-xs min-w-0 flex-1 justify-start truncate"
-                  @click="applyPreset(preset)"
+              <div class="max-h-32 overflow-y-auto space-y-1 pr-0.5">
+                <div
+                  v-for="preset in store.state.savedFilterPresets"
+                  :key="preset.id"
+                  class="flex items-center gap-1"
                 >
-                  {{ preset.label }}
-                </button>
-                <BaseTooltip text="Delete saved preset" position="left">
                   <button
                     type="button"
-                    class="btn btn-ghost btn-xs btn-circle"
-                    :aria-label="`Delete saved preset ${preset.label}`"
-                    @click="store.deleteFilterPreset(preset.id)"
+                    class="btn btn-ghost btn-xs min-w-0 flex-1 justify-start truncate"
+                    @click="applyPreset(preset)"
                   >
-                    <span class="material-symbols-outlined text-[14px]">close</span>
+                    {{ preset.label }}
                   </button>
-                </BaseTooltip>
+                  <BaseTooltip text="Delete saved preset" position="left">
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-xs btn-circle"
+                      :aria-label="`Delete saved preset ${preset.label}`"
+                      @click="store.deleteFilterPreset(preset.id)"
+                    >
+                      <span class="material-symbols-outlined text-[14px]">close</span>
+                    </button>
+                  </BaseTooltip>
+                </div>
               </div>
             </div>
           </div>
