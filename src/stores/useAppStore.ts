@@ -428,6 +428,7 @@ export function useAppStore() {
         if (updates.name) provider.name = updates.name
         if (updates.city) provider.city = updates.city
         if (updates.bio !== undefined) provider.bio = updates.bio
+        if (updates.avatar) provider.image = updates.avatar
       }
     }
 
