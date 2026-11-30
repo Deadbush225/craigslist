@@ -91,10 +91,10 @@ function handleRegister() {
 </script>
 
 <template>
-  <div class="page-container max-w-4xl">
+  <div class="page-container h-full max-w-4xl align-center justify-center">
     <div class="mx-auto flex flex-col lg:flex-row gap-6 items-start justify-center">
       <!-- Main Auth Card -->
-      <section class="card w-full  bg-base-100 border border-base-300 shadow-sm">
+      <section class="card w-full bg-base-100 border border-base-300 shadow-sm">
         <div class="card-body p-6 sm:p-8 gap-5">
           <div class="flex items-start gap-3">
             <div class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
