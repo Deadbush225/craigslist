@@ -140,11 +140,17 @@ export type SavedFilterPreset = {
   verifiedOnly: boolean
 }
 
+export type AccessibilityPreferences = {
+  highContrast: boolean
+  dyslexicFont: boolean
+}
+
 export type PersistedAppState = {
   version: number
   currentUserId: number | null
   users: UserAccount[]
   selectedCity: string
+  accessibility: AccessibilityPreferences
   listings: Listing[]
   providers: Provider[]
   conversations: Conversation[]

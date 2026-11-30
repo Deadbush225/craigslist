@@ -79,7 +79,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="drawer lg:drawer-open min-h-screen bg-base-200" data-theme="light">
+  <div
+    class="drawer lg:drawer-open min-h-screen bg-base-200"
+    :data-theme="store.state.accessibility.highContrast ? 'high-contrast' : 'light'"
+  >
     <input
       id="app-drawer"
       v-model="drawerOpen"
