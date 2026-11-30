@@ -73,9 +73,16 @@ const detailLabels = computed(() => {
 })
 
 const breadcrumbItems = computed<BreadcrumbItem[]>(() => {
-  if (!listing.value) return [{ label: 'Home', to: '/' }, { label: 'Listing not found' }]
+  if (!listing.value) {
+    return [
+      { label: 'Home', to: '/' },
+      { label: 'Browse', to: '/services' },
+      { label: 'Listing not found' },
+    ]
+  }
   return [
     { label: 'Home', to: '/' },
+    { label: 'Browse', to: '/services' },
     {
       label: listing.value.category,
       to: { path: '/services', query: { category: listing.value.category } },

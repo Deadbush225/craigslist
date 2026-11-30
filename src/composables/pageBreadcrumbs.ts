@@ -43,11 +43,11 @@ export function usePageBreadcrumbs(items: MaybeRefOrGetter<BreadcrumbItem[]>) {
   )
 
   onBeforeUnmount(() => {
-    window.requestAnimationFrame(() => {
+    window.setTimeout(() => {
       if (context.owner.value === owner) {
         context.items.value = []
         context.owner.value = null
       }
-    })
+    }, 220)
   })
 }

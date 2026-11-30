@@ -215,6 +215,7 @@ const checklist = computed(() => [
 const completedChecklistCount = computed(() => checklist.value.filter((c) => c.done).length)
 
 const breadcrumbItems = computed<BreadcrumbItem[]>(() => [
+  { label: 'Home', to: '/' },
   { label: 'Dashboard', to: '/dashboard' },
   { label: isEditMode.value ? 'Edit Listing' : 'Post an Ad' },
 ])

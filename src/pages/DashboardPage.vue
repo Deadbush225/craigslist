@@ -6,6 +6,9 @@ import EmptyState from '../components/EmptyState.vue'
 import ListingCard from '../components/ListingCard.vue'
 import { useAppStore } from '../stores/useAppStore'
 import type { Listing, ListingStatus } from '../types/models'
+import { usePageBreadcrumbs } from '../composables/pageBreadcrumbs'
+
+usePageBreadcrumbs([{ label: 'Home', to: '/' }, { label: 'Dashboard' }])
 
 const router = useRouter()
 const store = useAppStore()

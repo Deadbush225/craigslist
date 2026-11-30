@@ -63,7 +63,7 @@ function closeActiveDropdown() {
       </RouterLink>
       <Breadcrumbs
         :items="breadcrumbItems"
-        class="min-w-0 flex-1 overflow-x-auto"
+        class="min-w-0 flex-1 overflow-hidden"
       />
     </div>
 

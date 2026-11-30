@@ -11,7 +11,11 @@ import { useAppStore } from '../stores/useAppStore'
 const router = useRouter()
 const store = useAppStore()
 
-usePageBreadcrumbs([{ label: 'Dashboard', to: '/dashboard' }, { label: 'Account Settings' }])
+usePageBreadcrumbs([
+  { label: 'Home', to: '/' },
+  { label: 'Dashboard', to: '/dashboard' },
+  { label: 'Account Settings' },
+])
 
 const selectableCities = computed(() => metroCities.filter((c) => c !== 'All Metro Manila'))
 
