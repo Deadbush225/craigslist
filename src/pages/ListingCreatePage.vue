@@ -2,6 +2,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import type { BreadcrumbItem } from '../components/Breadcrumbs.vue'
+import BaseTooltip from '../components/BaseTooltip.vue'
 import EmptyState from '../components/EmptyState.vue'
 import { usePageBreadcrumbs } from '../composables/pageBreadcrumbs'
 import { categories, categorySubcategories, metroCities } from '../data/mockData'
@@ -126,6 +127,10 @@ function hydrateForm() {
 }
 
 hydrateForm()
+
+if (!isEditMode.value && store.hasSavedDraft.value && store.state.listingDraft.savedAt) {
+  store.showToast({ message: 'Draft restored', type: 'info' })
+}
 
 watch(() => props.id, hydrateForm)
 
@@ -337,7 +342,7 @@ async function handleDiscardDraft() {
     store.clearListingDraft()
     hydrateForm()
     Object.keys(touched).forEach((k) => delete touched[k])
-    store.showToast({ message: 'Draft cleared', type: 'info' })
+    store.showToast({ message: 'Draft discarded', type: 'info' })
   }
 }
 
@@ -407,12 +412,14 @@ onBeforeRouteLeave(async () => {
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <span class="badge badge-soft badge-primary gap-1.5 py-3 px-3 font-semibold">
-            <span class="material-symbols-outlined text-[16px]">
-              {{ isEditMode ? 'edit_note' : 'cloud_done' }}
+          <BaseTooltip text="Saved automatically in browser storage" position="bottom">
+            <span class="badge badge-soft badge-primary gap-1.5 py-3 px-3 font-semibold">
+              <span class="material-symbols-outlined text-[16px]">
+                {{ isEditMode ? 'edit_note' : 'cloud_done' }}
+              </span>
+              {{ draftSavedLabel }}
             </span>
-            {{ draftSavedLabel }}
-          </span>
+          </BaseTooltip>
           <button
             v-if="isEditMode || store.hasSavedDraft.value"
             type="button"

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
+import BaseTooltip from './BaseTooltip.vue'
 import type { Listing } from '../types/models'
 import { useAppStore } from '../stores/useAppStore'
 
@@ -70,12 +71,12 @@ function handleMessage() {
 
 <template>
   <article
-    class="card bg-base-100 border border-base-300/70 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md flex flex-col overflow-hidden"
+    class="card bg-base-100 border border-base-300/70 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md flex flex-col"
   >
-    <figure class="relative h-52 bg-base-200 overflow-hidden">
+    <figure class="relative h-52 bg-base-200">
       <RouterLink
         :to="{ name: 'listing-details', params: { id: String(listing.id) } }"
-        class="block h-full w-full"
+        class="block h-full w-full overflow-hidden rounded-t-box"
         :aria-label="`View details for ${listing.title}`"
       >
         <img
@@ -98,21 +99,27 @@ function handleMessage() {
         </span>
       </div>
 
-      <button
-        type="button"
-        class="btn btn-circle btn-sm absolute right-3 top-3 bg-base-100/90 hover:bg-base-100 border-0 shadow-sm"
-        :class="isSaved ? 'text-error' : 'text-base-content/70'"
-        :aria-label="isSaved ? `Remove ${listing.title} from saved` : `Save ${listing.title}`"
-        :aria-pressed="isSaved"
-        @click="handleToggleSave"
+      <BaseTooltip
+        :text="isSaved ? 'Remove from favorites' : 'Save to favorites'"
+        position="bottom"
+        wrapper-class="absolute right-3 top-3"
       >
-        <span
-          class="material-symbols-outlined text-[20px]"
-          :class="{ 'material-symbols-filled': isSaved }"
+        <button
+          type="button"
+          class="btn btn-circle btn-sm bg-base-100/90 hover:bg-base-100 border-0 shadow-sm"
+          :class="isSaved ? 'text-error' : 'text-base-content/70'"
+          :aria-label="isSaved ? `Remove ${listing.title} from saved` : `Save ${listing.title}`"
+          :aria-pressed="isSaved"
+          @click="handleToggleSave"
         >
-          favorite
-        </span>
-      </button>
+          <span
+            class="material-symbols-outlined text-[20px]"
+            :class="{ 'material-symbols-filled': isSaved }"
+          >
+            favorite
+          </span>
+        </button>
+      </BaseTooltip>
     </figure>
 
     <div class="card-body flex-1 gap-2.5 p-4">
@@ -136,13 +143,12 @@ function handleMessage() {
       <p class="text-sm text-base-content/70 line-clamp-2">{{ listing.description }}</p>
 
       <div class="flex flex-wrap items-center gap-2 pt-1 text-xs">
-        <span
-          v-if="listing.verified"
-          class="inline-flex items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 font-semibold text-success"
-        >
-          <span class="material-symbols-outlined text-[14px] material-symbols-filled">verified</span>
-          Verified
-        </span>
+        <BaseTooltip v-if="listing.verified" text="Identity and credentials verified" position="top">
+          <span class="inline-flex items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 font-semibold text-success">
+            <span class="material-symbols-outlined text-[14px] material-symbols-filled">verified</span>
+            Verified
+          </span>
+        </BaseTooltip>
         <span
           v-if="listing.freeQuote"
           class="inline-flex items-center gap-1 rounded-full bg-base-200 px-2 py-0.5 font-medium text-base-content/75"
@@ -163,19 +169,20 @@ function handleMessage() {
 
         <div class="flex items-center gap-2">
           <div class="text-base font-extrabold text-primary">{{ listing.price }}</div>
-          <button
-            type="button"
-            class="btn btn-primary btn-sm btn-circle"
-            :aria-label="
-              listing.category === 'Jobs'
-                ? `Message recruiter about ${listing.title}`
-                : `Message seller about ${listing.title}`
-            "
-            title="Start a conversation"
-            @click="handleMessage"
-          >
-            <span class="material-symbols-outlined text-[18px]">chat</span>
-          </button>
+          <BaseTooltip text="Start a conversation" position="left">
+            <button
+              type="button"
+              class="btn btn-primary btn-sm btn-circle"
+              :aria-label="
+                listing.category === 'Jobs'
+                  ? `Message recruiter about ${listing.title}`
+                  : `Message seller about ${listing.title}`
+              "
+              @click="handleMessage"
+            >
+              <span class="material-symbols-outlined text-[18px]">chat</span>
+            </button>
+          </BaseTooltip>
         </div>
       </div>
     </div>

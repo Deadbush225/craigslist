@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
+import BaseTooltip from '../components/BaseTooltip.vue'
 import EmptyState from '../components/EmptyState.vue'
 import { usePageBreadcrumbs } from '../composables/pageBreadcrumbs'
 import { metroCities } from '../data/mockData'
@@ -324,27 +325,33 @@ onBeforeRouteLeave(async () => {
           <div class="card-body p-5 sm:p-6 gap-2">
             <h2 class="card-title text-lg">Notifications</h2>
             <div class="divide-y divide-base-200">
-              <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
-                <span>
-                  <strong class="text-sm">Direct messages</strong>
-                  <small class="block text-xs text-base-content/60">Alerts when buyers or providers reply</small>
-                </span>
-                <input v-model="form.notifications.messages" type="checkbox" class="toggle toggle-primary toggle-sm" />
-              </label>
-              <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
-                <span>
-                  <strong class="text-sm">Listing activity</strong>
-                  <small class="block text-xs text-base-content/60">Saves, views, and expiration reminders</small>
-                </span>
-                <input v-model="form.notifications.listingAlerts" type="checkbox" class="toggle toggle-primary toggle-sm" />
-              </label>
-              <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
-                <span>
-                  <strong class="text-sm">Safety reminders</strong>
-                  <small class="block text-xs text-base-content/60">Show anti-scam tips inside new chats</small>
-                </span>
-                <input v-model="form.notifications.safetyTips" type="checkbox" class="toggle toggle-primary toggle-sm" />
-              </label>
+              <BaseTooltip text="Controls alerts when messages arrive" position="left" wrapper-class="w-full">
+                <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
+                  <span>
+                    <strong class="text-sm">Direct messages</strong>
+                    <small class="block text-xs text-base-content/60">Alerts when buyers or providers reply</small>
+                  </span>
+                  <input v-model="form.notifications.messages" type="checkbox" class="toggle toggle-primary toggle-sm" />
+                </label>
+              </BaseTooltip>
+              <BaseTooltip text="Controls notifications about listing activity" position="left" wrapper-class="w-full">
+                <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
+                  <span>
+                    <strong class="text-sm">Listing activity</strong>
+                    <small class="block text-xs text-base-content/60">Saves, views, and expiration reminders</small>
+                  </span>
+                  <input v-model="form.notifications.listingAlerts" type="checkbox" class="toggle toggle-primary toggle-sm" />
+                </label>
+              </BaseTooltip>
+              <BaseTooltip text="Controls safety reminders inside new chats" position="left" wrapper-class="w-full">
+                <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
+                  <span>
+                    <strong class="text-sm">Safety reminders</strong>
+                    <small class="block text-xs text-base-content/60">Show anti-scam tips inside new chats</small>
+                  </span>
+                  <input v-model="form.notifications.safetyTips" type="checkbox" class="toggle toggle-primary toggle-sm" />
+                </label>
+              </BaseTooltip>
             </div>
           </div>
         </div>
@@ -353,24 +360,28 @@ onBeforeRouteLeave(async () => {
           <div class="card-body p-5 sm:p-6 gap-2">
             <h2 class="card-title text-lg">Privacy & contact safety</h2>
             <div class="divide-y divide-base-200">
-              <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
-                <span>
-                  <strong class="text-sm">Show mobile number publicly</strong>
-                  <small class="block text-xs text-base-content/60">Off by default to reduce spam calls</small>
-                </span>
-                <input v-model="form.privacy.showPhone" type="checkbox" class="toggle toggle-primary toggle-sm" />
-              </label>
-              <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
-                <span>
-                  <strong class="text-sm">Show approximate city only</strong>
-                  <small class="block text-xs text-base-content/60">Hides your exact street until meetup</small>
-                </span>
-                <input
-                  v-model="form.privacy.showApproximateLocation"
-                  type="checkbox"
-                  class="toggle toggle-primary toggle-sm"
-                />
-              </label>
+              <BaseTooltip text="Makes your phone number visible on your profile" position="left" wrapper-class="w-full">
+                <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
+                  <span>
+                    <strong class="text-sm">Show mobile number publicly</strong>
+                    <small class="block text-xs text-base-content/60">Off by default to reduce spam calls</small>
+                  </span>
+                  <input v-model="form.privacy.showPhone" type="checkbox" class="toggle toggle-primary toggle-sm" />
+                </label>
+              </BaseTooltip>
+              <BaseTooltip text="Shows your city instead of your exact street address" position="left" wrapper-class="w-full">
+                <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
+                  <span>
+                    <strong class="text-sm">Show approximate city only</strong>
+                    <small class="block text-xs text-base-content/60">Hides your exact street until meetup</small>
+                  </span>
+                  <input
+                    v-model="form.privacy.showApproximateLocation"
+                    type="checkbox"
+                    class="toggle toggle-primary toggle-sm"
+                  />
+                </label>
+              </BaseTooltip>
             </div>
           </div>
         </div>
@@ -381,7 +392,7 @@ onBeforeRouteLeave(async () => {
         <div class="card-body p-5 sm:p-7 gap-4">
           <div>
             <h2 class="card-title text-lg">Password & session</h2>
-            <p class="text-xs text-base-content/60">Optional — leave blank to keep your current password.</p>
+            <p class="text-xs text-base-content/60">Leave thisblank to keep your current password.</p>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">

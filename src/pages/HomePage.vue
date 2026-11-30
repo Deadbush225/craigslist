@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import BaseTooltip from '../components/BaseTooltip.vue'
 import { useRouter } from 'vue-router'
 import ListingCard from '../components/ListingCard.vue'
 import { categories } from '../data/mockData'
@@ -120,7 +121,7 @@ function runPopularQuery(item: (typeof popularQueries)[number]) {
             <CityDropdown align="start" size="lg" full-width aria-label="Filter by city" />
             </div>
 
-          <label class="input input-bordered input-lg flex flex-1 items-center gap-2.5 bg-base-100 shadow-xs">
+          <div class="input input-bordered input-lg flex flex-1 items-center gap-2.5 bg-base-100 shadow-xs">
             <span class="material-symbols-outlined text-base-content/50 text-[20px]">search</span>
             <input
               v-model="homeSearch"
@@ -128,8 +129,19 @@ function runPopularQuery(item: (typeof popularQueries)[number]) {
               class="grow text-sm sm:text-base"
               placeholder="Search electricians, studio apartments, furniture, cargo bikes..."
               aria-label="Search listings"
+              data-shortcut-search
             />
-          </label>
+            <BaseTooltip v-if="homeSearch" text="Clear search" shortcut="Esc" position="bottom">
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs btn-circle"
+                aria-label="Clear search"
+                @click="homeSearch = ''"
+              >
+                <span class="material-symbols-outlined text-[16px]">close</span>
+              </button>
+            </BaseTooltip>
+          </div>
 
           <button type="submit" class="btn btn-primary btn-lg px-8 shadow-sm">
             Find Listings

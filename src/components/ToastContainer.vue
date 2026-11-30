@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BaseTooltip from './BaseTooltip.vue'
 import { useAppStore } from '../stores/useAppStore'
 import type { ToastType } from '../types/models'
 
@@ -38,7 +39,7 @@ function triggerAction(id: number, fn?: () => void) {
 
 <template>
   <div
-    class="toast toast-end toast-bottom z-50 max-w-sm w-full px-4 sm:px-0"
+    class="toast toast-end toast-bottom z-50 max-w-sm w-full px-4 sm:px-0 bottom-20 sm:bottom-6"
     role="status"
     aria-live="polite"
   >
@@ -60,14 +61,16 @@ function triggerAction(id: number, fn?: () => void) {
         {{ toast.actionLabel }}
       </button>
 
-      <button
-        type="button"
-        class="btn btn-ghost btn-xs btn-circle"
-        aria-label="Dismiss notification"
-        @click="store.dismissToast(toast.id)"
-      >
-        <span class="material-symbols-outlined text-[16px]">close</span>
-      </button>
+      <BaseTooltip text="Dismiss notification" position="left">
+        <button
+          type="button"
+          class="btn btn-ghost btn-xs btn-circle"
+          aria-label="Dismiss notification"
+          @click="store.dismissToast(toast.id)"
+        >
+          <span class="material-symbols-outlined text-[16px]">close</span>
+        </button>
+      </BaseTooltip>
     </div>
   </div>
 </template>

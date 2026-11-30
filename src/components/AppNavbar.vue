@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, inject, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import BaseTooltip from './BaseTooltip.vue'
 import BrandLogo from './BrandLogo.vue'
 import Breadcrumbs from './Breadcrumbs.vue'
 import { pageBreadcrumbsKey } from '../composables/pageBreadcrumbs'
@@ -14,8 +15,6 @@ const pageBreadcrumbs = inject(pageBreadcrumbsKey)
 const breadcrumbItems = computed(() => pageBreadcrumbs?.items.value ?? [])
 
 const searchQuery = ref(typeof route.query.q === 'string' ? route.query.q : '')
-const searchFocused = ref(false)
-const searchInputRef = ref<HTMLInputElement | null>(null)
 
 watch(
   () => route.query.q,
@@ -46,25 +45,6 @@ function closeActiveDropdown() {
   }
 }
 
-function handleGlobalKeydown(e: KeyboardEvent) {
-  const target = e.target as HTMLElement | null
-  const isTyping =
-    target?.tagName === 'INPUT' ||
-    target?.tagName === 'TEXTAREA' ||
-    target?.tagName === 'SELECT' ||
-    target?.isContentEditable
-
-  if (e.key === '/' && !isTyping) {
-    e.preventDefault()
-    searchInputRef.value?.focus()
-  } else if (e.key === 'Escape' && searchFocused.value) {
-    searchFocused.value = false
-    searchInputRef.value?.blur()
-  }
-}
-
-onMounted(() => window.addEventListener('keydown', handleGlobalKeydown))
-onBeforeUnmount(() => window.removeEventListener('keydown', handleGlobalKeydown))
 </script>
 
 <template>
@@ -104,57 +84,61 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleGlobalKeydown)
       </RouterLink> -->
 
       <!-- Authenticated members see messages; guests use the login action -->
-      <RouterLink
-        v-if="store.isAuthenticated.value"
-        to="/messaging"
-        class="btn btn-ghost btn-circle btn-sm indicator"
-        aria-label="Messages"
-      >
-        <span
-          v-if="store.totalUnreadMessages.value > 0"
-          class="indicator-item badge badge-primary badge-xs font-bold"
+      <BaseTooltip v-if="store.isAuthenticated.value" text="Messages" position="bottom">
+        <RouterLink
+          to="/messaging"
+          class="btn btn-ghost btn-circle btn-sm indicator"
+          aria-label="Messages"
         >
-          {{ store.totalUnreadMessages.value }}
-        </span>
-        <span class="material-symbols-outlined text-[22px]">chat_bubble_outline</span>
-      </RouterLink>
-      <RouterLink
-        v-else
-        to="/login"
-        class="btn btn-ghost btn-sm gap-1.5 font-semibold"
-      >
-        <span class="material-symbols-outlined text-[18px]">login</span>
-        <span class="hidden sm:inline">Log in / Sign up</span>
-        <span class="sm:hidden">Log in</span>
-      </RouterLink>
+          <span
+            v-if="store.totalUnreadMessages.value > 0"
+            class="indicator-item badge badge-primary badge-xs font-bold"
+          >
+            {{ store.totalUnreadMessages.value }}
+          </span>
+          <span class="material-symbols-outlined text-[22px]">chat_bubble_outline</span>
+        </RouterLink>
+      </BaseTooltip>
+      <BaseTooltip v-else text="Log in or create an account" position="bottom">
+        <RouterLink
+          to="/login"
+          class="btn btn-ghost btn-sm gap-1.5 font-semibold"
+        >
+          <span class="material-symbols-outlined text-[18px]">login</span>
+          <span class="hidden sm:inline">Log in / Sign up</span>
+          <span class="sm:hidden">Log in</span>
+        </RouterLink>
+      </BaseTooltip>
 
       <!-- Account & Demo Persona Menu (H7) -->
       <div v-if="store.isAuthenticated.value" class="dropdown dropdown-end">
-        <button
-          type="button"
-          tabindex="0"
-          class="btn btn-ghost btn-sm gap-2 px-1.5 rounded-full"
-          aria-label="Open account menu"
-        >
-          <div class="avatar">
-            <div class="w-8 rounded-full ring ring-base-300 ring-offset-1 overflow-hidden">
-              <img
-                v-if="store.currentUser.value?.avatar"
-                :src="store.currentUser.value.avatar"
-                :alt="store.currentUser.value.name"
-              />
-              <span
-                v-else
-                class="grid h-full w-full place-items-center bg-primary text-xs font-bold text-primary-content"
-              >
-                {{ userInitials }}
-              </span>
+        <BaseTooltip text="Open profile and account menu" position="bottom">
+          <button
+            type="button"
+            tabindex="0"
+            class="btn btn-ghost btn-sm gap-2 px-1.5 rounded-full"
+            aria-label="Open account menu"
+          >
+            <div class="avatar">
+              <div class="w-8 rounded-full ring ring-base-300 ring-offset-1 overflow-hidden">
+                <img
+                  v-if="store.currentUser.value?.avatar"
+                  :src="store.currentUser.value.avatar"
+                  :alt="store.currentUser.value.name"
+                />
+                <span
+                  v-else
+                  class="grid h-full w-full place-items-center bg-primary text-xs font-bold text-primary-content"
+                >
+                  {{ userInitials }}
+                </span>
+              </div>
             </div>
-          </div>
-          <span class="hidden xl:inline max-w-27.5 truncate text-sm font-semibold">
-            {{ store.currentUser.value?.name ?? 'Guest' }}
-          </span>
-        </button>
+            <span class="hidden xl:inline max-w-27.5 truncate text-sm font-semibold">
+              {{ store.currentUser.value?.name ?? 'Guest' }}
+            </span>
+          </button>
+        </BaseTooltip>
 
         <ul
           tabindex="0"

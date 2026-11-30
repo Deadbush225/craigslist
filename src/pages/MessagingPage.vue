@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import BaseTooltip from '../components/BaseTooltip.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ReportModal from '../components/ReportModal.vue'
 import SafetyNotice from '../components/SafetyNotice.vue'
@@ -263,6 +264,7 @@ function ensureRouteConversation() {
       ],
     }
     store.state.conversations.unshift(created)
+    store.showToast({ message: 'Conversation started', type: 'success' })
     router.replace({ path: '/messaging', query: { conversation: String(created.id) } })
   }
 }
@@ -381,6 +383,7 @@ onBeforeUnmount(cancelAutomatedReply)
               class="grow"
               placeholder="Search chats or listings..."
               aria-label="Search conversations"
+              data-shortcut-search
             />
           </label>
 
@@ -479,10 +482,15 @@ onBeforeUnmount(cancelAutomatedReply)
                 </span>
               </div>
               <div class="flex items-center gap-1.5 text-xs text-base-content/60">
-                <span
-                  v-if="selectedConversation.online && !selectedConversation.blocked"
-                  class="status status-success"
-                ></span>
+                <BaseTooltip
+                  :text="selectedConversation.online && !selectedConversation.blocked ? 'Active now' : 'Offline'"
+                  position="right"
+                >
+                  <span
+                    class="status"
+                    :class="selectedConversation.online && !selectedConversation.blocked ? 'status-success' : 'status-neutral'"
+                  ></span>
+                </BaseTooltip>
                 <span>
                   {{
                     selectedConversation.online && !selectedConversation.blocked
@@ -503,25 +511,32 @@ onBeforeUnmount(cancelAutomatedReply)
               <span class="material-symbols-outlined text-[16px]">person</span>
               Profile
             </RouterLink>
-            <button
-              type="button"
-              class="btn btn-ghost btn-xs gap-1"
-              :class="selectedConversation.blocked ? 'text-primary' : 'text-base-content/70'"
-              @click="handleToggleBlock"
+            <BaseTooltip
+              :text="selectedConversation.blocked ? 'Unblock this user' : 'Block this user'"
+              position="bottom"
             >
-              <span class="material-symbols-outlined text-[16px]">
-                {{ selectedConversation.blocked ? 'lock_open' : 'block' }}
-              </span>
-              {{ selectedConversation.blocked ? 'Unblock' : 'Block' }}
-            </button>
-            <button
-              type="button"
-              class="btn btn-ghost btn-xs text-error gap-1"
-              @click="reportOpen = true"
-            >
-              <span class="material-symbols-outlined text-[16px]">flag</span>
-              Report
-            </button>
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs gap-1"
+                :class="selectedConversation.blocked ? 'text-primary' : 'text-base-content/70'"
+                @click="handleToggleBlock"
+              >
+                <span class="material-symbols-outlined text-[16px]">
+                  {{ selectedConversation.blocked ? 'lock_open' : 'block' }}
+                </span>
+                {{ selectedConversation.blocked ? 'Unblock' : 'Block' }}
+              </button>
+            </BaseTooltip>
+            <BaseTooltip text="Report this user" position="bottom">
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs text-error gap-1"
+                @click="reportOpen = true"
+              >
+                <span class="material-symbols-outlined text-[16px]">flag</span>
+                Report
+              </button>
+            </BaseTooltip>
           </div>
         </div>
 
@@ -702,9 +717,11 @@ onBeforeUnmount(cancelAutomatedReply)
           <p class="text-sm text-base-content/70">
             You blocked messages with <strong>{{ selectedConversation.name }}</strong>.
           </p>
-          <button type="button" class="btn btn-outline btn-xs" @click="handleToggleBlock">
-            Unblock conversation
-          </button>
+          <BaseTooltip text="Unblock this user" position="top">
+            <button type="button" class="btn btn-outline btn-xs" @click="handleToggleBlock">
+              Unblock conversation
+            </button>
+          </BaseTooltip>
         </div>
 
         <div v-else class="border-t border-base-300 bg-base-100 p-4 space-y-2.5">
@@ -718,15 +735,20 @@ onBeforeUnmount(cancelAutomatedReply)
 
           <!-- Quick Reply Chips (H7) -->
           <div class="flex flex-wrap gap-1.5">
-            <button
+            <BaseTooltip
               v-for="reply in quickReplies"
               :key="reply"
-              type="button"
-              class="btn btn-xs btn-ghost border border-base-300 rounded-full font-normal text-xs"
-              @click="useQuickReply(reply)"
+              :text="`Use quick reply: ${reply}`"
+              position="top"
             >
-              {{ reply }}
-            </button>
+              <button
+                type="button"
+                class="btn btn-xs btn-ghost border border-base-300 rounded-full font-normal text-xs"
+                @click="useQuickReply(reply)"
+              >
+                {{ reply }}
+              </button>
+            </BaseTooltip>
           </div>
 
           <!-- Input Row -->
@@ -739,10 +761,12 @@ onBeforeUnmount(cancelAutomatedReply)
               placeholder="Write a message..."
               aria-label="Message input"
             />
-            <button type="submit" class="btn btn-primary join-item gap-1" :disabled="!draft.trim()">
-              <span class="material-symbols-outlined text-[18px]">send</span>
-              Send
-            </button>
+            <BaseTooltip text="Send message" shortcut="Enter" position="top" wrapper-class="contents">
+              <button type="submit" class="btn btn-primary join-item gap-1" :disabled="!draft.trim()">
+                <span class="material-symbols-outlined text-[18px]">send</span>
+                Send
+              </button>
+            </BaseTooltip>
           </form>
         </div>
       </section>

@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { BreadcrumbItem } from '../components/Breadcrumbs.vue'
+import BaseTooltip from '../components/BaseTooltip.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ListingCard from '../components/ListingCard.vue'
 import ReportModal from '../components/ReportModal.vue'
@@ -102,6 +103,15 @@ function moveGallery(step: number) {
   activeImage.value = (activeImage.value + step + gallery.value.length) % gallery.value.length
 }
 
+function handleGalleryShortcut(event: Event) {
+  const step = (event as CustomEvent<{ step: number }>).detail.step
+  moveGallery(step)
+}
+
+function handleSaveShortcut() {
+  if (listing.value) store.toggleSaveListing(listing.value.id)
+}
+
 function handleMessageSeller() {
   if (!listing.value) return
   const conv = store.openOrCreateConversationForListing(listing.value.id)
@@ -124,20 +134,15 @@ async function shareListing() {
         text: listing.value.description,
         url,
       })
+      store.showToast({ message: 'Listing shared', type: 'success' })
     } else {
       await navigator.clipboard.writeText(url)
       store.showToast({ message: 'Listing link copied to clipboard', type: 'success' })
     }
-  } catch {
-    // Ignore user-cancelled share sheets
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') return
+    store.showToast({ message: 'Unable to share listing link', type: 'error' })
   }
-}
-
-function handleKeydown(e: KeyboardEvent) {
-  const target = e.target as HTMLElement | null
-  if (target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA') return
-  if (e.key === 'ArrowLeft') moveGallery(-1)
-  if (e.key === 'ArrowRight') moveGallery(1)
 }
 
 watch(
@@ -151,8 +156,14 @@ watch(
   { immediate: true },
 )
 
-onMounted(() => window.addEventListener('keydown', handleKeydown))
-onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown))
+onMounted(() => {
+  window.addEventListener('app:gallery-step', handleGalleryShortcut)
+  window.addEventListener('app:listing-save', handleSaveShortcut)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('app:gallery-step', handleGalleryShortcut)
+  window.removeEventListener('app:listing-save', handleSaveShortcut)
+})
 </script>
 
 <template>
@@ -189,33 +200,37 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown))
       <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.55fr)_minmax(290px,0.45fr)] gap-6">
         <div class="space-y-6 min-w-0">
           <!-- Photo Carousel & Header Card -->
-          <section class="card bg-base-100 border border-base-300 shadow-sm overflow-hidden">
-            <figure class="relative h-80 sm:h-100 bg-base-200">
-              <img :src="currentPhoto" :alt="listing.title" class="h-full w-full object-cover" />
+          <section class="card bg-base-100 border border-base-300 shadow-sm">
+            <figure class="relative h-80 sm:h-100 bg-base-200 overflow-visible">
+              <img :src="currentPhoto" :alt="listing.title" class="h-full w-full object-cover rounded-t-box" />
 
               <div
                 v-if="gallery.length > 1"
                 class="absolute inset-x-4 bottom-4 flex items-center justify-between"
               >
-                <button
-                  type="button"
-                  class="btn btn-circle btn-sm bg-base-100/90 border-0 shadow"
-                  aria-label="Previous photo"
-                  @click="moveGallery(-1)"
-                >
-                  <span class="material-symbols-outlined">chevron_left</span>
-                </button>
+                <BaseTooltip text="Previous photo" shortcut="←" position="right">
+                  <button
+                    type="button"
+                    class="btn btn-circle btn-sm bg-base-100/90 border-0 shadow"
+                    aria-label="Previous photo"
+                    @click="moveGallery(-1)"
+                  >
+                    <span class="material-symbols-outlined">chevron_left</span>
+                  </button>
+                </BaseTooltip>
                 <span class="badge bg-base-100/95 font-semibold shadow-sm">
                   {{ activeImage + 1 }} / {{ gallery.length }}
                 </span>
-                <button
-                  type="button"
-                  class="btn btn-circle btn-sm bg-base-100/90 border-0 shadow"
-                  aria-label="Next photo"
-                  @click="moveGallery(1)"
-                >
-                  <span class="material-symbols-outlined">chevron_right</span>
-                </button>
+                <BaseTooltip text="Next photo" shortcut="→" position="left">
+                  <button
+                    type="button"
+                    class="btn btn-circle btn-sm bg-base-100/90 border-0 shadow"
+                    aria-label="Next photo"
+                    @click="moveGallery(1)"
+                  >
+                    <span class="material-symbols-outlined">chevron_right</span>
+                  </button>
+                </BaseTooltip>
               </div>
             </figure>
 
@@ -355,21 +370,28 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown))
                     {{ listing.category === 'Jobs' ? 'Message Recruiter' : 'Message Provider Now' }}
                 </button>
 
-                <button
-                    type="button"
-                    class="btn btn-outline w-full gap-2"
-                    :class="isSaved ? 'btn-error btn-soft' : ''"
-                    :aria-pressed="isSaved"
-                    @click="store.toggleSaveListing(listing.id)"
+                <BaseTooltip
+                  :text="isSaved ? 'Remove from favorites' : 'Save listing'"
+                  shortcut="S"
+                  position="left"
+                  wrapper-class="w-full"
                 >
-                    <span
-                    class="material-symbols-outlined text-[20px]"
-                    :class="{ 'material-symbols-filled': isSaved }"
-                    >
-                    favorite
-                    </span>
-                    {{ isSaved ? 'Saved to Favorites' : 'Save Listing' }}
-                </button>
+                  <button
+                      type="button"
+                      class="btn btn-outline w-full gap-2"
+                      :class="isSaved ? 'btn-error btn-soft' : ''"
+                      :aria-pressed="isSaved"
+                      @click="store.toggleSaveListing(listing.id)"
+                  >
+                      <span
+                      class="material-symbols-outlined text-[20px]"
+                      :class="{ 'material-symbols-filled': isSaved }"
+                      >
+                      favorite
+                      </span>
+                      {{ isSaved ? 'Saved to Favorites' : 'Save Listing' }}
+                  </button>
+                </BaseTooltip>
 
                 <RouterLink
                     v-if="isOwner"
@@ -380,10 +402,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown))
                     Edit Your Listing
                 </RouterLink>
 
-                <button type="button" class="btn btn-ghost btn-sm w-full gap-1.5" @click="shareListing">
-                    <span class="material-symbols-outlined text-[18px]">share</span>
-                    Share Listing
-                </button>
+                <BaseTooltip text="Copy listing link to clipboard" position="left" wrapper-class="w-full">
+                  <button type="button" class="btn btn-ghost btn-sm w-full gap-1.5" @click="shareListing">
+                      <span class="material-symbols-outlined text-[18px]">share</span>
+                      Share Listing
+                  </button>
+                </BaseTooltip>
 
                 <!-- Provider Card -->
                 <template v-if="provider">
@@ -400,13 +424,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown))
                         class="font-bold hover:text-primary inline-flex items-center gap-1"
                         >
                         <span class="truncate">{{ provider.name }}</span>
-                        <span
-                            v-if="provider.verified"
-                            class="material-symbols-outlined material-symbols-filled text-[16px] text-success"
-                            title="Verified provider"
-                        >
-                            verified
-                        </span>
+                        <BaseTooltip v-if="provider.verified" text="Verified provider account" position="left">
+                            <span class="material-symbols-outlined material-symbols-filled text-[16px] text-success">
+                                verified
+                            </span>
+                        </BaseTooltip>
                         </RouterLink>
                         <p class="text-xs text-base-content/65">{{ provider.role }} · {{ provider.city }}</p>
                         <p class="mt-0.5 flex items-center gap-1 text-xs">
@@ -432,14 +454,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown))
                 </template>
 
                 <div class="divider my-1"></div>
-                <button
-                    type="button"
-                    class="btn btn-ghost btn-xs text-error justify-start gap-1.5"
-                    @click="reportOpen = true"
-                >
-                    <span class="material-symbols-outlined text-[16px]">flag</span>
-                    Report suspicious or inaccurate listing
-                </button>
+                <BaseTooltip text="Report suspicious or inaccurate listing" position="left" wrapper-class="w-full">
+                  <button
+                      type="button"
+                      class="btn btn-ghost btn-xs text-error justify-start gap-1.5 w-full"
+                      @click="reportOpen = true"
+                  >
+                      <span class="material-symbols-outlined text-[16px]">flag</span>
+                      Report suspicious or inaccurate listing
+                  </button>
+                </BaseTooltip>
                 </div>
             </section>
             

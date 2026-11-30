@@ -128,6 +128,7 @@ const state = reactive<PersistedAppState>(loadStateFromStorage())
 // Transient UI feedback state (not persisted to localStorage)
 const toasts = ref<ToastItem[]>([])
 let nextToastId = 1
+const toastTimers = new Map<number, number>()
 
 const confirmState = reactive<{
   open: boolean
@@ -179,6 +180,15 @@ function showToast(options: {
   onAction?: () => void
   duration?: number
 }) {
+  const duration = options.duration ?? (options.onAction ? 5500 : 3500)
+  const duplicate = toasts.value.find((toast) => toast.message === options.message)
+  if (duplicate) {
+    duplicate.type = options.type ?? 'info'
+    duplicate.actionLabel = options.actionLabel
+    duplicate.onAction = options.onAction
+    scheduleToastDismiss(duplicate.id, duration)
+    return
+  }
   const id = nextToastId++
   toasts.value.push({
     id,
@@ -187,14 +197,25 @@ function showToast(options: {
     actionLabel: options.actionLabel,
     onAction: options.onAction,
   })
+  if (toasts.value.length > 4) dismissToast(toasts.value[0]!.id)
 
-  const duration = options.duration ?? (options.onAction ? 5500 : 3500)
-  if (typeof window !== 'undefined') {
-    window.setTimeout(() => dismissToast(id), duration)
-  }
+  scheduleToastDismiss(id, duration)
+}
+
+function scheduleToastDismiss(id: number, duration: number) {
+  if (typeof window === 'undefined') return
+  const existingTimer = toastTimers.get(id)
+  if (existingTimer !== undefined) window.clearTimeout(existingTimer)
+  const timer = window.setTimeout(() => dismissToast(id), duration)
+  toastTimers.set(id, timer)
 }
 
 function dismissToast(id: number) {
+  const timer = toastTimers.get(id)
+  if (timer !== undefined && typeof window !== 'undefined') {
+    window.clearTimeout(timer)
+    toastTimers.delete(id)
+  }
   toasts.value = toasts.value.filter((t) => t.id !== id)
 }
 
@@ -307,12 +328,12 @@ export function useAppStore() {
   function switchDemoUser(userId: number | null) {
     state.currentUserId = userId
     if (userId === null) {
-      showToast({ message: 'Switched to Guest browsing mode', type: 'info' })
+      showToast({ message: 'Signed out', type: 'info' })
       return
     }
     const target = state.users.find((u) => u.id === userId)
     if (target) {
-      showToast({ message: `Signed in as ${target.name} (${target.role})`, type: 'success' })
+      showToast({ message: `Signed in as ${target.name}`, type: 'success' })
     }
   }
 
@@ -329,7 +350,7 @@ export function useAppStore() {
       return { ok: false, error: 'The password is incorrect. Please try again.' }
     }
     state.currentUserId = match.id
-    showToast({ message: `Welcome back, ${match.name}`, type: 'success' })
+    showToast({ message: `Signed in as ${match.name}`, type: 'success' })
     return { ok: true }
   }
 
@@ -386,13 +407,13 @@ export function useAppStore() {
 
     state.users.push(newUser)
     state.currentUserId = newUser.id
-    showToast({ message: `Account created for ${newUser.name}`, type: 'success' })
+    showToast({ message: `Signed in as ${newUser.name}`, type: 'success' })
     return { ok: true }
   }
 
   function logout() {
     state.currentUserId = null
-    showToast({ message: 'You have been signed out', type: 'info' })
+    showToast({ message: 'Signed out', type: 'info' })
   }
 
   function updateCurrentUser(updates: Partial<UserAccount>) {
@@ -422,7 +443,7 @@ export function useAppStore() {
     if (idx >= 0) {
       state.savedListingIds.splice(idx, 1)
       showToast({
-        message: `Removed "${listing.title}" from Saved`,
+        message: 'Removed from favorites',
         type: 'info',
         actionLabel: 'Undo',
         onAction: () => {
@@ -433,7 +454,7 @@ export function useAppStore() {
       })
     } else {
       state.savedListingIds.unshift(listingId)
-      showToast({ message: `Saved "${listing.title}"`, type: 'success' })
+      showToast({ message: 'Saved to favorites', type: 'success' })
     }
   }
 
@@ -469,11 +490,12 @@ export function useAppStore() {
       ...preset,
       id: `preset-${Date.now()}`,
     })
-    showToast({ message: `Saved search preset "${preset.label}"`, type: 'success' })
+    showToast({ message: `Saved preset "${preset.label}"`, type: 'success' })
   }
 
   function deleteFilterPreset(id: string) {
     state.savedFilterPresets = state.savedFilterPresets.filter((p) => p.id !== id)
+    showToast({ message: 'Removed filter preset', type: 'info' })
   }
 
   // Listings CRUD + Drafts + Undo
@@ -532,8 +554,8 @@ export function useAppStore() {
     showToast({
       message:
         created.status === 'draft'
-          ? `Saved "${created.title}" as a draft`
-          : `Published "${created.title}"`,
+          ? 'Draft saved'
+          : 'Listing published and now live',
       type: 'success',
     })
     return created
@@ -572,7 +594,7 @@ export function useAppStore() {
     target.credentials = updates.credentials
     target.updatedAt = new Date().toISOString()
 
-    showToast({ message: `Updated "${target.title}"`, type: 'success' })
+    showToast({ message: 'Listing updated', type: 'success' })
     return target
   }
 
@@ -583,8 +605,8 @@ export function useAppStore() {
     target.status = status
     target.updatedAt = new Date().toISOString()
     showToast({
-      message: `Listing marked as ${status}`,
-      type: 'info',
+      message: status === 'paused' ? 'Listing paused and hidden from browse' : 'Listing is now active',
+      type: status === 'paused' ? 'warning' : 'success',
       actionLabel: 'Undo',
       onAction: () => {
         target.status = previous
@@ -597,15 +619,19 @@ export function useAppStore() {
     if (idx < 0) return
 
     const removed = deepClone(state.listings[idx]!)
+    const wasSaved = state.savedListingIds.includes(id)
     state.listings.splice(idx, 1)
     state.savedListingIds = state.savedListingIds.filter((savedId) => savedId !== id)
 
     showToast({
-      message: `Deleted "${removed.title}"`,
+      message: 'Listing deleted',
       type: 'warning',
       actionLabel: 'Undo',
       onAction: () => {
         state.listings.splice(idx, 0, removed)
+        if (wasSaved && !state.savedListingIds.includes(id)) {
+          state.savedListingIds.unshift(id)
+        }
         showToast({ message: `Restored "${removed.title}"`, type: 'success' })
       },
     })
@@ -661,6 +687,7 @@ export function useAppStore() {
     }
 
     state.conversations.unshift(created)
+    showToast({ message: 'Conversation started', type: 'success' })
     return created
   }
 
@@ -701,6 +728,7 @@ export function useAppStore() {
 
     // Move updated conversation to top
     state.conversations = [conv, ...state.conversations.filter((c) => c.id !== conv.id)]
+    showToast({ message: 'Message sent', type: 'success' })
   }
 
   function markConversationRead(conversationId: number) {
@@ -713,7 +741,7 @@ export function useAppStore() {
     if (!conv) return
     conv.blocked = !conv.blocked
     showToast({
-      message: conv.blocked ? `Blocked messages from ${conv.name}` : `Unblocked ${conv.name}`,
+      message: conv.blocked ? 'User blocked' : 'User unblocked',
       type: conv.blocked ? 'warning' : 'info',
       actionLabel: 'Undo',
       onAction: () => {
@@ -731,7 +759,7 @@ export function useAppStore() {
       createdAt: new Date().toISOString(),
     })
     showToast({
-      message: 'Report submitted. Thank you for helping keep the community safe.',
+      message: 'Report submitted. Thank you for keeping the community safe.',
       type: 'success',
     })
   }
@@ -746,7 +774,7 @@ export function useAppStore() {
     Object.assign(state, fresh)
     suppressPersist = false
     flushStateToStorage()
-    showToast({ message: 'Demo data restored to default state', type: 'info' })
+    showToast({ message: 'Demo data restored to defaults', type: 'success' })
   }
 
   return {

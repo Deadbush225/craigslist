@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useAppStore } from '../stores/useAppStore'
 
 const props = defineProps<{
@@ -26,6 +26,13 @@ const reasons = [
 const selectedReason = ref(reasons[0]!)
 const details = ref('')
 const error = ref('')
+
+function handleEscape() {
+  if (props.open) emit('close')
+}
+
+onMounted(() => window.addEventListener('app:escape', handleEscape))
+onBeforeUnmount(() => window.removeEventListener('app:escape', handleEscape))
 
 watch(
   () => props.open,

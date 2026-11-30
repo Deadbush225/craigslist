@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import BaseTooltip from '../components/BaseTooltip.vue'
 import EmptyState from '../components/EmptyState.vue'
 import { usePageBreadcrumbs } from '../composables/pageBreadcrumbs'
 
@@ -102,11 +103,16 @@ const redFlags = [
 
 const shortcuts = [
   { key: '/', action: 'Focus search' },
-  { key: 'Esc', action: 'Close suggestions or modals' },
+  { key: 'Esc', action: 'Close overlays and clear input focus' },
   { key: '← / →', action: 'Cycle listing photos' },
-  { key: 'Enter', action: 'Submit search or open item' },
-  { key: 'Tab', action: 'Move to next interactive element' },
-  { key: 'Shift + Tab', action: 'Move to previous element' },
+  { key: 'Enter', action: 'Submit forms or activate focused links and buttons' },
+  { key: '?', action: 'Open this keyboard shortcuts guide' },
+  { key: '[', action: 'Collapse or expand the sidebar' },
+  { key: 'N', action: 'Start a new listing' },
+  { key: 'S', action: 'Save or remove the current listing' },
+  { key: 'R', action: 'Reset active listing filters' },
+  { key: 'Tab', action: 'Move to the next interactive element' },
+  { key: 'Shift + Tab', action: 'Move to the previous interactive element' },
 ]
 
 const isAllSelected = computed(() => selectedTopics.value.length === 0)
@@ -192,7 +198,7 @@ function resetFilters() {
       </div>
 
       <form class="space-y-2 max-w-xl" @submit.prevent="scrollToFaqs">
-        <label class="input input-bordered flex items-center gap-2 bg-base-100 w-full">
+        <div class="input input-bordered flex items-center gap-2 bg-base-100 w-full">
           <span class="material-symbols-outlined text-base-content/50 text-[20px]">search</span>
           <input
             v-model="searchQuery"
@@ -200,17 +206,19 @@ function resetFilters() {
             class="grow"
             placeholder="Search help articles (e.g., scams, drafts, privacy, editing)..."
             aria-label="Search help articles"
+            data-shortcut-search
           />
-          <button
-            v-if="searchQuery"
-            type="button"
-            class="btn btn-ghost btn-xs btn-circle"
-            aria-label="Clear search"
-            @click="searchQuery = ''"
-          >
-            <span class="material-symbols-outlined text-[16px]">close</span>
-          </button>
-        </label>
+          <BaseTooltip v-if="searchQuery" text="Clear search" shortcut="Esc" position="bottom">
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs btn-circle"
+              aria-label="Clear search"
+              @click="searchQuery = ''"
+            >
+              <span class="material-symbols-outlined text-[16px]">close</span>
+            </button>
+          </BaseTooltip>
+        </div>
 
         <!-- Immediate search feedback so users know filtering is active -->
         <div v-if="searchQuery.trim()" class="flex items-center gap-2 text-xs text-base-content/70 px-1">
@@ -345,7 +353,7 @@ function resetFilters() {
     </section>
 
     <!-- 2-Column Keyboard Shortcuts -->
-    <section class="space-y-4 scroll-mt-24">
+    <section id="keyboard-shortcuts" class="space-y-4 scroll-mt-24">
       <div class="space-y-1">
         <h2 class="text-lg sm:text-xl font-bold tracking-tight flex items-center gap-2">
           <span class="material-symbols-outlined text-primary text-[20px]">keyboard</span>

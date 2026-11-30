@@ -15,6 +15,11 @@ const warningsHidden = ref(readSessionHidden())
 </script>
 
 <script setup lang="ts">
+import BaseTooltip from './BaseTooltip.vue'
+import { useAppStore } from '../stores/useAppStore'
+
+const store = useAppStore()
+
 withDefaults(
   defineProps<{
     compact?: boolean
@@ -36,6 +41,7 @@ function hideWarningsForSession() {
   } catch {
     // Ignore storage errors in restricted environments
   }
+  store.showToast({ message: 'Safety warnings hidden for this session', type: 'info' })
 }
 </script>
 
@@ -67,14 +73,16 @@ function hideWarningsForSession() {
         >
           Safety tips
         </RouterLink>
-        <button
-          type="button"
-          class="btn btn-ghost btn-xs text-base-content/65 hover:text-base-content gap-1"
-          @click="hideWarningsForSession"
-        >
-          <span class="material-symbols-outlined text-[14px]">visibility_off</span>
-          {{ compact ? 'Hide for this session' : 'Hide all warnings for this session' }}
-        </button>
+        <BaseTooltip text="Hides safety notices until this tab is closed" position="bottom">
+          <button
+            type="button"
+            class="btn btn-ghost btn-xs text-base-content/65 hover:text-base-content gap-1"
+            @click="hideWarningsForSession"
+          >
+            <span class="material-symbols-outlined text-[14px]">visibility_off</span>
+            {{ compact ? 'Hide for this session' : 'Hide all warnings for this session' }}
+          </button>
+        </BaseTooltip>
       </div>
     </div>
   </div>

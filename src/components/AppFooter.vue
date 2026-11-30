@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BaseTooltip from './BaseTooltip.vue'
 import BrandLogo from './BrandLogo.vue'
 import { useAppStore } from '../stores/useAppStore'
 
@@ -31,14 +32,16 @@ async function handleResetDemo() {
             pricing, direct messaging, and built-in meetup safety guidance.
           </p>
           <div class="flex flex-wrap items-center gap-3 pt-1">
-            <button
-              type="button"
-              class="btn btn-ghost btn-xs text-warning hover:bg-neutral-focus gap-1"
-              @click="handleResetDemo"
-            >
-              <span class="material-symbols-outlined text-[16px]">restart_alt</span>
-              Reset Demo Data
-            </button>
+            <BaseTooltip text="Restore demo listings, messages, and settings" position="top">
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs text-warning hover:bg-neutral-focus gap-1"
+                @click="handleResetDemo"
+              >
+                <span class="material-symbols-outlined text-[16px]">restart_alt</span>
+                Reset Demo Data
+              </button>
+            </BaseTooltip>
           </div>
         </div>
 

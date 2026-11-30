@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useRoute, useRouter } from 'vue-router'
+import BaseTooltip from './BaseTooltip.vue'
 import { metroCities } from '../data/mockData'
 import { useAppStore } from '../stores/useAppStore'
 
@@ -61,24 +62,30 @@ function handleCitySelect(city: string) {
       { 'w-full': props.fullWidth },
     ]"
   >
-    <button
-      type="button"
-      tabindex="0"
-      class="btn btn-ghost font-medium"
-      :class="[
-        sizeClass[props.size],
-        props.fullWidth ? 'w-full justify-between px-3.5 font-semibold' : 'gap-1',
-      ]"
-      :aria-label="props.ariaLabel"
+    <BaseTooltip
+      text="Change current location"
+      position="bottom"
+      :wrapper-class="props.fullWidth ? 'w-full' : ''"
     >
-      <span class="flex items-center gap-1.5 min-w-0">
-        <span class="material-symbols-outlined text-[18px] text-primary shrink-0">location_on</span>
-        <span class="truncate" :class="{ 'max-w-27.5': !props.fullWidth }">
-          {{ store.state.selectedCity }}
+      <button
+        type="button"
+        tabindex="0"
+        class="btn btn-ghost font-medium"
+        :class="[
+          sizeClass[props.size],
+          props.fullWidth ? 'w-full justify-between px-3.5 font-semibold' : 'gap-1',
+        ]"
+        :aria-label="props.ariaLabel"
+      >
+        <span class="flex items-center gap-1.5 min-w-0">
+          <span class="material-symbols-outlined text-[18px] text-primary shrink-0">location_on</span>
+          <span class="truncate" :class="{ 'max-w-27.5': !props.fullWidth }">
+            {{ store.state.selectedCity }}
+          </span>
         </span>
-      </span>
-      <span class="material-symbols-outlined text-[16px] shrink-0">expand_more</span>
-    </button>
+        <span class="material-symbols-outlined text-[16px] shrink-0">expand_more</span>
+      </button>
+    </BaseTooltip>
 
     <ul
       tabindex="0"

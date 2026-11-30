@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import BaseTooltip from '../components/BaseTooltip.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ListingCard from '../components/ListingCard.vue'
 import { useAppStore } from '../stores/useAppStore'
@@ -298,33 +299,40 @@ function exportCsvReport() {
                   </td>
                   <td>
                     <div class="flex items-center justify-end gap-1">
-                      <RouterLink
-                        :to="{ name: 'edit-listing', params: { id: String(listing.id) } }"
-                        class="btn btn-ghost btn-xs"
-                        title="Edit listing"
+                      <BaseTooltip text="Edit listing details" position="top">
+                        <RouterLink
+                          :to="{ name: 'edit-listing', params: { id: String(listing.id) } }"
+                          class="btn btn-ghost btn-xs"
+                        >
+                          <span class="material-symbols-outlined text-[17px]">edit</span>
+                          Edit
+                        </RouterLink>
+                      </BaseTooltip>
+                      <BaseTooltip
+                        :text="listing.status === 'active' ? 'Hide from public browse' : 'Make listing visible again'"
+                        position="top"
                       >
-                        <span class="material-symbols-outlined text-[17px]">edit</span>
-                        Edit
-                      </RouterLink>
-                      <button
-                        type="button"
-                        class="btn btn-ghost btn-xs"
-                        :title="listing.status === 'active' ? 'Pause listing' : 'Activate listing'"
-                        @click="togglePause(listing)"
-                      >
-                        <span class="material-symbols-outlined text-[17px]">
-                          {{ listing.status === 'active' ? 'pause_circle' : 'play_circle' }}
-                        </span>
-                        {{ listing.status === 'active' ? 'Pause' : 'Publish' }}
-                      </button>
-                      <button
-                        type="button"
-                        class="btn btn-ghost btn-xs text-error"
-                        title="Delete listing"
-                        @click="handleDelete(listing)"
-                      >
-                        <span class="material-symbols-outlined text-[17px]">delete</span>
-                      </button>
+                        <button
+                          type="button"
+                          class="btn btn-ghost btn-xs"
+                          @click="togglePause(listing)"
+                        >
+                          <span class="material-symbols-outlined text-[17px]">
+                            {{ listing.status === 'active' ? 'pause_circle' : 'play_circle' }}
+                          </span>
+                          {{ listing.status === 'active' ? 'Pause' : 'Publish' }}
+                        </button>
+                      </BaseTooltip>
+                      <BaseTooltip text="Delete listing" position="top">
+                        <button
+                          type="button"
+                          class="btn btn-ghost btn-xs text-error"
+                          aria-label="Delete listing"
+                          @click="handleDelete(listing)"
+                        >
+                          <span class="material-symbols-outlined text-[17px]">delete</span>
+                        </button>
+                      </BaseTooltip>
                     </div>
                   </td>
                 </tr>
