@@ -496,38 +496,6 @@ function setActiveView(view: 'browse' | 'inquiries') {
       </button>
     </div>
 
-    <!-- Saved Filter Presets Row (H7 Flexibility & Efficiency) -->
-    <div
-      v-if="activeView === 'browse' && store.state.savedFilterPresets.length > 0"
-      class="flex flex-wrap items-center gap-2 text-xs"
-    >
-      <span class="font-semibold text-base-content/60 inline-flex items-center gap-1">
-        <span class="material-symbols-outlined text-[15px]">bookmarks</span>
-        Quick presets:
-      </span>
-      <div
-        v-for="preset in store.state.savedFilterPresets"
-        :key="preset.id"
-        class="join"
-      >
-        <button
-          type="button"
-          class="btn btn-xs btn-soft btn-primary join-item"
-          @click="applySavedPreset(preset)"
-        >
-          {{ preset.label }}
-        </button>
-        <button
-          type="button"
-          class="btn btn-xs btn-soft btn-primary join-item px-1.5"
-          :aria-label="`Delete preset ${preset.label}`"
-          @click="store.deleteFilterPreset(preset.id)"
-        >
-          <span class="material-symbols-outlined text-[14px]">close</span>
-        </button>
-      </div>
-    </div>
-
     <!-- Mobile Filter Toggle -->
     <div v-if="activeView === 'browse'" class="flex items-center justify-between lg:hidden">
       <button
