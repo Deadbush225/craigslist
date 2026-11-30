@@ -94,14 +94,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleGlobalKeydown)
       <CityDropdown class="hidden md:block" />
 
       <!-- Post an Ad CTA (shows draft status indicator for H1/H3) -->
-      <RouterLink
+      <!-- <RouterLink
         v-if="store.isAuthenticated.value"
         to="/new-listing"
         class="btn btn-primary btn-sm hidden sm:inline-flex gap-1"
       >
         <span class="material-symbols-outlined text-[18px]">add</span>
         <span>{{ store.hasSavedDraft.value ? 'Resume Draft' : 'Post an Ad' }}</span>
-      </RouterLink>
+      </RouterLink> -->
 
       <!-- Authenticated members see messages; guests use the login action -->
       <RouterLink

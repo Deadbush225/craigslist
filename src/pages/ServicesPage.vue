@@ -418,7 +418,7 @@ function setActiveView(view: 'browse' | 'inquiries') {
 </script>
 
 <template>
-  <div class="page-container">
+  <div class="p-8 space-y-6 sm:space-y-6">
     <!-- Search & Category Bar -->
     <form
       class="card bg-base-100 border border-base-300 shadow-sm p-3 sm:p-4"

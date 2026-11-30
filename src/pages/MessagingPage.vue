@@ -354,7 +354,7 @@ onBeforeUnmount(cancelAutomatedReply)
 </script>
 
 <template>
-  <div class="page-container">
+  <div class="p-8 space-y-8 sm:space-y-8">
     <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
       <div>
         <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Messages</h1>

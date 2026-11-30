@@ -204,7 +204,7 @@ onBeforeRouteLeave(async () => {
 </script>
 
 <template>
-  <div class="page-container max-w-5xl">
+  <div class="p-8 space-y-12 sm:space-y-14">
     <EmptyState
       v-if="!store.isAuthenticated.value"
       icon="manage_accounts"

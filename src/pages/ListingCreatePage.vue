@@ -354,7 +354,7 @@ onBeforeRouteLeave(async () => {
 </script>
 
 <template>
-  <div class="page-container max-w-6xl">
+  <div class="p-8 space-y-8 sm:space-y-8">
     <!-- Missing Edit Target Recovery (H9) -->
     <EmptyState
       v-if="isEditMode && !existingListing"

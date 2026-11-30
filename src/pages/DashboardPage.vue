@@ -112,7 +112,7 @@ function exportCsvReport() {
 </script>
 
 <template>
-  <div class="page-container">
+  <div class="p-8 space-y-8 sm:space-y-8">
     <!-- Guest Gate -->
     <EmptyState
       v-if="!store.isAuthenticated.value"
