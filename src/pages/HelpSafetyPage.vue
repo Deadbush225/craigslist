@@ -229,7 +229,7 @@ function resetFilters() {
 
     <!-- Horizontal Red Flags Strip (no heavy tiles) -->
     <section id="scam-prevention" class="space-y-3 scroll-mt-24">
-      <div class="flex flex-wrap items-baseline justify-between gap-2">
+      <div class="flex flex-col flex-wrap items-baseline justify-between gap-2">
         <h2 class="text-lg font-bold tracking-tight flex items-center gap-2">
           <span class="material-symbols-outlined text-warning text-[20px]">warning</span>
           Watch Out For
@@ -341,18 +341,21 @@ function resetFilters() {
       </div>
     </section>
 
-    <!-- Compact Keyboard Shortcuts Strip -->
-    <section class="rounded-xl border border-base-300 bg-base-100 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-      <div class="flex items-center gap-1.5 font-semibold text-base-content/80">
-        <span class="material-symbols-outlined text-primary text-[18px]">keyboard</span>
-        Keyboard Shortcuts
+    <section class="overflow-hidden rounded-xl border border-base-300 bg-base-100 shadow-sm">
+      <div class="flex items-center gap-2 border-b border-base-200 px-4 py-3">
+        <span class="material-symbols-outlined text-primary text-[20px]">keyboard</span>
+        <h2 class="text-base font-semibold">Keyboard Shortcuts</h2>
       </div>
-      <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
-        <div v-for="shortcut in shortcuts" :key="shortcut.key" class="flex items-center gap-2">
-          <kbd class="kbd kbd-xs font-bold">{{ shortcut.key }}</kbd>
-          <span class="text-base-content/70">{{ shortcut.action }}</span>
-        </div>
-      </div>
+      <ul class="divide-y divide-base-200 px-4">
+        <li
+          v-for="shortcut in shortcuts"
+          :key="shortcut.key"
+          class="flex items-center justify-between gap-4 py-3 text-sm"
+        >
+          <span class="text-base-content/75">{{ shortcut.action }}</span>
+          <kbd class="kbd kbd-sm shrink-0 font-bold">{{ shortcut.key }}</kbd>
+        </li>
+      </ul>
     </section>
   </div>
 </template>
