@@ -759,7 +759,7 @@ watch(
                     tabindex="-1"
                     aria-hidden="true"
                     loading="lazy"
-                    class="absolute inset-0 h-full w-full border-0 opacity-85 saturate-90 contrast-95 pointer-events-none"
+                    class="absolute left-1/2 top-1/2 h-[calc(100%+10rem)] w-[calc(100%+14rem)] -translate-x-1/2 -translate-y-1/2 border-0 opacity-85 saturate-90 contrast-95 pointer-events-none"
                   ></iframe>
 
                   <div
