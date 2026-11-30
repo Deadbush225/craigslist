@@ -6,9 +6,11 @@ import type {
   Listing,
   ListingDraft,
   Provider,
+  Review,
   SavedFilterPreset,
   UserAccount,
 } from '../types/models'
+import { synthesizeReviews } from './reviewBank'
 
 export type { Category, CategoryName, ChatMessage, Conversation, Listing, Provider, UserAccount }
 
@@ -1363,15 +1365,67 @@ function defaultSpecsFor(item: RawListing): Array<{ label: string; value: string
   ]
 }
 
-export const listings: Listing[] = rawListings.map(({ daysAgo = 2, ...item }) => ({
-  ...item,
-  status: 'active',
-  verified: item.verified ?? item.credentials.length > 0,
-  views: item.views ?? 100,
-  createdAt: isoDaysAgo(daysAgo),
-  gallery: item.gallery ?? [item.image],
-  specs: item.specs ?? defaultSpecsFor(item),
-}))
+function defaultProviderIdFor(item: RawListing): number {
+  const subcategory = item.subcategory.toLowerCase()
+  const title = item.title.toLowerCase()
+
+  if (subcategory === 'plumbing' || /plumb|pipe|drain|declogg/.test(title)) {
+    return title.includes('tubero manila experts') ? 5 : 4
+  }
+  if (
+    subcategory === 'technology' ||
+    subcategory === 'tech help' ||
+    subcategory === 'electronics' ||
+    subcategory === 'creative' ||
+    /website|web developer|computer setup|photograph|graphic design/.test(title)
+  ) {
+    return 2
+  }
+  if (
+    subcategory === 'wellness' ||
+    subcategory === 'healthcare' ||
+    subcategory === 'classes' ||
+    subcategory === 'activities' ||
+    /yoga|nursing|caregiver|health/.test(title)
+  ) {
+    return 3
+  }
+  if (subcategory === 'construction' || /electrical|automotive|technician/.test(title)) {
+    return 4
+  }
+  return 1
+}
+
+function defaultReviewsFor(item: RawListing): Review[] {
+  return synthesizeReviews({
+    seedId: item.id,
+    targetRating: item.rating,
+    totalReviews: item.reviews,
+    hasServiceListings: item.category === 'Services' || item.category === 'Gigs',
+    primaryCity: item.location,
+    contexts: [item.title],
+  })
+}
+
+export const listings: Listing[] = rawListings.map(({ daysAgo = 2, ...item }) => {
+  const createdAt = isoDaysAgo(daysAgo)
+  const providerId =
+    item.providerId ?? (item.ownerId !== undefined ? null : defaultProviderIdFor(item))
+
+  return {
+    ...item,
+    providerId,
+    ownerId: item.ownerId ?? (providerId === 1 ? 101 : null),
+    status: 'active',
+    verified: item.verified ?? item.credentials.length > 0,
+    views: item.views ?? 100,
+    createdAt,
+    updatedAt: item.updatedAt ?? createdAt,
+    gallery: item.gallery ?? [item.image],
+    specs: item.specs ?? defaultSpecsFor(item),
+    reviewList: item.reviewList ?? defaultReviewsFor(item),
+  }
+})
 
 export const providers: Provider[] = [
   {

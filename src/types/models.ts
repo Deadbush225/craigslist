@@ -17,8 +17,8 @@ export type Category = {
 
 export type Listing = {
   id: number
-  providerId?: number
-  ownerId?: number
+  providerId?: number | null
+  ownerId?: number | null
   title: string
   image: string
   gallery?: string[]
@@ -39,6 +39,7 @@ export type Listing = {
   createdAt: string
   updatedAt?: string
   specs?: Array<{ label: string; value: string }>
+  reviewList?: Review[]
 }
 
 export type ListingDraft = {
@@ -70,6 +71,28 @@ export type Provider = {
   image: string
   verified: boolean
   memberSince: string
+  reviewList?: Review[]
+}
+
+export type ReviewScope = 'service' | 'seller' | 'any'
+
+export type ReviewCommentEntry = {
+  rating: 1 | 2 | 3 | 4 | 5
+  scope: ReviewScope
+  text: string
+}
+
+export type Review = {
+  id: number
+  author: string
+  city: string
+  rating: 1 | 2 | 3 | 4 | 5
+  dateLabel: string
+  daysAgo: number
+  context: string
+  comment: string
+  verifiedTransaction: boolean
+  helpfulCount: number
 }
 
 export type ChatMessage = {

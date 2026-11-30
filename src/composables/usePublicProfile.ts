@@ -1,5 +1,6 @@
 import { useAppStore } from '../stores/useAppStore'
-import type { Listing } from '../types/models'
+import type { Listing, Review } from '../types/models'
+import { synthesizeReviews } from '../data/reviewBank'
 
 export type PublicProfile = {
   id: number
@@ -23,6 +24,7 @@ export type PublicProfile = {
   coverageAreas: string[]
   phone: string | null
   showApproximateLocation: boolean
+  reviewList: Review[]
 }
 
 export function usePublicProfile() {
@@ -89,6 +91,22 @@ export function usePublicProfile() {
             ? 'Provider'
             : 'Member')
 
+    const resolvedRating = provider ? provider.rating : derivedRating
+    const resolvedReviewCount = provider ? provider.reviews : derivedReviews
+    const contexts = listings.map((item) => item.title)
+
+    const reviewList =
+      provider?.reviewList?.length
+        ? provider.reviewList
+        : synthesizeReviews({
+            seedId: provider?.id ?? user!.id,
+            targetRating: resolvedRating,
+            totalReviews: resolvedReviewCount,
+            hasServiceListings,
+            primaryCity: city,
+            contexts: contexts.length > 0 ? contexts : [roleLabel],
+          })
+
     return {
       id: provider?.id ?? user!.id,
       userId: user?.id,
@@ -114,6 +132,7 @@ export function usePublicProfile() {
       coverageAreas,
       phone: user?.privacy.showPhone && user.phone ? user.phone : null,
       showApproximateLocation: user?.privacy.showApproximateLocation ?? true,
+      reviewList,
     }
   }
 

@@ -27,10 +27,6 @@ const { resolveProfileForListing } = usePublicProfile()
 
 const poster = computed(() => resolveProfileForListing(listing.value))
 
-const provider = computed(() =>
-  listing.value?.providerId ? store.getProviderById(listing.value.providerId) : undefined,
-)
-
 const isSaved = computed(() =>
   listing.value ? store.isListingSaved(listing.value.id) : false,
 )

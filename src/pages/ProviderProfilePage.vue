@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import BaseSelect from '../components/BaseSelect.vue'
 import BaseTooltip from '../components/BaseTooltip.vue'
 import type { BreadcrumbItem } from '../components/Breadcrumbs.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -10,6 +11,10 @@ import SafetyNotice from '../components/SafetyNotice.vue'
 import { usePageBreadcrumbs } from '../composables/pageBreadcrumbs'
 import { usePublicProfile } from '../composables/usePublicProfile'
 import { useAppStore } from '../stores/useAppStore'
+import type { Review } from '../types/models'
+
+type ReviewFilter = 'all' | 5 | 4 | 'low'
+type ReviewSort = 'helpful' | 'newest' | 'highest' | 'lowest'
 
 const props = defineProps<{ id?: string }>()
 
@@ -19,6 +24,10 @@ const { resolveProfileById } = usePublicProfile()
 
 const reportOpen = ref(false)
 const selectedCategory = ref('All')
+const selectedRatingFilter = ref<ReviewFilter>('all')
+const reviewSort = ref<ReviewSort>('helpful')
+const showAllReviews = ref(false)
+const helpfulReviewIds = ref<number[]>([])
 
 const cityCoordinates: Record<string, [number, number]> = {
   makati: [121.0244, 14.5547],
@@ -74,6 +83,49 @@ const initials = computed(() =>
     .slice(0, 2)
     .toUpperCase(),
 )
+
+const profileReviews = computed<Review[]>(() => profile.value?.reviewList ?? [])
+
+const ratingFilterCounts = computed(() => {
+  const all = profileReviews.value
+  return {
+    all: all.length,
+    5: all.filter((r) => r.rating === 5).length,
+    4: all.filter((r) => r.rating === 4).length,
+    low: all.filter((r) => r.rating <= 3).length,
+  }
+})
+
+const filteredReviews = computed(() => {
+  const list = profileReviews.value.filter((review) => {
+    if (selectedRatingFilter.value === 'all') return true
+    if (selectedRatingFilter.value === 'low') return review.rating <= 3
+    return review.rating === selectedRatingFilter.value
+  })
+
+  return [...list].sort((a, b) => {
+    if (reviewSort.value === 'newest') return a.daysAgo - b.daysAgo
+    if (reviewSort.value === 'highest') return b.rating - a.rating || b.helpfulCount - a.helpfulCount
+    if (reviewSort.value === 'lowest') return a.rating - b.rating || a.daysAgo - b.daysAgo
+    return b.helpfulCount - a.helpfulCount || a.daysAgo - b.daysAgo
+  })
+})
+
+const visibleReviews = computed(() =>
+  showAllReviews.value ? filteredReviews.value : filteredReviews.value.slice(0, 3),
+)
+
+function toggleHelpful(reviewId: number) {
+  if (helpfulReviewIds.value.includes(reviewId)) {
+    helpfulReviewIds.value = helpfulReviewIds.value.filter((id) => id !== reviewId)
+  } else {
+    helpfulReviewIds.value = [...helpfulReviewIds.value, reviewId]
+  }
+}
+
+function getHelpfulCount(review: Review) {
+  return review.helpfulCount + (helpfulReviewIds.value.includes(review.id) ? 1 : 0)
+}
 
 const mapEmbedUrl = computed(() => {
   const rawCity = profile.value?.city.toLowerCase().trim() ?? ''
@@ -147,6 +199,9 @@ watch(
   () => props.id,
   () => {
     selectedCategory.value = 'All'
+    selectedRatingFilter.value = 'all'
+    reviewSort.value = 'helpful'
+    showAllReviews.value = false
   },
 )
 </script>
@@ -225,6 +280,10 @@ watch(
                     {{ profile.listings.length }}
                     {{ profile.listings.length === 1 ? 'active listing' : 'active listings' }}
                   </span>
+                  <span v-if="profile.completedJobs !== null" class="inline-flex items-center gap-1">
+                    <span class="material-symbols-outlined text-[18px]">task_alt</span>
+                    {{ profile.completedJobs }} completed jobs
+                  </span>
                 </div>
               </div>
             </div>
@@ -281,7 +340,7 @@ watch(
       <!-- Main Profile Grid -->
       <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.55fr)_minmax(290px,0.45fr)] gap-6">
         <div class="space-y-6 min-w-0">
-          <!-- About & Trust Summary -->
+          <!-- About & Top Reviews -->
           <section class="card bg-base-100 border border-base-300 shadow-sm">
             <div class="card-body p-5 sm:p-7 gap-4">
               <h2 class="card-title text-lg">About {{ profile.name }}</h2>
@@ -297,29 +356,227 @@ watch(
                 </span>
               </div>
 
-              <div
-                class="stats stats-vertical sm:stats-horizontal border border-base-200 bg-base-200/40 w-full"
-              >
-                <div class="stat py-3">
-                  <div class="stat-title text-xs">Active Listings</div>
-                  <div class="stat-value text-2xl">{{ profile.listings.length }}</div>
+              <!-- Top Reviews (Filterable) -->
+              <div class="divider my-1"></div>
+
+              <div class="space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 class="text-base font-bold tracking-tight">Top reviews</h3>
+                    <p class="text-xs text-base-content/60">
+                        {{
+                        profile.reviews > profileReviews.length
+                            ? `Showing ${profileReviews.length} recent highlights from ${profile.reviews} total reviews`
+                            : 'Feedback from recent Metro Manila transactions'
+                        }}
+                    </p>
+                  </div>
+
+                  <BaseSelect
+                    v-if="profileReviews.length > 0"
+                    v-model="reviewSort"
+                    size="sm"
+                    align="end"
+                    menu-title="Sort reviews"
+                    aria-label="Sort reviews"
+                    class="w-40"
+                    :options="[
+                      { value: 'helpful', label: 'Most helpful' },
+                      { value: 'newest', label: 'Newest first' },
+                      { value: 'highest', label: 'Highest rated' },
+                      { value: 'lowest', label: 'Lowest rated' },
+                    ]"
+                  />
                 </div>
-                <div v-if="profile.rating !== null" class="stat py-3">
-                  <div class="stat-title text-xs">Average Rating</div>
-                  <div class="stat-value text-2xl flex items-center gap-1">
-                    {{ profile.rating.toFixed(1) }}
-                    <span class="material-symbols-outlined material-symbols-filled text-warning text-xl">
+
+                <!-- Star Filter Pills -->
+                <div
+                  v-if="profileReviews.length > 0"
+                  class="flex flex-wrap items-center gap-1.5"
+                  role="group"
+                  aria-label="Filter reviews by rating"
+                >
+                  <button
+                    type="button"
+                    class="btn btn-xs rounded-full"
+                    :class="
+                      selectedRatingFilter === 'all'
+                        ? 'btn-primary'
+                        : 'btn-outline border-base-300 bg-base-100'
+                    "
+                    @click="selectedRatingFilter = 'all'"
+                  >
+                    All ({{ ratingFilterCounts.all }})
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-xs rounded-full gap-1"
+                    :class="
+                      selectedRatingFilter === 5
+                        ? 'btn-primary'
+                        : 'btn-outline border-base-300 bg-base-100'
+                    "
+                    @click="selectedRatingFilter = 5"
+                  >
+                    <span class="material-symbols-outlined material-symbols-filled text-[14px] text-warning">
                       star
                     </span>
-                  </div>
+                    5 ({{ ratingFilterCounts[5] }})
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-xs rounded-full gap-1"
+                    :class="
+                      selectedRatingFilter === 4
+                        ? 'btn-primary'
+                        : 'btn-outline border-base-300 bg-base-100'
+                    "
+                    @click="selectedRatingFilter = 4"
+                  >
+                    <span class="material-symbols-outlined material-symbols-filled text-[14px] text-warning">
+                      star
+                    </span>
+                    4 ({{ ratingFilterCounts[4] }})
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-xs rounded-full gap-1"
+                    :class="
+                      selectedRatingFilter === 'low'
+                        ? 'btn-primary'
+                        : 'btn-outline border-base-300 bg-base-100'
+                    "
+                    @click="selectedRatingFilter = 'low'"
+                  >
+                    <span class="material-symbols-outlined material-symbols-filled text-[14px] text-warning">
+                      star
+                    </span>
+                    3 &amp; below ({{ ratingFilterCounts.low }})
+                  </button>
                 </div>
-                <div v-if="profile.reviews > 0" class="stat py-3">
-                  <div class="stat-title text-xs">Verified Reviews</div>
-                  <div class="stat-value text-2xl">{{ profile.reviews }}</div>
+
+                <!-- Review List -->
+                <div v-if="visibleReviews.length > 0" class="divide-y divide-base-200">
+                  <article
+                    v-for="review in visibleReviews"
+                    :key="review.id"
+                    class="py-3.5 first:pt-1 last:pb-0 space-y-2"
+                  >
+                    <div class="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                          <strong class="text-sm">{{ review.author }}</strong>
+                          <span
+                            v-if="review.verifiedTransaction"
+                            class="badge badge-xs bg-success/10 text-success border-0 font-semibold gap-0.5"
+                          >
+                            <span class="material-symbols-outlined material-symbols-filled text-[12px]">
+                              verified
+                            </span>
+                            Verified
+                          </span>
+                        </div>
+                        <p class="text-xs text-base-content/55">
+                          {{ review.city }} · {{ review.dateLabel }} · {{ review.context }}
+                        </p>
+                      </div>
+
+                      <div
+                        class="flex items-center gap-0.5 shrink-0"
+                        :aria-label="`${review.rating} out of 5 stars`"
+                      >
+                        <span
+                          v-for="star in 5"
+                          :key="star"
+                          class="material-symbols-outlined text-[16px]"
+                          :class="
+                            star <= review.rating
+                              ? 'material-symbols-filled text-warning'
+                              : 'text-base-content/20'
+                          "
+                        >
+                          star
+                        </span>
+                      </div>
+                    </div>
+
+                    <p class="text-sm leading-relaxed text-base-content/80">
+                      {{ review.comment }}
+                    </p>
+
+                    <div class="flex items-center justify-end">
+                      <BaseTooltip
+                        :text="
+                          helpfulReviewIds.includes(review.id)
+                            ? 'Remove helpful vote'
+                            : 'Mark review as helpful'
+                        "
+                        position="left"
+                      >
+                        <button
+                          type="button"
+                          class="btn btn-ghost btn-xs gap-1"
+                          :class="
+                            helpfulReviewIds.includes(review.id)
+                              ? 'text-primary'
+                              : 'text-base-content/60'
+                          "
+                          :aria-pressed="helpfulReviewIds.includes(review.id)"
+                          @click="toggleHelpful(review.id)"
+                        >
+                          <span
+                            class="material-symbols-outlined text-[15px]"
+                            :class="{ 'material-symbols-filled': helpfulReviewIds.includes(review.id) }"
+                          >
+                            thumb_up
+                          </span>
+                          Helpful ({{ getHelpfulCount(review) }})
+                        </button>
+                      </BaseTooltip>
+                    </div>
+                  </article>
                 </div>
-                <div v-if="profile.completedJobs !== null" class="stat py-3">
-                  <div class="stat-title text-xs">Completed Jobs</div>
-                  <div class="stat-value text-2xl">{{ profile.completedJobs }}</div>
+
+                <!-- Filtered Empty State -->
+                <div
+                  v-else-if="profileReviews.length > 0"
+                  class="rounded-box border border-base-200 bg-base-200/40 p-5 text-center space-y-2"
+                >
+                  <p class="text-sm font-medium text-base-content/75">
+                    No reviews match this rating filter.
+                  </p>
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-xs text-primary"
+                    @click="selectedRatingFilter = 'all'"
+                  >
+                    Show all reviews
+                  </button>
+                </div>
+
+                <!-- No Reviews Yet -->
+                <div
+                  v-else
+                  class="rounded-box border border-base-200 bg-base-200/40 p-5 text-center text-sm text-base-content/65"
+                >
+                  No community reviews yet for {{ profile.name }}.
+                </div>
+
+                <div v-if="filteredReviews.length > 3" class="pt-1">
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-xs text-primary gap-1"
+                    @click="showAllReviews = !showAllReviews"
+                  >
+                    {{
+                      showAllReviews
+                        ? 'Show fewer reviews'
+                        : `View all ${filteredReviews.length} matching reviews`
+                    }}
+                    <span class="material-symbols-outlined text-[16px]">
+                      {{ showAllReviews ? 'expand_less' : 'expand_more' }}
+                    </span>
+                  </button>
                 </div>
               </div>
             </div>
@@ -429,7 +686,7 @@ watch(
                   <div class="flex justify-between gap-2">
                     <dt class="text-base-content/60">Response time</dt>
                     <dd class="font-semibold text-right">
-                      {{ profile.responseTime.replace('Usually replies in ', '') }}
+                      {{ profile.responseTime.replace('Replies in ', '') }}
                     </dd>
                   </div>
                   <div class="flex justify-between gap-2">
