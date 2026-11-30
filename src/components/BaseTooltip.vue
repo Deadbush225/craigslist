@@ -171,12 +171,12 @@ async function positionPopup() {
   if (!triggerElement || !popupRef.value) return
 
   const trigger = rectOf(triggerElement)
-  const popup = rectOf(popupRef.value)
-  const width = popup.width
-  const height = popup.height
+  const width = popupRef.value.offsetWidth
+  const height = popupRef.value.offsetHeight
   const obstacles = findObstacles()
   const preferred = props.position
   const flipped = oppositePosition[preferred]
+
   const adjustForSidebar = (point: { left: number; top: number }, placement: TooltipPosition) => {
     if (placement !== 'right') return point
     const sidebar = obstacles.find(
@@ -184,6 +184,7 @@ async function positionPopup() {
     )
     return sidebar ? { ...point, left: Math.max(point.left, sidebar.right + 8) } : point
   }
+
   const preferredPoint = adjustForSidebar(candidatePosition(preferred, trigger, width, height), preferred)
   const flippedPoint = adjustForSidebar(candidatePosition(flipped, trigger, width, height), flipped)
   const preferredFits =
@@ -206,8 +207,10 @@ async function positionPopup() {
       Math.max(candidate.left + width - window.innerWidth + 8, 0) +
       Math.max(8 - candidate.top, 0) +
       Math.max(candidate.top + height - window.innerHeight + 8, 0)
-    if (obstaclePenalty(flippedPoint) + overflowPenalty(flippedPoint) <
-      obstaclePenalty(preferredPoint) + overflowPenalty(preferredPoint)) {
+    if (
+      obstaclePenalty(flippedPoint) + overflowPenalty(flippedPoint) <
+      obstaclePenalty(preferredPoint) + overflowPenalty(preferredPoint)
+    ) {
       placement = flipped
       point = flippedPoint
     }
@@ -221,17 +224,18 @@ async function positionPopup() {
     maxWidth: `${Math.max(0, window.innerWidth - 16)}px`,
   }
 
-  const arrowOffset = placement === 'top' || placement === 'bottom'
-    ? clamp(trigger.left + trigger.width / 2 - left, 8, width - 8)
-    : clamp(trigger.top + trigger.height / 2 - top, 8, height - 8)
+  const arrowOffset =
+    placement === 'top' || placement === 'bottom'
+      ? clamp(trigger.left + trigger.width / 2 - left, 8, width - 8)
+      : clamp(trigger.top + trigger.height / 2 - top, 8, height - 8)
 
   arrowStyle.value =
     placement === 'top'
-      ? { left: `${arrowOffset - 4}px`, top: `${height - 4}px` }
+      ? { left: `${arrowOffset - 4}px`, bottom: '-4px' }
       : placement === 'bottom'
         ? { left: `${arrowOffset - 4}px`, top: '-4px' }
         : placement === 'left'
-          ? { left: `${width - 4}px`, top: `${arrowOffset - 4}px` }
+          ? { right: '-4px', top: `${arrowOffset - 4}px` }
           : { left: '-4px', top: `${arrowOffset - 4}px` }
 
   positioned.value = true
@@ -262,6 +266,11 @@ function showTooltip() {
   if (showTimer !== undefined) window.clearTimeout(showTimer)
   showTimer = window.setTimeout(async () => {
     showTimer = undefined
+    popupStyle.value = {
+      left: '0px',
+      top: '0px',
+      maxWidth: 'calc(100vw - 16px)',
+    }
     isOpen.value = true
     positioned.value = false
     updateTriggerDescription(true)

@@ -236,21 +236,26 @@ onBeforeUnmount(() => {
 
             <!-- Thumbnail Strip -->
             <div v-if="gallery.length > 1" class="flex gap-2 p-3 bg-base-200/50 border-b border-base-200 overflow-x-auto">
-              <button
-                v-for="(photo, index) in gallery"
-                :key="`${photo}-${index}`"
-                type="button"
-                class="h-16 w-24 shrink-0 overflow-hidden rounded-lg border-2 transition"
-                :class="
-                  index === activeImage
-                    ? 'border-primary opacity-100'
-                    : 'border-transparent opacity-65 hover:opacity-100'
-                "
-                :aria-label="`View photo ${index + 1}`"
-                @click="activeImage = index"
-              >
-                <img :src="photo" :alt="`${listing.title} thumbnail ${index + 1}`" class="h-full w-full object-cover" />
-              </button>
+                <BaseTooltip
+                    v-for="(photo, index) in gallery"
+                    :key="`${photo}-${index}`"
+                    :text="`View photo ${index + 1}`"
+                    position="top"
+                >
+                    <button
+                    type="button"
+                    class="h-16 w-24 shrink-0 overflow-hidden rounded-lg border-2 transition cursor-pointer"
+                    :class="
+                        index === activeImage
+                        ? 'border-primary opacity-100'
+                        : 'border-transparent opacity-65 hover:opacity-100'
+                    "
+                    :aria-label="`View photo ${index + 1}`"
+                    @click="activeImage = index"
+                    >
+                    <img :src="photo" :alt="`${listing.title} thumbnail ${index + 1}`" class="h-full w-full object-cover" />
+                    </button>
+                </BaseTooltip>
             </div>
 
             <div class="card-body p-5 sm:p-7 gap-3">
@@ -288,14 +293,17 @@ onBeforeUnmount(() => {
               <p class="leading-7 text-base-content/80 pt-1">{{ listing.description }}</p>
 
               <div v-if="listing.credentials.length > 0" class="flex flex-wrap gap-2 pt-2">
-                <span
-                  v-for="credential in listing.credentials"
-                  :key="credential"
-                  class="badge badge-lg bg-success/10 text-success border-0 font-semibold gap-1"
+                <BaseTooltip
+                    v-for="credential in listing.credentials"
+                    :key="credential"
+                    text="Verified credential submitted by poster"
+                    position="top"
                 >
-                  <span class="material-symbols-outlined material-symbols-filled text-[16px]">verified</span>
-                  {{ credential }}
-                </span>
+                    <span class="badge badge-lg bg-success/10 text-success border-0 font-semibold gap-1">
+                    <span class="material-symbols-outlined material-symbols-filled text-[16px]">verified</span>
+                    {{ credential }}
+                    </span>
+                </BaseTooltip>
               </div>
             </div>
           </section>
@@ -361,14 +369,20 @@ onBeforeUnmount(() => {
                     <p class="text-3xl font-extrabold text-primary">{{ listing.price }}</p>
                 </div>
 
-                <button
-                    type="button"
-                    class="btn btn-primary w-full gap-2"
-                    @click="handleMessageSeller"
-                >
-                    <span class="material-symbols-outlined text-[20px]">chat</span>
-                    {{ listing.category === 'Jobs' ? 'Message Recruiter' : 'Message Provider Now' }}
-                </button>
+                <BaseTooltip
+                    :text="listing.category === 'Jobs' ? 'Start a conversation with this recruiter' : 'Start a conversation with this provider'"
+                    position="left"
+                    wrapper-class="w-full"
+                    >
+                    <button
+                        type="button"
+                        class="btn btn-primary w-full gap-2"
+                        @click="handleMessageSeller"
+                    >
+                        <span class="material-symbols-outlined text-[20px]">chat</span>
+                        {{ listing.category === 'Jobs' ? 'Message Recruiter' : 'Message Provider Now' }}
+                    </button>
+                </BaseTooltip>
 
                 <BaseTooltip
                   :text="isSaved ? 'Remove from favorites' : 'Save listing'"
@@ -393,14 +407,20 @@ onBeforeUnmount(() => {
                   </button>
                 </BaseTooltip>
 
-                <RouterLink
+                <BaseTooltip
                     v-if="isOwner"
-                    :to="{ name: 'edit-listing', params: { id: String(listing.id) } }"
-                    class="btn btn-soft btn-sm w-full gap-1.5"
-                >
-                    <span class="material-symbols-outlined text-[18px]">edit</span>
-                    Edit Your Listing
-                </RouterLink>
+                    text="Edit listing details, photos, or status"
+                    position="left"
+                    wrapper-class="w-full"
+                    >
+                    <RouterLink
+                        :to="{ name: 'edit-listing', params: { id: String(listing.id) } }"
+                        class="btn btn-soft btn-sm w-full gap-1.5"
+                    >
+                        <span class="material-symbols-outlined text-[18px]">edit</span>
+                        Edit Your Listing
+                    </RouterLink>
+                </BaseTooltip>
 
                 <BaseTooltip text="Copy listing link to clipboard" position="left" wrapper-class="w-full">
                   <button type="button" class="btn btn-ghost btn-sm w-full gap-1.5" @click="shareListing">
@@ -444,13 +464,15 @@ onBeforeUnmount(() => {
                         <span class="status status-success"></span>
                         {{ provider.responseTime }}
                     </span>
-                    <RouterLink
-                        :to="{ name: 'provider', params: { id: String(provider.id) } }"
-                        class="link link-primary font-semibold shrink-0"
-                    >
-                        View profile
-                    </RouterLink>
-                    </div>
+                    <BaseTooltip text="View provider profile and reviews" position="left">
+                        <RouterLink
+                            :to="{ name: 'provider', params: { id: String(provider.id) } }"
+                            class="link link-primary font-semibold shrink-0"
+                        >
+                            View profile
+                        </RouterLink>
+                    </BaseTooltip>
+                  </div>
                 </template>
 
                 <div class="divider my-1"></div>
@@ -484,12 +506,14 @@ onBeforeUnmount(() => {
             </p>
             <h2 class="text-2xl font-bold tracking-tight">Similar listings</h2>
           </div>
-          <RouterLink
-            :to="{ path: '/services', query: { category: listing.category } }"
-            class="btn btn-ghost btn-sm"
-          >
-            View all
-          </RouterLink>
+          <BaseTooltip :text="`Browse all ${listing.category.toLowerCase()} listings`" position="left">
+            <RouterLink
+                :to="{ path: '/services', query: { category: listing.category } }"
+                class="btn btn-ghost btn-sm"
+            >
+                View all
+            </RouterLink>
+          </BaseTooltip>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           <ListingCard v-for="item in relatedListings" :key="item.id" :listing="item" />
