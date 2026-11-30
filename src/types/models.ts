@@ -69,6 +69,7 @@ export type Provider = {
   bio: string
   specialties: string[]
   image: string
+  coverImage?: string
   verified: boolean
   memberSince: string
   reviewList?: Review[]
@@ -130,6 +131,7 @@ export type UserAccount = {
   city: string
   role: 'provider' | 'buyer'
   avatar: string
+  coverImage?: string
   bio: string
   verified: boolean
   providerId?: number

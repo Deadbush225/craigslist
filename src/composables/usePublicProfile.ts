@@ -8,6 +8,7 @@ export type PublicProfile = {
   providerId?: number
   name: string
   avatar: string
+  coverImage: string
   roleLabel: string
   city: string
   bio: string
@@ -49,6 +50,21 @@ export function usePublicProfile() {
         (provider !== undefined && item.providerId === provider.id) ||
         (user !== undefined && item.ownerId === user.id),
     )
+
+    const profileId = provider?.id ?? user!.id
+
+    const listingCover =
+      listings.find((item) => item.gallery?.length)?.gallery?.[0] ??
+      listings[0]?.image ??
+      ''
+
+    const fallbackPool = store.state.listings.map((item) => item.image).filter(Boolean)
+    const mockFallbackCover = fallbackPool.length
+      ? fallbackPool[profileId % fallbackPool.length]!
+      : ''
+
+    const coverImage =
+      user?.coverImage || provider?.coverImage || listingCover || mockFallbackCover
 
     const hasServiceListings = listings.some(
       (item) => item.category === 'Services' || item.category === 'Gigs',
@@ -111,6 +127,7 @@ export function usePublicProfile() {
       id: provider?.id ?? user!.id,
       userId: user?.id,
       providerId: provider?.id,
+      coverImage,
       name: user?.name || provider!.name,
       avatar: user?.avatar || provider?.image || '',
       roleLabel,

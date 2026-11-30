@@ -28,6 +28,7 @@ const selectedRatingFilter = ref<ReviewFilter>('all')
 const reviewSort = ref<ReviewSort>('helpful')
 const showAllReviews = ref(false)
 const helpfulReviewIds = ref<number[]>([])
+const coverFailed = ref(false)
 
 const cityCoordinates: Record<string, [number, number]> = {
   makati: [121.0244, 14.5547],
@@ -202,6 +203,7 @@ watch(
     selectedRatingFilter.value = 'all'
     reviewSort.value = 'helpful'
     showAllReviews.value = false
+    coverFailed.value = false
   },
 )
 </script>
@@ -223,13 +225,25 @@ watch(
       <!-- Hero Identity Card -->
       <section class="card bg-base-100 border border-base-300 shadow-sm overflow-hidden">
         <div
-          class="h-28 sm:h-34 bg-linear-to-r from-primary/15 via-primary/5 to-base-200 border-b border-base-200"
-        ></div>
+          class="relative h-24 sm:h-32 overflow-hidden bg-linear-to-r from-primary/15 via-primary/5 to-base-200 border-b border-base-200"
+        >
+          <img
+            v-if="profile.coverImage && !coverFailed"
+            :src="profile.coverImage"
+            :alt="`${profile.name} cover photo`"
+            class="h-full w-full object-cover"
+            @error="coverFailed = true"
+          />
+          <div
+            v-if="profile.coverImage && !coverFailed"
+            class="absolute inset-0 bg-linear-to-t from-black/20 via-transparent to-black/10 pointer-events-none"
+          ></div>
+        </div>
 
-        <div class="card-body pt-0 px-5 sm:px-7 pb-6 gap-4">
-          <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 -mt-12">
-            <div class="flex flex-col sm:flex-row sm:items-end gap-4">
-              <div class="avatar">
+        <div class="card-body px-5 sm:px-7 pt-4 sm:pt-5 pb-6 gap-4">
+          <div class="relative z-10 flex flex-col md:flex-row md:items-start justify-between gap-4">
+            <div class="flex flex-col sm:flex-row sm:items-start gap-4">
+              <div class="avatar -mt-14 sm:-mt-16 shrink-0">
                 <div class="w-24 sm:w-28 rounded-full ring-4 ring-base-100 bg-base-200 shadow-md overflow-hidden">
                   <img v-if="profile.avatar" :src="profile.avatar" :alt="profile.name" />
                   <span
@@ -241,12 +255,16 @@ watch(
                 </div>
               </div>
 
-              <div class="space-y-1.5 pb-1">
+              <div class="space-y-2 min-w-0">
                 <div class="flex flex-wrap items-center gap-2">
-                  <span class="badge badge-primary badge-outline font-semibold">
+                  <span
+                    class="inline-flex items-center rounded-full border border-primary/25 bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary"
+                  >
                     {{ profile.roleLabel }}
                   </span>
-                  <span class="badge badge-neutral badge-soft">
+                  <span
+                    class="inline-flex items-center rounded-full border border-base-300 bg-base-200/80 px-2.5 py-0.5 text-xs font-medium text-base-content/75"
+                  >
                     Member since {{ profile.memberSince }}
                   </span>
                 </div>
@@ -254,7 +272,7 @@ watch(
                 <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight inline-flex items-center gap-2">
                   <span>{{ profile.name }}</span>
                   <BaseTooltip v-if="profile.verified" text="Verified community account" position="right">
-                    <span class="material-symbols-outlined material-symbols-filled text-2xl text-success">
+                    <span class="material-symbols-outlined material-symbols-filled text-2xl text-emerald-600">
                       verified
                     </span>
                   </BaseTooltip>
@@ -288,7 +306,7 @@ watch(
               </div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2 md:pt-1 shrink-0">
               <BaseTooltip
                 v-if="isOwnProfile"
                 text="Update your bio, city, and privacy settings"
@@ -326,8 +344,10 @@ watch(
               text="Verified credential on file"
               position="top"
             >
-              <span class="badge badge-lg bg-success/10 text-success border-0 font-semibold gap-1">
-                <span class="material-symbols-outlined material-symbols-filled text-[16px]">
+              <span
+                class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-900"
+              >
+                <span class="material-symbols-outlined material-symbols-filled text-[15px] text-emerald-600">
                   verified
                 </span>
                 {{ cred }}
