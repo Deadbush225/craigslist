@@ -305,9 +305,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown))
             </div>
           </section>
 
-          <!-- Safety Notice (H5 / H10) -->
-          <SafetyNotice />
-
           <!-- FAQ Accordion -->
           <section class="card bg-base-100 border border-base-300 shadow-sm">
             <div class="card-body p-5 sm:p-7">
@@ -341,109 +338,116 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown))
 
         <!-- Sticky Action Sidebar -->
         <aside class="space-y-4">
-          <section class="card bg-base-100 border border-base-300 shadow-sm lg:sticky lg:top-20">
-            <div class="card-body p-5 gap-3">
-              <div>
-                <p class="text-xs font-semibold uppercase text-base-content/55">{{ detailLabels.secondary }}</p>
-                <p class="text-3xl font-extrabold text-primary">{{ listing.price }}</p>
-              </div>
+          <div class="flex flex-col lg:sticky lg:top-20 gap-4">
+            <section class="card bg-base-100 border border-base-300 shadow-sm">
+                <div class="card-body p-5 gap-3">
+                <div>
+                    <p class="text-xs font-semibold uppercase text-base-content/55">{{ detailLabels.secondary }}</p>
+                    <p class="text-3xl font-extrabold text-primary">{{ listing.price }}</p>
+                </div>
 
-              <button
-                type="button"
-                class="btn btn-primary w-full gap-2"
-                @click="handleMessageSeller"
-              >
-                <span class="material-symbols-outlined text-[20px]">chat</span>
-                {{ listing.category === 'Jobs' ? 'Message Recruiter' : 'Message Provider Now' }}
-              </button>
-
-              <button
-                type="button"
-                class="btn btn-outline w-full gap-2"
-                :class="isSaved ? 'btn-error btn-soft' : ''"
-                :aria-pressed="isSaved"
-                @click="store.toggleSaveListing(listing.id)"
-              >
-                <span
-                  class="material-symbols-outlined text-[20px]"
-                  :class="{ 'material-symbols-filled': isSaved }"
+                <button
+                    type="button"
+                    class="btn btn-primary w-full gap-2"
+                    @click="handleMessageSeller"
                 >
-                  favorite
-                </span>
-                {{ isSaved ? 'Saved to Favorites' : 'Save Listing' }}
-              </button>
+                    <span class="material-symbols-outlined text-[20px]">chat</span>
+                    {{ listing.category === 'Jobs' ? 'Message Recruiter' : 'Message Provider Now' }}
+                </button>
 
-              <RouterLink
-                v-if="isOwner"
-                :to="{ name: 'edit-listing', params: { id: String(listing.id) } }"
-                class="btn btn-soft btn-sm w-full gap-1.5"
-              >
-                <span class="material-symbols-outlined text-[18px]">edit</span>
-                Edit Your Listing
-              </RouterLink>
-
-              <button type="button" class="btn btn-ghost btn-sm w-full gap-1.5" @click="shareListing">
-                <span class="material-symbols-outlined text-[18px]">share</span>
-                Share Listing
-              </button>
-
-              <!-- Provider Card -->
-              <template v-if="provider">
-                <div class="divider my-1"></div>
-                <div class="flex items-center gap-3">
-                  <div class="avatar">
-                    <div class="w-12 rounded-full ring ring-base-300">
-                      <img :src="provider.image" :alt="provider.name" />
-                    </div>
-                  </div>
-                  <div class="min-w-0 flex-1">
-                    <RouterLink
-                      :to="{ name: 'provider', params: { id: String(provider.id) } }"
-                      class="font-bold hover:text-primary inline-flex items-center gap-1"
+                <button
+                    type="button"
+                    class="btn btn-outline w-full gap-2"
+                    :class="isSaved ? 'btn-error btn-soft' : ''"
+                    :aria-pressed="isSaved"
+                    @click="store.toggleSaveListing(listing.id)"
+                >
+                    <span
+                    class="material-symbols-outlined text-[20px]"
+                    :class="{ 'material-symbols-filled': isSaved }"
                     >
-                      <span class="truncate">{{ provider.name }}</span>
-                      <span
-                        v-if="provider.verified"
-                        class="material-symbols-outlined material-symbols-filled text-[16px] text-success"
-                        title="Verified provider"
-                      >
-                        verified
-                      </span>
+                    favorite
+                    </span>
+                    {{ isSaved ? 'Saved to Favorites' : 'Save Listing' }}
+                </button>
+
+                <RouterLink
+                    v-if="isOwner"
+                    :to="{ name: 'edit-listing', params: { id: String(listing.id) } }"
+                    class="btn btn-soft btn-sm w-full gap-1.5"
+                >
+                    <span class="material-symbols-outlined text-[18px]">edit</span>
+                    Edit Your Listing
+                </RouterLink>
+
+                <button type="button" class="btn btn-ghost btn-sm w-full gap-1.5" @click="shareListing">
+                    <span class="material-symbols-outlined text-[18px]">share</span>
+                    Share Listing
+                </button>
+
+                <!-- Provider Card -->
+                <template v-if="provider">
+                    <div class="divider my-1"></div>
+                    <div class="flex items-center gap-3">
+                    <div class="avatar">
+                        <div class="w-12 rounded-full ring ring-base-300">
+                        <img :src="provider.image" :alt="provider.name" />
+                        </div>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <RouterLink
+                        :to="{ name: 'provider', params: { id: String(provider.id) } }"
+                        class="font-bold hover:text-primary inline-flex items-center gap-1"
+                        >
+                        <span class="truncate">{{ provider.name }}</span>
+                        <span
+                            v-if="provider.verified"
+                            class="material-symbols-outlined material-symbols-filled text-[16px] text-success"
+                            title="Verified provider"
+                        >
+                            verified
+                        </span>
+                        </RouterLink>
+                        <p class="text-xs text-base-content/65">{{ provider.role }} · {{ provider.city }}</p>
+                        <p class="mt-0.5 flex items-center gap-1 text-xs">
+                        <span class="material-symbols-outlined material-symbols-filled text-[14px] text-warning">star</span>
+                        <strong>{{ provider.rating.toFixed(1) }}</strong>
+                        <span class="text-base-content/60">({{ provider.reviews }} reviews)</span>
+                        </p>
+                    </div>
+                    </div>
+
+                    <div class="rounded-box bg-base-200/80 p-3 text-xs text-base-content/75 flex items-center justify-between gap-2">
+                    <span class="inline-flex items-center gap-1.5">
+                        <span class="status status-success"></span>
+                        {{ provider.responseTime }}
+                    </span>
+                    <RouterLink
+                        :to="{ name: 'provider', params: { id: String(provider.id) } }"
+                        class="link link-primary font-semibold shrink-0"
+                    >
+                        View profile
                     </RouterLink>
-                    <p class="text-xs text-base-content/65">{{ provider.role }} · {{ provider.city }}</p>
-                    <p class="mt-0.5 flex items-center gap-1 text-xs">
-                      <span class="material-symbols-outlined material-symbols-filled text-[14px] text-warning">star</span>
-                      <strong>{{ provider.rating.toFixed(1) }}</strong>
-                      <span class="text-base-content/60">({{ provider.reviews }} reviews)</span>
-                    </p>
-                  </div>
-                </div>
+                    </div>
+                </template>
 
-                <div class="rounded-box bg-base-200/80 p-3 text-xs text-base-content/75 flex items-center justify-between gap-2">
-                  <span class="inline-flex items-center gap-1.5">
-                    <span class="status status-success"></span>
-                    {{ provider.responseTime }}
-                  </span>
-                  <RouterLink
-                    :to="{ name: 'provider', params: { id: String(provider.id) } }"
-                    class="link link-primary font-semibold shrink-0"
-                  >
-                    View profile
-                  </RouterLink>
+                <div class="divider my-1"></div>
+                <button
+                    type="button"
+                    class="btn btn-ghost btn-xs text-error justify-start gap-1.5"
+                    @click="reportOpen = true"
+                >
+                    <span class="material-symbols-outlined text-[16px]">flag</span>
+                    Report suspicious or inaccurate listing
+                </button>
                 </div>
-              </template>
-
-              <div class="divider my-1"></div>
-              <button
-                type="button"
-                class="btn btn-ghost btn-xs text-error justify-start gap-1.5"
-                @click="reportOpen = true"
-              >
-                <span class="material-symbols-outlined text-[16px]">flag</span>
-                Report suspicious or inaccurate listing
-              </button>
-            </div>
-          </section>
+            </section>
+            
+            <!-- Safety Notice (H5 / H10) -->
+            <SafetyNotice v-if="listing.category === 'For Sale'" message="Never wire money before seeing the item or verifying its authenticity." />
+            <SafetyNotice v-if="listing.category === 'Services'" message="Never wire money before meeting the provider in person, or verifying their credentials." />
+            <SafetyNotice v-else message="Check the listing's details before making any transactions." />
+          </div>
         </aside>
       </div>
 
