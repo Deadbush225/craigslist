@@ -302,22 +302,6 @@ function chooseSubcategory(subcategory: string) {
   updateRoute()
 }
 
-function applySavedPreset(preset: SavedFilterPreset) {
-  selectedCategory.value = preset.category === 'All' ? 'All Categories' : preset.category
-  selectedSubcategory.value = 'All'
-  selectedLocation.value = preset.location
-  freeQuoteOnly.value = preset.freeQuoteOnly
-  verifiedOnly.value = preset.verifiedOnly
-  selectedCredentials.value = []
-  minimumPrice.value = actualPriceBounds.value.min
-  maximumPrice.value =
-    preset.maxPrice !== null
-      ? Math.min(preset.maxPrice, actualPriceBounds.value.max)
-      : actualPriceBounds.value.max
-  updateRoute()
-  store.showToast({ message: `Applied "${preset.label}"`, type: 'info' })
-}
-
 function handleSavePreset() {
   const label =
     presetLabelInput.value.trim() ||
