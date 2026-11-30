@@ -460,37 +460,6 @@ function setActiveView(view: 'browse' | 'inquiries') {
       </div>
     </form>
 
-    <div
-      v-if="store.isAuthenticated.value"
-      class="flex items-center gap-2 border-b border-base-300"
-      role="tablist"
-      aria-label="Services views"
-    >
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="activeView === 'browse'"
-        class="border-b-2 px-3 py-2.5 text-sm font-bold transition"
-        :class="activeView === 'browse' ? 'border-primary text-primary' : 'border-transparent text-base-content/60'"
-        @click="setActiveView('browse')"
-      >
-        Browse Listings
-      </button>
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="activeView === 'inquiries'"
-        class="border-b-2 px-3 py-2.5 text-sm font-bold transition"
-        :class="activeView === 'inquiries' ? 'border-primary text-primary' : 'border-transparent text-base-content/60'"
-        @click="setActiveView('inquiries')"
-      >
-        My Inquiries
-        <span v-if="inquiryConversations.length > 0" class="badge badge-primary badge-xs ml-1.5">
-          {{ inquiryConversations.length }}
-        </span>
-      </button>
-    </div>
-
     <section v-if="activeView === 'inquiries'" class="card bg-base-100 border border-base-300 shadow-sm">
       <div class="card-body p-5 sm:p-6 gap-4">
         <div>
