@@ -38,6 +38,7 @@ export type Listing = {
   views: number
   createdAt: string
   updatedAt?: string
+  specs?: Array<{ label: string; value: string }>
 }
 
 export type ListingDraft = {

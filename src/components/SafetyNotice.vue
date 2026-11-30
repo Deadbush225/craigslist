@@ -1,3 +1,19 @@
+<script lang="ts">
+import { ref } from 'vue'
+
+const SESSION_KEY = 'safety-warnings-hidden'
+
+function readSessionHidden(): boolean {
+  try {
+    return sessionStorage.getItem(SESSION_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
+
+const warningsHidden = ref(readSessionHidden())
+</script>
+
 <script setup lang="ts">
 withDefaults(
   defineProps<{
@@ -12,23 +28,54 @@ withDefaults(
       'Never wire money, send GCash/Maya deposits before seeing the item or verifying credentials, or share one-time passwords. Meet in well-lit public places.',
   },
 )
+
+function hideWarningsForSession() {
+  warningsHidden.value = true
+  try {
+    sessionStorage.setItem(SESSION_KEY, 'true')
+  } catch {
+    // Ignore storage errors in restricted environments
+  }
+}
 </script>
 
 <template>
   <div
+    v-if="!warningsHidden"
     role="alert"
-    class="alert border border-warning/40 bg-warning/10 text-base-content"
-    :class="compact ? 'py-2.5 px-3 text-xs' : 'p-4 text-sm'"
+    class="alert flex items-start text-left border border-warning/40 bg-warning/10 text-base-content"
+    :class="compact ? 'gap-2.5 py-2.5 px-3 text-xs' : 'gap-3.5 p-4 text-sm'"
   >
-    <span class="material-symbols-outlined text-warning shrink-0" :class="compact ? 'text-[18px]' : 'text-2xl'">
+    <span
+      class="material-symbols-outlined text-warning shrink-0 mt-0.5"
+      :class="compact ? 'text-[18px]' : 'text-[22px]'"
+    >
       shield
     </span>
-    <div class="flex-1">
+
+    <div class="flex-1 min-w-0">
       <p class="font-bold leading-snug">{{ title }}</p>
-      <p class="text-base-content/80 mt-0.5">{{ message }}</p>
+      <p class="text-base-content/80 mt-0.5 leading-relaxed">{{ message }}</p>
+
+      <div
+        class="flex flex-wrap items-center gap-2"
+        :class="compact ? 'mt-2' : 'mt-3'"
+      >
+        <RouterLink
+          to="/help#scam-prevention"
+          class="btn btn-xs bg-warning/20 hover:bg-warning/30 border-warning/35 text-base-content font-semibold"
+        >
+          Safety tips
+        </RouterLink>
+        <button
+          type="button"
+          class="btn btn-ghost btn-xs text-base-content/65 hover:text-base-content gap-1"
+          @click="hideWarningsForSession"
+        >
+          <span class="material-symbols-outlined text-[14px]">visibility_off</span>
+          {{ compact ? 'Hide for this session' : 'Hide all warnings for this session' }}
+        </button>
+      </div>
     </div>
-    <RouterLink to="/help#scam-prevention" class="btn btn-ghost btn-xs shrink-0">
-      Safety tips
-    </RouterLink>
   </div>
 </template>

@@ -286,25 +286,22 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown))
           </section>
 
           <!-- Key Specifications -->
-          <section class="card bg-base-100 border border-base-300 shadow-sm">
+          <section
+            v-if="listing.specs?.length"
+            class="card bg-base-100 border border-base-300 shadow-sm"
+            >
             <div class="card-body p-5 sm:p-7">
-              <h2 class="card-title text-lg">Listing overview</h2>
-              <dl class="mt-2 grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-base-200">
-                <div class="py-3 sm:px-4 sm:py-0 first:pl-0">
-                  <dt class="text-xs font-semibold uppercase text-base-content/55">{{ detailLabels.primary }}</dt>
-                  <dd class="mt-1 font-semibold">{{ listing.subcategory }}</dd>
+                <h2 class="card-title text-lg">Listing overview</h2>
+                <dl class="mt-2 grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-base-200">
+                <div
+                    v-for="spec in listing.specs"
+                    :key="spec.label"
+                    class="py-3 sm:px-4 sm:py-0 first:pl-0"
+                >
+                    <dt class="text-xs font-semibold uppercase text-base-content/55">{{ spec.label }}</dt>
+                    <dd class="mt-1 font-semibold text-base-content">{{ spec.value }}</dd>
                 </div>
-                <div class="py-3 sm:px-4 sm:py-0">
-                  <dt class="text-xs font-semibold uppercase text-base-content/55">{{ detailLabels.secondary }}</dt>
-                  <dd class="mt-1 font-extrabold text-primary">{{ listing.price }}</dd>
-                </div>
-                <div class="py-3 sm:px-4 sm:py-0">
-                  <dt class="text-xs font-semibold uppercase text-base-content/55">{{ detailLabels.tertiary }}</dt>
-                  <dd class="mt-1 font-semibold">
-                    {{ provider ? provider.responseTime : listing.freeQuote ? 'Free quote available' : 'Ready for inquiry' }}
-                  </dd>
-                </div>
-              </dl>
+                </dl>
             </div>
           </section>
 

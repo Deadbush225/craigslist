@@ -153,6 +153,11 @@ const rawListings: RawListing[] = [
     rating: 4.9,
     reviews: 128,
     description: 'Fast, clean, and detail-focused residential painting for walls and trim.',
+    specs: [
+      { label: 'Turnaround', value: '2-3 days' },
+      { label: 'Booking notice', value: '1 week ahead' },
+      { label: 'Materials', value: 'Paint by request' },
+    ],
     badge: 'Top rated',
     freeQuote: true,
     credentials: ['TESDA NC-II', 'Tax-compliant', 'Condo work permit ready'],
@@ -172,6 +177,11 @@ const rawListings: RawListing[] = [
     rating: 5.0,
     reviews: 87,
     description: 'Launch-ready landing pages and digital storefront assistance.',
+    specs: [
+      { label: 'Turnaround', value: '5 business days' },
+      { label: 'Revisions', value: '2 rounds included' },
+      { label: 'Platform', value: 'Mobile-friendly storefront' },
+    ],
     badge: 'New',
     freeQuote: true,
     credentials: ['Tax-compliant', 'Background checked'],
@@ -191,6 +201,11 @@ const rawListings: RawListing[] = [
     rating: 4.8,
     reviews: 64,
     description: 'Guided mobility, breath work, and flexibility sessions tailored to your home.',
+    specs: [
+      { label: 'Session length', value: '60 minutes' },
+      { label: 'Skill level', value: 'All experience levels' },
+      { label: 'Equipment', value: 'Mat provided' },
+    ],
     badge: 'Popular',
     freeQuote: false,
     credentials: ['TESDA NC-II', 'Insurance'],
@@ -211,6 +226,11 @@ const rawListings: RawListing[] = [
     rating: 4.7,
     reviews: 90,
     description: 'Deep cleaning, paint protection, and interior refresh packages.',
+    specs: [
+      { label: 'Package', value: 'Interior and exterior' },
+      { label: 'Turnaround', value: '3 hours' },
+      { label: 'Vehicle size', value: 'Sedan or SUV' },
+    ],
     badge: 'Booked',
     freeQuote: true,
     credentials: ['TESDA NC-II', 'Tax-compliant'],
@@ -231,6 +251,11 @@ const rawListings: RawListing[] = [
     rating: 4.9,
     reviews: 41,
     description: 'Transform a room with layout advice, product sourcing, and styling details.',
+    specs: [
+      { label: 'Consultation', value: '90 minutes' },
+      { label: 'Deliverables', value: 'Layout and moodboard' },
+      { label: 'Follow-up', value: 'One revision included' },
+    ],
     badge: 'On trend',
     freeQuote: true,
     credentials: ['Tax-compliant', 'Insurance'],
@@ -251,6 +276,11 @@ const rawListings: RawListing[] = [
     rating: 4.8,
     reviews: 55,
     description: 'Event-day planning, vendor coordination, and setup support for stress-free hosting.',
+    specs: [
+      { label: 'Event size', value: 'Up to 50 guests' },
+      { label: 'Setup time', value: '3 hours' },
+      { label: 'Includes', value: 'Styling and coordination' },
+    ],
     badge: 'Featured',
     freeQuote: true,
     credentials: ['Tax-compliant', 'Insurance'],
@@ -270,6 +300,11 @@ const rawListings: RawListing[] = [
     rating: 4.9,
     reviews: 112,
     description: 'Circuit repair, outlet installation, breaker troubleshooting, and safety inspection.',
+    specs: [
+      { label: 'Work scope', value: 'Wiring and outlets' },
+      { label: 'Parts', value: 'Sourced as needed' },
+      { label: 'Safety check', value: 'Included after repair' },
+    ],
     badge: 'Verified',
     freeQuote: true,
     credentials: ['PRC licensed', 'TESDA NC-II', 'Tax-compliant', 'Condo work permit ready'],
@@ -290,6 +325,11 @@ const rawListings: RawListing[] = [
     rating: 4.8,
     reviews: 96,
     description: 'Leak detection, faucet replacement, toilet repair, and pipe installation.',
+    specs: [
+      { label: 'Work scope', value: 'Leaks and fixtures' },
+      { label: 'Parts', value: 'Common fittings stocked' },
+      { label: 'Cleanup', value: 'Work area cleared' },
+    ],
     badge: 'Popular',
     freeQuote: true,
     credentials: ['PRC licensed', 'TESDA NC-II', 'Condo work permit ready'],
@@ -310,6 +350,11 @@ const rawListings: RawListing[] = [
     rating: 4.7,
     reviews: 73,
     description: 'Kitchen, bathroom, floor, and post-renovation deep cleaning for homes and offices.',
+    specs: [
+      { label: 'Crew size', value: 'Two cleaners' },
+      { label: 'Supplies', value: 'Cleaning products included' },
+      { label: 'Session length', value: 'Four hours' },
+    ],
     badge: 'Available',
     freeQuote: false,
     credentials: ['Background checked', 'Tax-compliant'],
@@ -330,6 +375,11 @@ const rawListings: RawListing[] = [
     rating: 4.9,
     reviews: 38,
     description: 'Tiling, fixture replacement, waterproofing, and full bathroom finishing.',
+    specs: [
+      { label: 'Project length', value: '5-7 days' },
+      { label: 'Materials', value: 'Tiles and fixtures' },
+      { label: 'Site visits', value: 'Two visits included' },
+    ],
     badge: 'Featured',
     freeQuote: true,
     credentials: ['PRC licensed', 'Tax-compliant', 'Insurance', 'Condo work permit ready'],
@@ -349,6 +399,11 @@ const rawListings: RawListing[] = [
     rating: 4.8,
     reviews: 22,
     description: 'Lightly used laptop with charger and original box. Meetup in Manila or Metro Manila delivery.',
+    specs: [
+      { label: 'Condition', value: 'Lightly used' },
+      { label: 'Age', value: '2 years old' },
+      { label: 'Inclusions', value: 'Charger and original box' },
+    ],
     badge: 'Verified seller',
     freeQuote: false,
     credentials: ['Original receipt', 'Authenticity verified'],
@@ -367,6 +422,11 @@ const rawListings: RawListing[] = [
     rating: 4.6,
     reviews: 18,
     description: 'Six-seat solid wood dining set in excellent condition. Buyer may arrange pickup.',
+    specs: [
+      { label: 'Condition', value: 'Well maintained' },
+      { label: 'Seating', value: 'Six-seat set' },
+      { label: 'Inclusions', value: 'Table and six chairs' },
+    ],
     badge: 'Good condition',
     freeQuote: false,
     credentials: ['Seller verified'],
@@ -385,6 +445,11 @@ const rawListings: RawListing[] = [
     rating: 4.7,
     reviews: 31,
     description: 'Fully functional inverter washing machine with remaining service warranty.',
+    specs: [
+      { label: 'Condition', value: 'Fully functional' },
+      { label: 'Age', value: '4 years old' },
+      { label: 'Inclusions', value: 'Inlet and drain hoses' },
+    ],
     badge: 'Warranty',
     freeQuote: false,
     credentials: ['Warranty included', 'Original receipt'],
@@ -403,6 +468,11 @@ const rawListings: RawListing[] = [
     rating: 4.9,
     reviews: 12,
     description: 'Well-maintained automatic sedan with complete records and clean registration.',
+    specs: [
+      { label: 'Condition', value: 'Well maintained' },
+      { label: 'Transmission', value: 'Automatic transmission' },
+      { label: 'Records', value: 'Complete service records' },
+    ],
     badge: 'Clean title',
     freeQuote: false,
     credentials: ['Authenticity verified', 'Original receipt'],
@@ -421,6 +491,11 @@ const rawListings: RawListing[] = [
     rating: 4.8,
     reviews: 44,
     description: 'Fully furnished studio with internet, air-conditioning, and 24-hour security.',
+    specs: [
+      { label: 'Floor area', value: '28 sqm' },
+      { label: 'Furnishing', value: 'Fully furnished' },
+      { label: 'Min. lease', value: 'Six months minimum' },
+    ],
     badge: 'Available now',
     freeQuote: true,
     credentials: ['Verified landlord', 'Condo work permit ready', 'Ready for occupancy'],
@@ -439,6 +514,11 @@ const rawListings: RawListing[] = [
     rating: 4.6,
     reviews: 35,
     description: 'Private furnished room with utilities and Wi-Fi included in the monthly rent.',
+    specs: [
+      { label: 'Floor area', value: '12 sqm' },
+      { label: 'Furnishing', value: 'Bed and wardrobe' },
+      { label: 'Min. lease', value: 'Six months minimum' },
+    ],
     badge: 'New listing',
     freeQuote: false,
     credentials: ['Verified landlord', 'Ready for occupancy'],
@@ -457,6 +537,11 @@ const rawListings: RawListing[] = [
     rating: 4.7,
     reviews: 19,
     description: 'Full-time executive support role for a growing retail operations team.',
+    specs: [
+      { label: 'Schedule', value: 'Weekdays, daytime hours' },
+      { label: 'Experience', value: '2+ years preferred' },
+      { label: 'Work setup', value: 'On-site team role' },
+    ],
     badge: 'Full-time',
     freeQuote: false,
     credentials: ['TESDA NC-II', 'Work permit ready'],
@@ -476,6 +561,11 @@ const rawListings: RawListing[] = [
     rating: 4.9,
     reviews: 27,
     description: 'Hybrid Vue and TypeScript role supporting internal business applications.',
+    specs: [
+      { label: 'Schedule', value: 'Flexible daytime hours' },
+      { label: 'Experience', value: 'Junior-level experience' },
+      { label: 'Employment type', value: 'Permanent role' },
+    ],
     badge: 'Hybrid',
     freeQuote: false,
     credentials: ['Tax-compliant', 'Work permit ready'],
@@ -495,6 +585,11 @@ const rawListings: RawListing[] = [
     rating: 4.8,
     reviews: 51,
     description: 'Beginner-friendly outdoor yoga class open to all fitness levels.',
+    specs: [
+      { label: 'Skill level', value: 'Beginner friendly' },
+      { label: 'Schedule', value: 'Weekend mornings' },
+      { label: 'Group size', value: '12 participants' },
+    ],
     badge: 'Community',
     freeQuote: false,
     credentials: ['Verified organizer'],
@@ -513,6 +608,11 @@ const rawListings: RawListing[] = [
     rating: 4.7,
     reviews: 66,
     description: 'Two-person moving team available for apartment moves and item transport.',
+    specs: [
+      { label: 'Duration', value: 'Half-day booking' },
+      { label: 'Deliverables', value: 'Apartment move support' },
+      { label: 'Crew size', value: 'Two-person crew' },
+    ],
     badge: 'Same day',
     freeQuote: true,
     credentials: ['TESDA NC-II', 'Background checked'],
@@ -531,6 +631,11 @@ const rawListings: RawListing[] = [
     rating: 4.9,
     reviews: 33,
     description: 'Catalog, social media, and ecommerce product photography with basic editing.',
+    specs: [
+      { label: 'Duration', value: 'One-day shoot' },
+      { label: 'Deliverables', value: 'Edited product images' },
+      { label: 'Turnaround', value: 'Five business days' },
+    ],
     badge: 'Portfolio',
     freeQuote: true,
     credentials: ['Tax-compliant', 'Work permit ready'],
@@ -550,6 +655,11 @@ const rawListings: RawListing[] = [
     rating: 4.8,
     reviews: 14,
     description: 'Authentic-inspired mid-century lounge chair with restored teak legs and premium upholstery.',
+    specs: [
+      { label: 'Condition', value: 'Restored upholstery' },
+      { label: 'Restoration', value: 'Teak legs restored' },
+      { label: 'Inclusions', value: 'Chair only' },
+    ],
     badge: 'Vintage',
     freeQuote: false,
     credentials: ['Seller verified'],
@@ -568,6 +678,11 @@ const rawListings: RawListing[] = [
     rating: 4.9,
     reviews: 9,
     description: 'Electric cargo bike with long-range battery, cargo box, and rear child seat option.',
+    specs: [
+      { label: 'Condition', value: 'Good working order' },
+      { label: 'Battery', value: 'Long-range battery' },
+      { label: 'Inclusions', value: 'Cargo box included' },
+    ],
     badge: 'Test ride',
     freeQuote: false,
     credentials: ['Original receipt', 'Authenticity verified'],
@@ -586,6 +701,11 @@ const rawListings: RawListing[] = [
     rating: 4.8,
     reviews: 39,
     description: 'Fully furnished 1-bedroom unit with pool access, covered parking, and 24-hour security.',
+    specs: [
+      { label: 'Floor area', value: '42 sqm' },
+      { label: 'Furnishing', value: 'Fully furnished' },
+      { label: 'Parking', value: 'Covered parking included' },
+    ],
     badge: 'Available now',
     freeQuote: true,
     credentials: ['Verified landlord', 'Condo work permit ready', 'Ready for occupancy'],
@@ -604,6 +724,11 @@ const rawListings: RawListing[] = [
     rating: 4.8,
     reviews: 21,
     description: 'Certified nursing aide available for clinic, home care, and part-time shifts.',
+    specs: [
+      { label: 'Experience', value: 'Three years caregiving' },
+      { label: 'Availability', value: 'Immediate start possible' },
+      { label: 'Shift preference', value: 'Day or night shifts' },
+    ],
     badge: 'Available',
     freeQuote: true,
     credentials: ['PRC licensed', 'TESDA NC-II', 'Background checked'],
@@ -624,6 +749,11 @@ const rawListings: RawListing[] = [
     reviews: 67,
     description:
       'Emergency plumbing in Makati for burst pipes, slab leaks, and blocked drains, including professional hydro-jetting.',
+    specs: [
+      { label: 'Work scope', value: 'Burst pipes and leaks' },
+      { label: 'Equipment', value: 'Hydro-jetting available' },
+      { label: 'Visit length', value: '1-2 hours' },
+    ],
     badge: 'PRC Licensed Plumber',
     freeQuote: true,
     credentials: ['PRC Licensed Plumber', 'TESDA NC-II', 'Background checked'],
@@ -644,6 +774,11 @@ const rawListings: RawListing[] = [
     reviews: 33,
     description:
       'Residential plumbing, drain declogging, leak repair, and fixture installation across Makati.',
+    specs: [
+      { label: 'Work scope', value: 'Leaks and drain clogs' },
+      { label: 'Parts', value: 'Standard fittings stocked' },
+      { label: 'Visit length', value: '1-2 hours' },
+    ],
     badge: 'PRC Licensed Plumber',
     freeQuote: true,
     credentials: ['PRC Licensed Plumber', 'TESDA NC-II'],
@@ -658,6 +793,35 @@ function isoDaysAgo(days: number): string {
   return d.toISOString()
 }
 
+function defaultSpecsFor(item: RawListing): Array<{ label: string; value: string }> {
+  if (item.category === 'Jobs') {
+    return [
+      { label: 'Work setup', value: item.badge },
+      { label: 'Location', value: item.location },
+      { label: 'Verification', value: item.credentials.length ? 'Verified employer' : 'Standard post' },
+    ]
+  }
+  if (item.category === 'Housing') {
+    return [
+      { label: 'Availability', value: item.badge },
+      { label: 'Viewing', value: item.freeQuote ? 'Free ocular visit' : 'By appointment' },
+      { label: 'Area', value: item.location },
+    ]
+  }
+  if (item.category === 'For Sale') {
+    return [
+      { label: 'Condition', value: item.badge },
+      { label: 'Handover', value: `Meetup in ${item.location}` },
+      { label: 'Negotiation', value: item.freeQuote ? 'Open to offers' : 'Fixed price' },
+    ]
+  }
+  return [
+    { label: 'Estimate', value: item.freeQuote ? 'Free quote available' : 'Standard rate' },
+    { label: 'Service area', value: item.location },
+    { label: 'Status', value: item.badge },
+  ]
+}
+
 export const listings: Listing[] = rawListings.map(({ daysAgo = 2, ...item }) => ({
   ...item,
   status: 'active',
@@ -665,6 +829,7 @@ export const listings: Listing[] = rawListings.map(({ daysAgo = 2, ...item }) =>
   views: item.views ?? 100,
   createdAt: isoDaysAgo(daysAgo),
   gallery: item.gallery ?? [item.image],
+  specs: item.specs ?? defaultSpecsFor(item),
 }))
 
 export const providers: Provider[] = [
