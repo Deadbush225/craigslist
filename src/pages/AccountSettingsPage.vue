@@ -376,6 +376,54 @@ onBeforeRouteLeave(async () => {
         </div>
       </section>
 
+      <!-- Accessibility -->
+      <section class="card bg-base-100 border border-base-300 shadow-sm">
+        <div class="card-body p-5 sm:p-6 gap-2">
+          <div>
+            <h2 class="card-title text-lg">Accessibility</h2>
+            <p class="text-xs text-base-content/60">
+              Changes apply immediately across the site and are saved in this browser.
+            </p>
+          </div>
+          <div class="divide-y divide-base-200">
+            <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
+              <span>
+                <strong class="text-sm">High-contrast mode</strong>
+                <small class="block text-xs text-base-content/60">
+                  Increases text, border, and focus ring contrast
+                </small>
+              </span>
+              <input
+                type="checkbox"
+                role="switch"
+                class="toggle toggle-primary toggle-sm"
+                aria-label="Toggle high-contrast mode"
+                :aria-checked="store.state.accessibility.highContrast"
+                :checked="store.state.accessibility.highContrast"
+                @change="store.toggleHighContrast()"
+              />
+            </label>
+            <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
+              <span>
+                <strong class="text-sm">OpenDyslexic font</strong>
+                <small class="block text-xs text-base-content/60">
+                  Uses the OpenDyslexic typeface with wider letter spacing
+                </small>
+              </span>
+              <input
+                type="checkbox"
+                role="switch"
+                class="toggle toggle-primary toggle-sm"
+                aria-label="Toggle OpenDyslexic font"
+                :aria-checked="store.state.accessibility.dyslexicFont"
+                :checked="store.state.accessibility.dyslexicFont"
+                @change="store.toggleDyslexicFont()"
+              />
+            </label>
+          </div>
+        </div>
+      </section>
+
       <!-- Password & Security -->
       <section class="card bg-base-100 border border-base-300 shadow-sm">
         <div class="card-body p-5 sm:p-7 gap-4">
