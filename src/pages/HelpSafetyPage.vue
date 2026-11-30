@@ -91,7 +91,7 @@ const redFlags = [
   {
     icon: 'sell',
     title: 'Too-good-to-be-true prices',
-    desc: 'High-demand tech, cars, or condos priced far below market value.',
+    desc: 'Tech, cars, or condos priced far below market value.',
   },
   {
     icon: 'forum',
@@ -102,8 +102,11 @@ const redFlags = [
 
 const shortcuts = [
   { key: '/', action: 'Focus search' },
-  { key: 'Esc', action: 'Close suggestions' },
+  { key: 'Esc', action: 'Close suggestions or modals' },
   { key: '← / →', action: 'Cycle listing photos' },
+  { key: 'Enter', action: 'Submit search or open item' },
+  { key: 'Tab', action: 'Move to next interactive element' },
+  { key: 'Shift + Tab', action: 'Move to previous element' },
 ]
 
 const isAllSelected = computed(() => selectedTopics.value.length === 0)
@@ -227,10 +230,10 @@ function resetFilters() {
       </form>
     </section>
 
-    <!-- Horizontal Red Flags Strip (no heavy tiles) -->
-    <section id="scam-prevention" class="space-y-3 scroll-mt-24">
-      <div class="flex flex-col flex-wrap items-baseline justify-between gap-2">
-        <h2 class="text-lg font-bold tracking-tight flex items-center gap-2">
+    <!-- Vertical Red Flags List -->
+    <section id="scam-prevention" class="space-y-4 scroll-mt-24">
+      <div class="space-y-1">
+        <h2 class="text-lg sm:text-xl font-bold tracking-tight flex items-center gap-2">
           <span class="material-symbols-outlined text-warning text-[20px]">warning</span>
           Watch Out For
         </h2>
@@ -239,18 +242,18 @@ function resetFilters() {
         </p>
       </div>
 
-      <div class="rounded-xl border border-warning/35 bg-base-100 divide-y lg:divide-y-0 lg:divide-x divide-base-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="rounded-box border border-base-300 bg-base-100 shadow-sm divide-y divide-base-200 grid grid-cols-2 ">
         <div
           v-for="flag in redFlags"
           :key="flag.title"
-          class="p-4 flex items-start gap-3"
+          class="p-4 border-r border-b border-base-300 flex items-start gap-3"
         >
           <span class="material-symbols-outlined text-warning text-[20px] mt-0.5 shrink-0">
             {{ flag.icon }}
           </span>
           <div class="space-y-0.5 min-w-0">
-            <h3 class="font-semibold text-sm leading-snug">{{ flag.title }}</h3>
-            <p class="text-xs text-base-content/70 leading-relaxed">{{ flag.desc }}</p>
+            <h3 class="font-semibold text-sm sm:text-base leading-snug">{{ flag.title }}</h3>
+            <p class="text-sm text-base-content/75 leading-relaxed">{{ flag.desc }}</p>
           </div>
         </div>
       </div>
@@ -259,7 +262,7 @@ function resetFilters() {
     <!-- Searchable FAQ Section with Multi-Option Filter Box -->
     <section ref="faqSectionRef" class="space-y-4 scroll-mt-24">
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
+        <div class="space-y-1">
           <h2 class="text-lg sm:text-xl font-bold tracking-tight">Frequently Asked Questions</h2>
           <p class="text-xs text-base-content/65">
             Select one or more topics to narrow down articles.
@@ -322,7 +325,7 @@ function resetFilters() {
         <div
           v-for="faq in filteredFaqs"
           :key="faq.id"
-          class="collapse collapse-arrow join-item border-b border-base-200 last:border-b-0"
+          class="collapse collapse-arrow join-item border-b border-base-300 last:border-b-0"
           :class="openFaqId === faq.id ? 'collapse-open' : 'collapse-close'"
         >
           <button
@@ -341,21 +344,30 @@ function resetFilters() {
       </div>
     </section>
 
-    <section class="overflow-hidden rounded-xl border border-base-300 bg-base-100 shadow-sm">
-      <div class="flex items-center gap-2 border-b border-base-200 px-4 py-3">
-        <span class="material-symbols-outlined text-primary text-[20px]">keyboard</span>
-        <h2 class="text-base font-semibold">Keyboard Shortcuts</h2>
+    <!-- 2-Column Keyboard Shortcuts -->
+    <section class="space-y-4 scroll-mt-24">
+      <div class="space-y-1">
+        <h2 class="text-lg sm:text-xl font-bold tracking-tight flex items-center gap-2">
+          <span class="material-symbols-outlined text-primary text-[20px]">keyboard</span>
+          Keyboard Shortcuts
+        </h2>
+        <p class="text-xs text-base-content/65">
+          Use these shortcuts to navigate the site faster.
+        </p>
       </div>
-      <ul class="divide-y divide-base-200 px-4">
-        <li
-          v-for="shortcut in shortcuts"
-          :key="shortcut.key"
-          class="flex items-center justify-between gap-4 py-3 text-sm"
-        >
-          <span class="text-base-content/75">{{ shortcut.action }}</span>
-          <kbd class="kbd kbd-sm shrink-0 font-bold">{{ shortcut.key }}</kbd>
-        </li>
-      </ul>
+
+      <div class="overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm">
+        <ul class="grid grid-cols-1 sm:grid-cols-2 divide-y divide-base-200 sm:divide-y-0">
+          <li
+            v-for="shortcut in shortcuts"
+            :key="shortcut.key"
+            class="flex items-center justify-between gap-4 px-4 py-3.5 text-sm sm:border-b sm:border-base-300 sm:odd:border-r sm:nth-last-[-n+2]:border-b-0"
+          >
+            <span class="text-base-content/75">{{ shortcut.action }}</span>
+            <kbd class="kbd kbd-sm shrink-0 font-bold">{{ shortcut.key }}</kbd>
+          </li>
+        </ul>
+      </div>
     </section>
   </div>
 </template>
