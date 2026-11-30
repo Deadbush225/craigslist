@@ -17,10 +17,6 @@ const store = useAppStore()
 const drawerOpen = ref(false)
 const manualCollapsed = ref(false)
 const sidebarCollapsed = ref(false)
-const footerRef = ref<HTMLElement | null>(null)
-const footerVisible = ref(false)
-let footerObserver: IntersectionObserver | null = null
-
 providePageBreadcrumbs()
 useKeyboardShortcuts(toggleSidebar)
 
@@ -29,6 +25,7 @@ function handleEscape() {
 }
 
 onMounted(() => window.addEventListener('app:escape', handleEscape))
+onBeforeUnmount(() => window.removeEventListener('app:escape', handleEscape))
 
 const isAuthRoute = computed(() => {
   const path = route.path.toLowerCase()
@@ -61,31 +58,6 @@ watch(
   },
 )
 
-// Observe the footer wrapper whenever it mounts/unmounts across routes
-watch(
-  footerRef,
-  (el) => {
-    footerObserver?.disconnect()
-    footerObserver = null
-    footerVisible.value = false
-
-    if (!el) return
-
-    footerObserver = new IntersectionObserver(
-      ([entry]) => {
-        footerVisible.value = Boolean(entry?.isIntersecting)
-      },
-      { threshold: 0.15 },
-    )
-    footerObserver.observe(el)
-  },
-  { flush: 'post' },
-)
-
-onBeforeUnmount(() => {
-  window.removeEventListener('app:escape', handleEscape)
-  footerObserver?.disconnect()
-})
 </script>
 
 <template>
@@ -102,26 +74,20 @@ onBeforeUnmount(() => {
       <AppNavbar />
 
       <main class="main-content min-h-[calc(100dvh-4rem)]">
-        <RouterView />
+        <RouterView v-slot="{ Component }">
+          <Transition name="page" mode="out-in">
+            <component :is="Component" :key="route.path" />
+          </Transition>
+        </RouterView>
       </main>
 
-      <div
-        ref="footerRef"
-        class="transition-all duration-300 ease-out motion-reduce:transition-none motion-reduce:transform-none"
-        :class="
-          footerVisible
-            ? 'opacity-100 translate-y-0'
-            : 'opacity-0 translate-y-3 pointer-events-none'
-        "
-      >
-        <AppFooter />
-      </div>
+      <AppFooter />
     </div>
 
     <aside class="drawer-side z-40">
       <label for="app-drawer" aria-label="Close navigation" class="drawer-overlay"></label>
       <div
-        class="flex min-h-full flex-col border-r border-base-300 bg-base-100 px-3 py-4 transition-[width] duration-300 ease-out"
+        class="flex min-h-full flex-col border-r border-base-300 bg-base-100 px-3 py-4"
         :class="sidebarCollapsed ? 'w-64 lg:w-20' : 'w-64'"
       >
         <!-- Vertical Scroll Logo Transition -->
@@ -132,11 +98,11 @@ onBeforeUnmount(() => {
         >
           <!-- Full BrandLogo: swipes up on collapse, scrolls down on expand -->
           <div
-            class="absolute inset-0 flex items-center px-2 transition-all duration-300 ease-out motion-reduce:transition-none"
+            class="absolute inset-0 flex items-center px-2 transition-opacity duration-200 ease-out"
             :class="
               sidebarCollapsed
-                ? 'lg:-translate-y-full lg:opacity-0 lg:pointer-events-none'
-                : 'translate-y-0 opacity-100'
+                ? 'lg:opacity-0 lg:pointer-events-none'
+                : 'opacity-100'
             "
           >
             <BrandLogo subtitle="Metro Manila" class="whitespace-nowrap" />
@@ -144,11 +110,11 @@ onBeforeUnmount(() => {
 
           <!-- Compact Icon Logo: scrolls into view on collapse, rolls down on expand -->
           <div
-            class="absolute inset-0 hidden lg:flex items-center justify-center transition-all duration-300 ease-out motion-reduce:transition-none"
+            class="absolute inset-0 hidden lg:flex items-center justify-center transition-opacity duration-200 ease-out"
             :class="
               sidebarCollapsed
-                ? 'translate-y-0 opacity-100'
-                : 'translate-y-full opacity-0 pointer-events-none'
+                ? 'opacity-100'
+                : 'opacity-0 pointer-events-none'
             "
           >
             <img
@@ -171,7 +137,7 @@ onBeforeUnmount(() => {
             <RouterLink
               to="/"
               exact-active-class="menu-active"
-              class="flex w-full min-w-0 items-center gap-3 whitespace-nowrap px-4"
+              class="flex w-full min-w-0 items-center gap-3 whitespace-nowrap px-4 transition-colors duration-150"
             >
               <span class="material-symbols-outlined shrink-0 text-[24px] leading-none">home</span>
               <span

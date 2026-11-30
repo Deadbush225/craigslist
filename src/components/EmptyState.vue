@@ -20,8 +20,9 @@ defineEmits<{
 <template>
   <div
     class="card border border-dashed border-base-300 bg-base-100 p-10 text-center items-center gap-3"
+    v-reveal
   >
-    <div class="grid h-14 w-14 place-items-center rounded-full bg-base-200 text-base-content/50">
+    <div class="grid h-14 w-14 place-items-center rounded-full bg-base-200 text-base-content/50 animate-[motion-enter_360ms_var(--ease-out-expo)_both]">
       <span class="material-symbols-outlined text-3xl">{{ icon }}</span>
     </div>
     <h3 class="text-lg font-bold">{{ title }}</h3>

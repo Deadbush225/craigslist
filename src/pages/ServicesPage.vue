@@ -651,7 +651,13 @@ function setActiveView(view: 'browse' | 'inquiries') {
     </section>
 
     <!-- Subcategory Filter Row -->
-    <div v-if="activeView === 'browse' && availableSubcategories.length > 0" class="flex flex-wrap gap-2" aria-label="Subcategory filters">
+    <TransitionGroup
+      v-if="activeView === 'browse' && availableSubcategories.length > 0"
+      name="list-item"
+      tag="div"
+      class="flex flex-wrap gap-2"
+      aria-label="Subcategory filters"
+    >
       <button
         v-for="subcategory in availableSubcategories"
         :key="subcategory"
@@ -662,7 +668,7 @@ function setActiveView(view: 'browse' | 'inquiries') {
       >
         {{ subcategory }}
       </button>
-    </div>
+    </TransitionGroup>
 
     <!-- Mobile Filter Toggle -->
     <div v-if="activeView === 'browse'" class="flex items-center justify-between lg:hidden">
@@ -696,9 +702,10 @@ function setActiveView(view: 'browse' | 'inquiries') {
 
     <!-- Main Layout: Sidebar Filters + Results -->
     <div v-if="activeView === 'browse'" class="grid grid-cols-1 lg:grid-cols-[18.5rem_minmax(0,1fr)] gap-6">
+      <Transition name="collapse-panel">
       <aside
-        class="card bg-base-100 border border-base-300 shadow-sm h-fit lg:sticky lg:top-20"
-        :class="mobileFiltersOpen ? 'block' : 'hidden lg:block'"
+        v-show="mobileFiltersOpen"
+        class="card bg-base-100 border border-base-300 shadow-sm h-fit lg:sticky lg:top-20 lg:!block"
       >
         <div class="card-body p-5 gap-4">
           <div class="flex items-center justify-between gap-2">
@@ -948,6 +955,7 @@ function setActiveView(view: 'browse' | 'inquiries') {
           </div>
         </div>
       </aside>
+      </Transition>
 
       <!-- Results Column -->
       <div class="min-w-0 space-y-4">
@@ -982,26 +990,35 @@ function setActiveView(view: 'browse' | 'inquiries') {
         </div>
 
         <!-- Active Filter Chips (H1 Status + H3 Easy Undo/Clear) -->
-        <div v-if="activeFilterChips.length > 0" class="flex flex-wrap items-center gap-2">
-          <BaseTooltip
+        <TransitionGroup
+          v-if="activeFilterChips.length > 0"
+          name="list-item"
+          tag="div"
+          class="flex flex-wrap items-center gap-2"
+        >
+          <span
             v-for="chip in activeFilterChips"
             :key="chip.key"
-            text="Click to remove filter"
-            position="top"
+            class="inline-flex"
           >
-            <button
-              type="button"
-              :aria-label="`Remove filter ${chip.label}`"
-              class="badge badge-outline gap-1.5 py-3 px-2.5 bg-base-100 hover:badge-error hover:text-error-content cursor-pointer transition"
-              @click="chip.clear"
-            >
-              <span>{{ chip.label }}</span>
-              <span class="material-symbols-outlined text-[14px]">close</span>
-            </button>
-          </BaseTooltip>
-        </div>
+            <BaseTooltip text="Click to remove filter" position="top">
+              <button
+                type="button"
+                :aria-label="`Remove filter ${chip.label}`"
+                class="badge badge-outline gap-1.5 py-3 px-2.5 bg-base-100 hover:badge-error hover:text-error-content cursor-pointer transition-colors"
+                @click="chip.clear"
+              >
+                <span>{{ chip.label }}</span>
+                <span class="material-symbols-outlined text-[14px]">close</span>
+              </button>
+            </BaseTooltip>
+          </span>
+        </TransitionGroup>
 
-        <div v-if="filteredListings.length > 0" class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+        <div
+          v-if="filteredListings.length > 0"
+          class="grid grid-cols-1 xl:grid-cols-2 gap-5"
+        >
           <ListingCard v-for="listing in filteredListings" :key="listing.id" :listing="listing" />
         </div>
 

@@ -239,7 +239,7 @@ function resetFilters() {
     </section>
 
     <!-- Vertical Red Flags List -->
-    <section id="scam-prevention" class="space-y-4 scroll-mt-24">
+    <section id="scam-prevention" v-reveal class="space-y-4 scroll-mt-24">
       <div class="space-y-1">
         <h2 class="text-lg sm:text-xl font-bold tracking-tight flex items-center gap-2">
           <span class="material-symbols-outlined text-warning text-[20px]">warning</span>
@@ -271,7 +271,7 @@ function resetFilters() {
     <section ref="faqSectionRef" class="space-y-4 scroll-mt-24">
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div class="space-y-1">
-          <h2 class="text-lg sm:text-xl font-bold tracking-tight">Frequently Asked Questions</h2>
+          <h2 class="text-lg sm:text-xl font-bold tracking-tight"><span class="material-symbols-outlined text-secondary text-[20px]">question_mark</span>Frequently Asked Questions</h2>
           <p class="text-xs text-base-content/65">
             Select one or more topics to narrow down articles.
           </p>
@@ -285,11 +285,11 @@ function resetFilters() {
         >
           <button
             type="button"
-            class="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer"
+            class="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer transition-transform duration-150"
             :class="
               isAllSelected
-                ? 'bg-base-100 text-primary shadow-xs ring-1 ring-base-300/80'
-                : 'text-base-content/70 hover:text-base-content hover:bg-base-100/50'
+                ? 'bg-base-100 text-primary shadow-xs ring-1 ring-base-300/80 scale-[1.02]'
+                : 'text-base-content/70 hover:text-base-content hover:bg-base-100/50 scale-100'
             "
             :aria-pressed="isAllSelected"
             @click="selectAllTopics"
@@ -302,11 +302,11 @@ function resetFilters() {
             v-for="topic in topics"
             :key="topic.id"
             type="button"
-            class="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer"
+            class="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer transition-transform duration-150"
             :class="
               selectedTopics.includes(topic.id)
-                ? 'bg-base-100 text-primary shadow-xs ring-1 ring-primary/30'
-                : 'text-base-content/70 hover:text-base-content hover:bg-base-100/50'
+                ? 'bg-base-100 text-primary shadow-xs ring-1 ring-primary/30 scale-[1.02]'
+                : 'text-base-content/70 hover:text-base-content hover:bg-base-100/50 scale-100'
             "
             :aria-pressed="selectedTopics.includes(topic.id)"
             @click="toggleTopic(topic.id)"
@@ -329,7 +329,7 @@ function resetFilters() {
         @action="resetFilters"
       />
 
-      <div v-else class="join join-vertical w-full bg-base-100 border border-base-300 rounded-box shadow-sm">
+      <TransitionGroup v-else name="list-item" tag="div" class="join join-vertical w-full bg-base-100 border border-base-300 rounded-box shadow-sm">
         <div
           v-for="faq in filteredFaqs"
           :key="faq.id"
@@ -349,11 +349,11 @@ function resetFilters() {
             <p class="pt-1">{{ faq.answer }}</p>
           </div>
         </div>
-      </div>
+      </TransitionGroup>
     </section>
 
     <!-- 2-Column Keyboard Shortcuts -->
-    <section id="keyboard-shortcuts" class="space-y-4 scroll-mt-24">
+    <section id="keyboard-shortcuts" v-reveal class="space-y-4 scroll-mt-24">
       <div class="space-y-1">
         <h2 class="text-lg sm:text-xl font-bold tracking-tight flex items-center gap-2">
           <span class="material-symbols-outlined text-primary text-[20px]">keyboard</span>

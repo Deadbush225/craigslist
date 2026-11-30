@@ -230,7 +230,9 @@ onBeforeRouteLeave(async () => {
         </div>
 
         <div class="flex items-center gap-2">
-          <span v-if="dirty" class="badge badge-warning badge-soft font-semibold">Unsaved changes</span>
+          <Transition name="fade-scale">
+            <span v-if="dirty" class="badge badge-warning badge-soft font-semibold">Unsaved changes</span>
+          </Transition>
           <button type="button" class="btn btn-ghost btn-sm" :disabled="!dirty" @click="discardChanges">
             Discard
           </button>
@@ -250,7 +252,9 @@ onBeforeRouteLeave(async () => {
             <div class="flex flex-col items-center gap-3">
               <div class="avatar">
                 <div class="w-28 rounded-full ring ring-base-300 ring-offset-2 ring-offset-base-100">
-                  <img :src="form.avatar" :alt="form.name" />
+                  <Transition name="fade-scale" mode="out-in">
+                    <img :key="form.avatar" :src="form.avatar" :alt="form.name" />
+                  </Transition>
                 </div>
               </div>
               <label class="btn btn-outline btn-xs gap-1 cursor-pointer">
@@ -271,9 +275,11 @@ onBeforeRouteLeave(async () => {
                   class="input input-bordered w-full"
                   :class="{ 'input-error': validationErrors.name }"
                 />
-                <span v-if="validationErrors.name" class="text-xs text-error pt-1">
-                  {{ validationErrors.name }}
-                </span>
+                <Transition name="fade-scale">
+                  <span v-if="validationErrors.name" class="text-xs text-error pt-1">
+                    {{ validationErrors.name }}
+                  </span>
+                </Transition>
               </fieldset>
 
               <fieldset class="fieldset">
@@ -295,9 +301,11 @@ onBeforeRouteLeave(async () => {
                   class="input input-bordered w-full"
                   :class="{ 'input-error': validationErrors.email }"
                 />
-                <span v-if="validationErrors.email" class="text-xs text-error pt-1">
-                  {{ validationErrors.email }}
-                </span>
+                <Transition name="fade-scale">
+                  <span v-if="validationErrors.email" class="text-xs text-error pt-1">
+                    {{ validationErrors.email }}
+                  </span>
+                </Transition>
               </fieldset>
 
               <fieldset class="fieldset">
@@ -427,9 +435,11 @@ onBeforeRouteLeave(async () => {
             </fieldset>
           </div>
 
-          <p v-if="validationErrors.password" class="text-xs text-error font-medium">
-            {{ validationErrors.password }}
-          </p>
+          <Transition name="fade-scale">
+            <p v-if="validationErrors.password" class="text-xs text-error font-medium">
+              {{ validationErrors.password }}
+            </p>
+          </Transition>
 
           <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
             <label class="label cursor-pointer gap-2 p-0">

@@ -14,7 +14,7 @@ withDefaults(
 </script>
 
 <template>
-  <div class="flex items-center gap-2.5 pl-4">
+  <div class="flex items-center gap-2.5 pl-4 transition-transform duration-200 hover:scale-[1.01]">
     <img
       :src="Logo"
       alt="Craigslist logo"

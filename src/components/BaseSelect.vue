@@ -199,7 +199,6 @@ function openMenu() {
 
 function closeMenu(restoreFocus = false) {
   if (!isOpen.value) return
-  isPositioned.value = false
   isOpen.value = false
   activeIndex.value = -1
   removeOpenListeners()
@@ -322,14 +321,15 @@ onBeforeUnmount(() => {
     </button>
 
     <Teleport :to="teleportTarget">
-      <ul
-        v-if="isOpen"
-        :id="listboxId"
-        ref="listRef"
-        role="listbox"
-        class="menu fixed flex-nowrap overflow-y-auto rounded-box border border-base-300 bg-base-100 p-2 shadow-lg z-1000"
-        :class="[props.menuHeightClass, filteredMenuWidthClass]"
-        :style="[menuStyle, { visibility: isPositioned ? 'visible' : 'hidden' }]"
+      <Transition name="fade-scale">
+        <ul
+          v-if="isOpen"
+          :id="listboxId"
+          ref="listRef"
+          role="listbox"
+          class="menu fixed flex-nowrap overflow-y-auto rounded-box border border-base-300 bg-base-100 p-2 shadow-lg z-1000"
+          :class="[props.menuHeightClass, filteredMenuWidthClass]"
+          :style="[menuStyle, { visibility: isPositioned ? 'visible' : 'hidden' }]"
         >
         <li v-if="props.menuTitle" class="menu-title text-xs">
           {{ props.menuTitle }}
@@ -352,6 +352,7 @@ onBeforeUnmount(() => {
                 'menu-active': option.value === props.modelValue,
                 'bg-base-200': index === activeIndex && option.value !== props.modelValue,
               }"
+              class="transition-opacity duration-150 hover:opacity-80"
               @mouseenter="activeIndex = index"
               @click="selectOption(option)"
             >
@@ -365,7 +366,8 @@ onBeforeUnmount(() => {
             </button>
           </li>
         </template>
-      </ul>
+        </ul>
+      </Transition>
     </Teleport>
   </div>
 </template>

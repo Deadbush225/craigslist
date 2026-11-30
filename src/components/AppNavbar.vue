@@ -87,7 +87,7 @@ function closeActiveDropdown() {
       <BaseTooltip v-if="store.isAuthenticated.value" text="Messages" position="bottom">
         <RouterLink
           to="/messaging"
-          class="btn btn-ghost btn-circle btn-sm indicator"
+          class="btn btn-ghost btn-circle indicator"
           aria-label="Messages"
         >
           <span

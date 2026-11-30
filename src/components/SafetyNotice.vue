@@ -46,12 +46,16 @@ function hideWarningsForSession() {
 </script>
 
 <template>
-  <div
-    v-if="!warningsHidden"
-    role="alert"
-    class="alert flex items-start text-left border border-warning/40 bg-warning/10 text-base-content"
-    :class="compact ? 'gap-2.5 py-2.5 px-3 text-xs' : 'gap-3.5 p-4 text-sm'"
-  >
+  <Transition name="collapse-panel">
+    <div
+      v-if="!warningsHidden"
+      class="motion-collapse"
+    >
+      <div
+        role="alert"
+        class="alert flex items-start text-left border border-warning/40 bg-warning/10 text-base-content"
+        :class="compact ? 'gap-2.5 py-2.5 px-3 text-xs' : 'gap-3.5 p-4 text-sm'"
+      >
     <span
       class="material-symbols-outlined text-warning shrink-0 mt-0.5"
       :class="compact ? 'text-[18px]' : 'text-[22px]'"
@@ -85,5 +89,7 @@ function hideWarningsForSession() {
         </BaseTooltip>
       </div>
     </div>
-  </div>
+      </div>
+    </div>
+  </Transition>
 </template>

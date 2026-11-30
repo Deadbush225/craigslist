@@ -16,6 +16,7 @@ const router = useRouter()
 const store = useAppStore()
 
 const activeImage = ref(0)
+const galleryDirection = ref<'next' | 'prev'>('next')
 const reportOpen = ref(false)
 
 const listingId = computed(() => Number(props.id))
@@ -100,7 +101,13 @@ const relatedListings = computed(() => {
 
 function moveGallery(step: number) {
   if (gallery.value.length <= 1) return
+  galleryDirection.value = step > 0 ? 'next' : 'prev'
   activeImage.value = (activeImage.value + step + gallery.value.length) % gallery.value.length
+}
+
+function selectGalleryImage(index: number) {
+  galleryDirection.value = index >= activeImage.value ? 'next' : 'prev'
+  activeImage.value = index
 }
 
 function handleGalleryShortcut(event: Event) {
@@ -202,7 +209,14 @@ onBeforeUnmount(() => {
           <!-- Photo Carousel & Header Card -->
           <section class="card bg-base-100 border border-base-300 shadow-sm">
             <figure class="relative h-80 sm:h-100 bg-base-200 overflow-visible">
-              <img :src="currentPhoto" :alt="listing.title" class="h-full w-full object-cover rounded-t-box" />
+              <Transition :name="`photo-${galleryDirection}`" mode="out-in">
+                <img
+                  :key="activeImage"
+                  :src="currentPhoto"
+                  :alt="listing.title"
+                  class="h-full w-full object-cover rounded-t-box"
+                />
+              </Transition>
 
               <div
                 v-if="gallery.length > 1"
@@ -251,7 +265,7 @@ onBeforeUnmount(() => {
                         : 'border-transparent opacity-65 hover:opacity-100'
                     "
                     :aria-label="`View photo ${index + 1}`"
-                    @click="activeImage = index"
+                    @click="selectGalleryImage(index)"
                     >
                     <img :src="photo" :alt="`${listing.title} thumbnail ${index + 1}`" class="h-full w-full object-cover" />
                     </button>
@@ -399,7 +413,7 @@ onBeforeUnmount(() => {
                   >
                       <span
                       class="material-symbols-outlined text-[20px]"
-                      :class="{ 'material-symbols-filled': isSaved }"
+                      :class="{ 'material-symbols-filled animate-heart-pop': isSaved }"
                       >
                       favorite
                       </span>
@@ -515,7 +529,7 @@ onBeforeUnmount(() => {
             </RouterLink>
           </BaseTooltip>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div v-reveal class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           <ListingCard v-for="item in relatedListings" :key="item.id" :listing="item" />
         </div>
       </section>

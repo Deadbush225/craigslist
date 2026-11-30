@@ -483,8 +483,10 @@ onBeforeUnmount(cancelAutomatedReply)
       </aside>
 
       <!-- Active Chat Pane -->
+      <Transition name="fade-scale" mode="out-in">
       <section
         v-if="selectedConversation"
+        :key="selectedConversation.id"
         class="card bg-base-100 border border-base-300 shadow-sm overflow-hidden flex flex-col"
       >
         <!-- Conversation Header -->
@@ -613,10 +615,12 @@ onBeforeUnmount(cancelAutomatedReply)
         </div>
 
         <!-- Contextual Pre-Meetup Safety Checklist Drawer (H5 / H10) -->
+        <Transition name="collapse-panel">
         <div
           v-if="checklistOpen"
-          class="border-b border-base-300 bg-base-100 px-5 py-3.5 space-y-2.5"
+          class="motion-collapse"
         >
+          <div class="border-b border-base-300 bg-base-100 px-5 py-3.5 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
             <div>
               <h3 class="text-xs font-bold uppercase tracking-wide text-base-content/80 flex items-center gap-1.5">
@@ -678,6 +682,8 @@ onBeforeUnmount(cancelAutomatedReply)
             </label>
           </div>
         </div>
+        </div>
+        </Transition>
 
         <!-- Inline Anti-Scam Safety Banner (H5 / H10) -->
         <div v-if="showSafetyTips" class="px-4 pt-3 bg-base-200/40">
@@ -747,12 +753,16 @@ onBeforeUnmount(cancelAutomatedReply)
 
         <div v-else class="border-t border-base-300 bg-base-100 p-4 space-y-2.5">
           <!-- Proactive Scam Keyword Alert (H5) -->
-          <div v-if="scamWarningDetected" role="alert" class="alert alert-warning alert-soft text-xs py-2">
-            <span class="material-symbols-outlined text-[18px]">gpp_maybe</span>
-            <span>
-              Heads-up: Avoid sharing OTPs, PINs, or advance deposits before verifying in person.
-            </span>
+          <Transition name="collapse-panel">
+          <div v-if="scamWarningDetected" class="motion-collapse">
+            <div role="alert" class="alert alert-warning alert-soft text-xs py-2">
+              <span class="material-symbols-outlined text-[18px]">gpp_maybe</span>
+              <span>
+                Heads-up: Avoid sharing OTPs, PINs, or advance deposits before verifying in person.
+              </span>
+            </div>
           </div>
+          </Transition>
 
           <!-- Quick Reply Chips (H7) -->
           <div class="flex flex-wrap gap-1.5">
@@ -764,7 +774,7 @@ onBeforeUnmount(cancelAutomatedReply)
             >
               <button
                 type="button"
-                class="btn btn-xs btn-ghost border border-base-300 rounded-full font-normal text-xs"
+                class="btn motion-press btn-xs btn-ghost border border-base-300 rounded-full font-normal text-xs"
                 @click="useQuickReply(reply)"
               >
                 {{ reply }}
@@ -791,7 +801,6 @@ onBeforeUnmount(cancelAutomatedReply)
           </form>
         </div>
       </section>
-
       <EmptyState
         v-else
         icon="chat_bubble_outline"
@@ -800,6 +809,7 @@ onBeforeUnmount(cancelAutomatedReply)
         action-label="Start New Inquiry"
         @action="openNewChat"
       />
+      </Transition>
     </div>
 
     <!-- New Chat Modal -->
@@ -859,11 +869,11 @@ onBeforeUnmount(cancelAutomatedReply)
 
 <style scoped>
 .message-enter {
-  animation: message-enter 260ms ease-out both;
+  animation: message-enter 260ms var(--ease-out-expo) both;
 }
 
 .provider-typing {
-  animation: message-enter 220ms ease-out both;
+  animation: message-enter 220ms var(--ease-out-expo) both;
 }
 
 .typing-dot {
@@ -872,7 +882,7 @@ onBeforeUnmount(cancelAutomatedReply)
   border-radius: 9999px;
   background: currentColor;
   opacity: 0.45;
-  animation: typing-pulse 900ms ease-in-out infinite;
+  animation: typing-pulse 900ms var(--ease-in-out-smooth) infinite;
 }
 
 .typing-dot:nth-child(2) {

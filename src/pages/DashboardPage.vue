@@ -183,8 +183,9 @@ function exportCsvReport() {
       <!-- Live Stat Cards -->
       <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <div
-          v-for="stat in stats"
+          v-for="(stat, index) in stats"
           :key="stat.label"
+          v-reveal="{ delay: index * 45 }"
           class="card bg-base-100 border border-base-300 shadow-sm"
         >
           <div class="card-body p-4 flex-row items-center justify-between gap-3">
@@ -276,7 +277,7 @@ function exportCsvReport() {
                   <th class="text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody>
+              <TransitionGroup name="list-item" tag="tbody">
                 <tr v-for="listing in filteredMyListings" :key="listing.id">
                   <td>
                     <div class="flex items-center gap-3 min-w-55">
@@ -346,7 +347,7 @@ function exportCsvReport() {
                     </div>
                   </td>
                 </tr>
-              </tbody>
+              </TransitionGroup>
             </table>
           </div>
         </div>
@@ -363,13 +364,13 @@ function exportCsvReport() {
           @action="router.push('/services')"
         />
 
-        <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <TransitionGroup v-else name="list-item" tag="div" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           <ListingCard
             v-for="listing in store.savedListings.value"
             :key="listing.id"
             :listing="listing"
           />
-        </div>
+        </TransitionGroup>
       </section>
 
       <!-- Tab 3: Live Activity -->

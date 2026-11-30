@@ -43,12 +43,13 @@ function triggerAction(id: number, fn?: () => void) {
     role="status"
     aria-live="polite"
   >
-    <div
-      v-for="toast in store.toasts.value"
-      :key="toast.id"
-      class="alert shadow-lg flex items-center gap-2 py-3"
-      :class="alertClass(toast.type)"
-    >
+    <TransitionGroup name="toast-list" tag="div" class="flex flex-col gap-2">
+      <div
+        v-for="toast in store.toasts.value"
+        :key="toast.id"
+        class="alert shadow-lg flex items-center gap-2 py-3"
+        :class="alertClass(toast.type)"
+      >
       <span class="material-symbols-outlined text-[20px] shrink-0">{{ iconName(toast.type) }}</span>
       <span class="text-sm font-medium flex-1">{{ toast.message }}</span>
 
@@ -71,6 +72,7 @@ function triggerAction(id: number, fn?: () => void) {
           <span class="material-symbols-outlined text-[16px]">close</span>
         </button>
       </BaseTooltip>
-    </div>
+      </div>
+    </TransitionGroup>
   </div>
 </template>

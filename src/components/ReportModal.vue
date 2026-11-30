@@ -14,6 +14,18 @@ const emit = defineEmits<{
 }>()
 
 const store = useAppStore()
+const rendered = ref(props.open)
+
+watch(
+  () => props.open,
+  (open) => {
+    if (open) rendered.value = true
+  },
+)
+
+function finishClose() {
+  rendered.value = false
+}
 
 const reasons = [
   'Suspected scam or advance-fee request',
@@ -63,8 +75,9 @@ function handleSubmit() {
 </script>
 
 <template>
-  <dialog class="modal" :class="{ 'modal-open': open }" :open="open" aria-modal="true">
-    <div class="modal-box max-w-lg space-y-4">
+  <dialog class="modal" :class="{ 'modal-open': rendered }" :open="rendered" aria-modal="true">
+    <Transition name="fade-scale" @after-leave="finishClose">
+    <div v-if="open" class="modal-box max-w-lg space-y-4">
       <div class="flex items-start justify-between gap-2">
         <div>
           <h3 class="text-lg font-bold">Report {{ targetType }}</h3>
@@ -114,8 +127,9 @@ function handleSubmit() {
         </div>
       </form>
     </div>
+    </Transition>
 
-    <form method="dialog" class="modal-backdrop">
+    <form v-if="rendered" method="dialog" class="modal-backdrop">
       <button type="button" @click="emit('close')">close</button>
     </form>
   </dialog>

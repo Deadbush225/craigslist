@@ -140,13 +140,16 @@ function handleRegister() {
           </div>
 
           <!-- Error Alert (H9) -->
-          <div v-if="formError" role="alert" class="alert alert-error alert-soft text-sm py-2.5">
-            <span class="material-symbols-outlined text-[20px]">error</span>
-            <span>{{ formError }}</span>
-          </div>
+          <Transition name="fade-scale">
+            <div v-if="formError" role="alert" class="alert alert-error alert-soft text-sm py-2.5 animate-shake">
+              <span class="material-symbols-outlined text-[20px]">error</span>
+              <span>{{ formError }}</span>
+            </div>
+          </Transition>
 
           <!-- Login Form -->
-          <form v-if="mode === 'login'" class="space-y-4" novalidate @submit.prevent="handleLogin">
+          <Transition name="fade-scale" mode="out-in">
+          <form v-if="mode === 'login'" key="login" class="space-y-4" novalidate @submit.prevent="handleLogin">
             <fieldset class="fieldset">
               <legend class="fieldset-legend">Email address</legend>
               <label class="input input-bordered flex items-center gap-2 w-full">
@@ -201,12 +204,16 @@ function handleRegister() {
               </button>
             </div>
 
-            <div v-if="showForgotHint" class="alert alert-info alert-soft text-xs py-2.5">
-              <span class="material-symbols-outlined text-[18px]">info</span>
-              <span>
-                Saul Goodman: saulgoodman@email.com / saul12345
-              </span>
+            <Transition name="collapse-panel">
+            <div v-if="showForgotHint" class="motion-collapse">
+              <div class="alert alert-info alert-soft text-xs py-2.5">
+                <span class="material-symbols-outlined text-[18px]">info</span>
+                <span>
+                  Saul Goodman: saulgoodman@email.com / saul12345
+                </span>
+              </div>
             </div>
+            </Transition>
 
             <button type="submit" class="btn btn-primary w-full">
               <span class="material-symbols-outlined text-[18px]">login</span>
@@ -215,7 +222,7 @@ function handleRegister() {
           </form>
 
           <!-- Register Form -->
-          <form v-else class="space-y-4" novalidate @submit.prevent="handleRegister">
+          <form v-else key="register" class="space-y-4" novalidate @submit.prevent="handleRegister">
             <fieldset class="fieldset">
               <legend class="fieldset-legend">Full name</legend>
               <label class="input input-bordered flex items-center gap-2 w-full">
@@ -290,6 +297,7 @@ function handleRegister() {
               Create Account
             </button>
           </form>
+          </Transition>
         </div>
       </section>
     </div>

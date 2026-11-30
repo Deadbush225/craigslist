@@ -159,7 +159,7 @@ watch(
 
     <template v-else>
       <!-- Hero Banner Card -->
-      <section class="card bg-base-100 border border-base-300 shadow-sm overflow-hidden">
+      <section v-reveal class="card bg-base-100 border border-base-300 shadow-sm overflow-hidden">
         <div class="h-32 sm:h-40 bg-linear-to-r from-primary/20 via-secondary/15 to-accent/15"></div>
 
         <div class="card-body pt-0 px-5 sm:px-7 pb-6">
@@ -206,7 +206,7 @@ watch(
       <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.45fr)_minmax(280px,0.55fr)] gap-6">
         <div class="space-y-6 min-w-0">
           <!-- Verified Work Gallery -->
-          <section class="card bg-base-100 border border-base-300 shadow-sm">
+          <section v-reveal class="card bg-base-100 border border-base-300 shadow-sm">
             <div class="card-body p-5 sm:p-6 gap-4">
               <div class="flex items-start justify-between gap-4">
                 <div>
@@ -469,7 +469,7 @@ watch(
             {{ providerListings.length === 1 ? 'listing' : 'listings' }} available now.
           </p>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div v-reveal class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           <ListingCard v-for="item in providerListings" :key="item.id" :listing="item" />
         </div>
       </section>

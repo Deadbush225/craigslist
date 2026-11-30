@@ -16,7 +16,7 @@ defineProps<{
     class="breadcrumbs whitespace-nowrap text-sm text-base-content/70 py-0"
     aria-label="Breadcrumb"
   >
-    <ul>
+    <TransitionGroup name="list-item" tag="ul">
       <li v-for="(item, index) in items" :key="`${item.label}-${index}`">
         <RouterLink
           v-if="item.to && index < items.length - 1"
@@ -27,6 +27,6 @@ defineProps<{
         </RouterLink>
         <span v-else class="font-semibold text-base-content">{{ item.label }}</span>
       </li>
-    </ul>
+    </TransitionGroup>
   </nav>
 </template>

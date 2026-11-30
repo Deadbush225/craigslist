@@ -286,7 +286,6 @@ function hideTooltip() {
     showTimer = undefined
   }
   isOpen.value = false
-  positioned.value = false
   updateTriggerDescription(false)
   removeDismissListeners()
 }
@@ -324,20 +323,22 @@ onBeforeUnmount(() => {
   </component>
 
   <Teleport to="body">
-    <div
-      v-if="isOpen"
-      :id="tooltipId"
-      ref="popupRef"
-      role="tooltip"
-      class="fixed z-[1000] pointer-events-none whitespace-normal break-words rounded-lg bg-neutral px-2.5 py-1.5 text-xs leading-snug text-neutral-content shadow-md transition-[opacity,transform] duration-[120ms] ease-out"
-      :class="[props.maxWidthClass, positioned ? 'scale-100 opacity-100' : 'scale-95 opacity-0']"
-      :style="{ ...popupStyle, visibility: positioned ? 'visible' : 'hidden' }"
-    >
-      <span>{{ props.text }}</span>
-      <kbd v-if="props.shortcut" class="kbd kbd-xs ml-2 border-neutral-content/30 bg-neutral-content/10 text-neutral-content">
-        {{ props.shortcut }}
-      </kbd>
-      <span class="absolute h-2 w-2 rotate-45 bg-neutral" :style="arrowStyle"></span>
-    </div>
+    <Transition name="fade-scale">
+      <div
+        v-if="isOpen"
+        :id="tooltipId"
+        ref="popupRef"
+        role="tooltip"
+        class="fixed z-[1000] pointer-events-none whitespace-normal break-words rounded-lg bg-neutral px-2.5 py-1.5 text-xs leading-snug text-neutral-content shadow-md transition-[opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-expo)]"
+        :class="props.maxWidthClass"
+        :style="{ ...popupStyle, visibility: positioned ? 'visible' : 'hidden' }"
+      >
+        <span>{{ props.text }}</span>
+        <kbd v-if="props.shortcut" class="kbd kbd-xs ml-2 border-neutral-content/30 bg-neutral-content/10 text-neutral-content">
+          {{ props.shortcut }}
+        </kbd>
+        <span class="absolute h-2 w-2 rotate-45 bg-neutral" :style="arrowStyle"></span>
+      </div>
+    </Transition>
   </Teleport>
 </template>

@@ -71,7 +71,7 @@ function handleMessage() {
 
 <template>
   <article
-    class="card bg-base-100 border border-base-300/70 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md flex flex-col"
+    class="card group bg-base-100 border border-base-300/70 shadow-sm transition-transform duration-200 hover:-translate-y-1 hover:shadow-md flex flex-col"
   >
     <figure class="relative h-52 bg-base-200">
       <RouterLink
@@ -83,7 +83,7 @@ function handleMessage() {
           :src="listing.image"
           :alt="listing.title"
           loading="lazy"
-          class="h-full w-full object-cover transition duration-300 hover:scale-[1.03]"
+          class="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
           @error="handleImageError"
         />
       </RouterLink>
@@ -114,7 +114,7 @@ function handleMessage() {
         >
           <span
             class="material-symbols-outlined text-[20px]"
-            :class="{ 'material-symbols-filled': isSaved }"
+            :class="{ 'material-symbols-filled animate-heart-pop': isSaved }"
           >
             favorite
           </span>

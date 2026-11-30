@@ -96,6 +96,8 @@ const isDirty = ref(false)
 const isSubmitting = ref(false)
 const customCredential = ref('')
 const photoError = ref('')
+const validationSummaryVisible = ref(false)
+const validationSummaryKey = ref(0)
 
 function hydrateForm() {
   if (isEditMode.value && existingListing.value) {
@@ -286,6 +288,8 @@ function submitListing(status: 'active' | 'draft' = 'active') {
 
   markAllTouched()
   if (!isFormValid.value) {
+    validationSummaryKey.value += 1
+    validationSummaryVisible.value = true
     store.showToast({
       message: 'Please fix the highlighted fields before continuing.',
       type: 'error',
@@ -293,6 +297,7 @@ function submitListing(status: 'active' | 'draft' = 'active') {
     return
   }
 
+  validationSummaryVisible.value = false
   isSubmitting.value = true
   const payload = {
     title: form.title,
@@ -414,12 +419,14 @@ onBeforeRouteLeave(async () => {
 
         <div class="flex flex-wrap items-center gap-2">
           <BaseTooltip text="Saved automatically in browser storage" position="bottom">
-            <span class="badge badge-soft badge-primary gap-1.5 py-3 px-3 font-semibold">
+            <Transition name="fade-scale" mode="out-in">
+            <span :key="draftSavedLabel" class="badge badge-soft badge-primary gap-1.5 py-3 px-3 font-semibold">
               <span class="material-symbols-outlined text-[16px]">
                 {{ isEditMode ? 'edit_note' : 'cloud_done' }}
               </span>
               {{ draftSavedLabel }}
             </span>
+            </Transition>
           </BaseTooltip>
           <button
             v-if="isEditMode || store.hasSavedDraft.value"
@@ -451,9 +458,22 @@ onBeforeRouteLeave(async () => {
             Sign in page
           </RouterLink>
         </div>
+
       </div>
 
       <form novalidate @submit.prevent="submitListing('active')">
+        <Transition name="collapse-panel">
+          <div
+            v-if="validationSummaryVisible"
+            :key="validationSummaryKey"
+            class="motion-collapse"
+          >
+            <div role="alert" class="alert alert-error alert-soft text-sm animate-shake">
+              <span class="material-symbols-outlined">error</span>
+              <span>Please fix the highlighted fields before continuing.</span>
+            </div>
+          </div>
+        </Transition>
         <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-6">
           <!-- Main Form Column -->
           <div class="space-y-6">
@@ -626,7 +646,7 @@ onBeforeRouteLeave(async () => {
                       v-for="cred in credentialSuggestions"
                       :key="cred"
                       type="button"
-                      class="btn btn-xs rounded-full"
+                      class="btn btn-xs rounded-full transition-transform duration-150"
                       :class="
                         form.credentials.includes(cred)
                           ? 'btn-primary'
@@ -678,16 +698,19 @@ onBeforeRouteLeave(async () => {
                   <div
                     class="relative h-36 w-full overflow-hidden rounded-box border border-dashed border-base-300 bg-base-200 grid place-items-center"
                   >
+                    <Transition name="fade-scale" mode="out-in">
                     <img
                       v-if="form.image"
+                      :key="form.image"
                       :src="form.image"
                       alt="Listing cover preview"
                       class="h-full w-full object-cover"
                     />
-                    <div v-else class="text-center text-base-content/50 p-3">
+                    <div v-else key="no-photo" class="text-center text-base-content/50 p-3">
                       <span class="material-symbols-outlined text-3xl">image</span>
                       <p class="text-xs mt-1">No photo yet</p>
                     </div>
+                    </Transition>
                   </div>
 
                   <div class="space-y-3">
