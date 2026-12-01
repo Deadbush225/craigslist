@@ -2,7 +2,6 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BaseTooltip from '../components/BaseTooltip.vue'
-import EmptyState from '../components/EmptyState.vue'
 import ReportModal from '../components/ReportModal.vue'
 import SafetyNotice from '../components/SafetyNotice.vue'
 import { useAppStore } from '../stores/useAppStore'
