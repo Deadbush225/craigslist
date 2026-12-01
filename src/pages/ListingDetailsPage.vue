@@ -313,10 +313,14 @@ onBeforeUnmount(() => {
                   <span class="material-symbols-outlined text-[18px]">schedule</span>
                   {{ relativeDate }}
                 </span>
-                <span class="inline-flex items-center gap-1">
+                <span v-if="listing.reviews > 0 && listing.rating > 0" class="inline-flex items-center gap-1">
                   <span class="material-symbols-outlined material-symbols-filled text-[18px] text-warning">star</span>
                   <strong class="text-base-content">{{ listing.rating.toFixed(1) }}</strong>
                   ({{ listing.reviews }} reviews)
+                </span>
+                <span v-else class="inline-flex items-center gap-1 text-gray-500">
+                  <span class="material-symbols-outlined text-[18px]">star</span>
+                  No reviews yet
                 </span>
               </div>
 
@@ -546,7 +550,7 @@ onBeforeUnmount(() => {
                 v-if="!isOwner"
                 text="Flag a suspicious or inaccurate listing"
                 position="left"
-                wrapper-class="w-full"
+                wrapper-class="block w-full"
               >
                 <button
                   type="button"
@@ -558,11 +562,6 @@ onBeforeUnmount(() => {
                 </button>
               </BaseTooltip>
             </div>
-            
-            <!-- Safety Notice (H5 / H10) -->
-            <SafetyNotice v-if="listing.category === 'For Sale'" message="Never wire money before seeing the item or verifying its authenticity." />
-            <SafetyNotice v-if="listing.category === 'Services'" message="Never wire money before meeting the provider in person, or verifying their credentials." />
-            <SafetyNotice v-else message="Check the listing's details before making any transactions." />
           </div>
         </aside>
       </div>

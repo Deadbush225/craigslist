@@ -353,14 +353,16 @@ function exportCsvReport() {
                         <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-base-content/60">
                           <span>{{ listing.category }} · {{ listing.location }}</span>
                           <span
-                            v-if="listing.rating > 0"
+                            v-if="listing.reviews > 0 && listing.rating > 0"
                             class="inline-flex items-center gap-0.5 font-medium text-base-content/75"
                           >
                             <span class="material-symbols-outlined material-symbols-filled text-[13px] text-warning">
                               star
                             </span>
                             {{ listing.rating.toFixed(1) }}
+                            <span class="text-base-content/55 font-normal">({{ listing.reviews }})</span>
                           </span>
+                          <span v-else class="text-base-content/50">· No reviews yet</span>
                         </div>
                       </div>
                     </div>

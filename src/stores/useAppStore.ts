@@ -641,7 +641,7 @@ export function useAppStore() {
       category: input.category,
       subcategory: input.subcategory,
       location: input.location,
-      rating: currentUser.value?.verified ? 5.0 : 4.8,
+      rating: 0,
       reviews: 0,
       description: input.description.trim(),
       badge: input.status === 'draft' ? 'Draft' : 'New',

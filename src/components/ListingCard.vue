@@ -190,13 +190,14 @@ function handleMessage() {
       </div>
 
       <div class="mt-auto flex items-center justify-between gap-3 border-t border-base-200 pt-3">
-        <div class="flex items-center gap-1 text-sm">
+        <div v-if="listing.reviews > 0 && listing.rating > 0" class="flex items-center gap-1 text-sm">
           <span class="material-symbols-outlined material-symbols-filled text-[18px] text-warning">
             star
           </span>
           <strong class="text-base-content">{{ listing.rating.toFixed(1) }}</strong>
-          <small class="text-base-content/80">({{ listing.reviews }})</small>
+          <small class="text-gray-700">({{ listing.reviews }})</small>
         </div>
+        <span v-else class="text-xs font-medium text-gray-500">No reviews yet</span>
 
         <div class="flex items-center gap-2">
           <div class="text-base font-extrabold text-primary">{{ listing.price }}</div>

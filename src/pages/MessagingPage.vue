@@ -665,142 +665,165 @@ onBeforeUnmount(cancelAutomatedReply)
           </div>
         </div>
 
-        <!-- Contextual Pre-Meetup Safety Checklist Drawer (H5 / H10) -->
-        <Transition name="collapse-panel">
-        <div
-          v-if="checklistOpen"
-          class="motion-collapse"
-        >
-          <div class="border-b border-base-300 bg-base-100 px-5 py-3.5 space-y-2.5">
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <h3 class="text-xs font-bold uppercase tracking-wide text-base-content/80 flex items-center gap-1.5">
-                <span class="material-symbols-outlined text-success text-[16px]">shield</span>
-                Pre-Meetup Safety Checklist
-              </h3>
-              <p class="text-xs text-base-content/80">
-                Tick these off before meeting {{ selectedPeer?.name }}.
-              </p>
-            </div>
-            <div class="flex items-center gap-1">
-              <button
-                v-if="checkedCount > 0"
-                type="button"
-                class="btn btn-ghost btn-xs text-base-content/80"
-                @click="resetCurrentChecklist"
+        <!-- Thread Viewport with Floating Overlays -->
+        <div class="relative bg-base-200/40">
+          <!-- Floating Top Overlays: Pre-Meetup Checklist & Anti-Scam Safety Banner -->
+          <div class="pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-col gap-2 px-4 pt-3">
+            <Transition name="float-overlay">
+              <div
+                v-if="checklistOpen"
+                class="pointer-events-auto max-h-76 overflow-y-auto rounded-xl border border-base-300 bg-base-100/95 p-3.5 shadow-lg backdrop-blur-md space-y-2.5"
               >
-                Reset
-              </button>
-              <button
-                type="button"
-                class="btn btn-ghost btn-xs btn-circle"
-                aria-label="Close meetup checklist"
-                @click="checklistOpen = false"
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 class="text-xs font-bold uppercase tracking-wide text-base-content/80 flex items-center gap-1.5">
+                      <span class="material-symbols-outlined text-success text-[16px]">shield</span>
+                      Pre-Meetup Safety Checklist
+                    </h3>
+                    <p class="text-xs text-base-content/80">
+                      Tick these off before meeting {{ selectedPeer?.name }}.
+                    </p>
+                  </div>
+                  <div class="flex items-center gap-1">
+                    <button
+                      v-if="checkedCount > 0"
+                      type="button"
+                      class="btn btn-ghost btn-xs text-base-content/80"
+                      @click="resetCurrentChecklist"
+                    >
+                      Reset
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-xs btn-circle"
+                      aria-label="Close meetup checklist"
+                      @click="checklistOpen = false"
+                    >
+                      <span class="material-symbols-outlined text-[16px]">close</span>
+                    </button>
+                  </div>
+                </div>
+
+                <progress
+                  class="progress progress-success w-full h-1.5"
+                  :value="checkedCount"
+                  :max="meetupChecklistItems.length"
+                ></progress>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  <label
+                    v-for="item in meetupChecklistItems"
+                    :key="item.id"
+                    class="flex items-start gap-2.5 rounded-lg border border-base-200 bg-base-100 px-2.5 py-2 cursor-pointer hover:bg-base-200/50 transition"
+                  >
+                    <input
+                      type="checkbox"
+                      class="checkbox checkbox-success checkbox-xs mt-0.5"
+                      :checked="currentCheckedIds.includes(item.id)"
+                      @change="toggleChecklistItem(item.id)"
+                    />
+                    <span
+                      class="text-xs leading-snug"
+                      :class="
+                        currentCheckedIds.includes(item.id)
+                          ? 'line-through text-base-content/60'
+                          : 'text-base-content/80'
+                      "
+                    >
+                      {{ item.label }}
+                    </span>
+                  </label>
+                </div>
+              </div>
+            </Transition>
+
+            <Transition name="float-overlay">
+              <div
+                v-if="showSafetyTips && !checklistOpen"
+                class="pointer-events-auto rounded-box shadow-sm"
               >
-                <span class="material-symbols-outlined text-[16px]">close</span>
-              </button>
-            </div>
+                <SafetyNotice
+                  compact
+                  title="Keep payments safe"
+                  message="Inspect items or verify credentials in person before sending GCash, Maya, or bank transfers. Never share OTPs."
+                />
+              </div>
+            </Transition>
           </div>
 
-          <progress
-            class="progress progress-success w-full h-1.5"
-            :value="checkedCount"
-            :max="meetupChecklistItems.length"
-          ></progress>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-            <label
-              v-for="item in meetupChecklistItems"
-              :key="item.id"
-              class="flex items-start gap-2.5 rounded-lg border border-base-200 px-2.5 py-2 cursor-pointer hover:bg-base-200/50 transition"
-            >
-              <input
-                type="checkbox"
-                class="checkbox checkbox-success checkbox-xs mt-0.5"
-                :checked="currentCheckedIds.includes(item.id)"
-                @change="toggleChecklistItem(item.id)"
-              />
-              <span
-                class="text-xs leading-snug"
-                :class="
-                  currentCheckedIds.includes(item.id)
-                    ? 'line-through text-base-content/80'
-                    : 'text-base-content/80'
-                "
+          <!-- Message Thread -->
+          <div
+            ref="threadContainerRef"
+            class="flex h-88 flex-col overflow-y-auto px-5 pb-4 transition-[padding] duration-150"
+            :class="showSafetyTips ? 'pt-22' : 'pt-4'"
+            aria-live="polite"
+            aria-relevant="additions text"
+          >
+            <div :key="selectedConversation.id" class="flex flex-col gap-3 thread-fade">
+              <div
+                v-for="message in selectedConversation.thread"
+                :key="message.id"
+                class="chat"
+                :class="[
+                  store.isOwnMessage(message, selectedConversation) ? 'chat-end' : 'chat-start',
+                  {
+                    'message-enter': animatingMessageKeys.has(
+                      messageKey(selectedConversation.id, message.id),
+                    ),
+                  },
+                ]"
               >
-                {{ item.label }}
-              </span>
-            </label>
-          </div>
-        </div>
-        </div>
-        </Transition>
-
-        <!-- Inline Anti-Scam Safety Banner (H5 / H10) -->
-        <div v-if="showSafetyTips" class="px-4 pt-3 bg-base-200/40">
-          <SafetyNotice
-            compact
-            title="Keep payments safe"
-            message="Inspect items or verify credentials in person before sending GCash, Maya, or bank transfers. Never share OTPs."
-          />
-        </div>
-
-        <!-- Message Thread -->
-        <div
-          ref="threadContainerRef"
-          class="flex h-88 flex-col overflow-y-auto bg-base-200/40 px-5 py-4"
-          aria-live="polite"
-          aria-relevant="additions text"
-        >
-          <div :key="selectedConversation.id" class="flex flex-col gap-3 thread-fade">
-            <div
-           v-for="message in selectedConversation.thread"
-           :key="message.id"
-           class="chat"
-           :class="[
-             store.isOwnMessage(message, selectedConversation) ? 'chat-end' : 'chat-start',
-             {
-               'message-enter': animatingMessageKeys.has(
-                 messageKey(selectedConversation.id, message.id),
-               ),
-             },
-           ]"
-         >
-           <span
-             v-if="message.automated"
-             class="chat-header mb-1 text-[11px] font-semibold text-base-content/80"
-           >
-             {{
-               store.isOwnMessage(message, selectedConversation)
-                 ? 'Automated reply sent on your behalf'
-                 : `Automated message from ${selectedPeer?.name}`
-             }}
-           </span>
-           <div
-             class="chat-bubble text-sm"
-             :class="
-               store.isOwnMessage(message, selectedConversation)
-                 ? 'chat-bubble-primary'
-                 : 'bg-base-100 text-base-content border border-base-300 shadow-xs'
-             "
-           >
-             {{ message.text }}
-           </div>
-           <time class="chat-footer text-[11px] text-base-content/80 mt-0.5">{{ message.time }}</time>
-         </div>
-            <div
-              v-if="providerTyping"
-              class="chat chat-start provider-typing"
-              role="status"
-              aria-label="Provider is typing"
-            >
-              <div class="chat-bubble flex items-center gap-1 bg-base-100 border border-base-300 shadow-xs">
-                <span class="typing-dot"></span>
-                <span class="typing-dot"></span>
-                <span class="typing-dot"></span>
+                <span
+                  v-if="message.automated"
+                  class="chat-header mb-1 text-[11px] font-semibold text-base-content/80"
+                >
+                  {{
+                    store.isOwnMessage(message, selectedConversation)
+                      ? 'Automated reply sent on your behalf'
+                      : `Automated message from ${selectedPeer?.name}`
+                  }}
+                </span>
+                <div
+                  class="chat-bubble text-sm"
+                  :class="
+                    store.isOwnMessage(message, selectedConversation)
+                      ? 'chat-bubble-primary'
+                      : 'bg-base-100 text-base-content border border-base-300 shadow-xs'
+                  "
+                >
+                  {{ message.text }}
+                </div>
+                <time class="chat-footer text-[11px] text-base-content/80 mt-0.5">{{ message.time }}</time>
+              </div>
+              <div
+                v-if="providerTyping"
+                class="chat chat-start provider-typing"
+                role="status"
+                aria-label="Provider is typing"
+              >
+                <div class="chat-bubble flex items-center gap-1 bg-base-100 border border-base-300 shadow-xs">
+                  <span class="typing-dot"></span>
+                  <span class="typing-dot"></span>
+                  <span class="typing-dot"></span>
+                </div>
               </div>
             </div>
           </div>
+
+          <!-- Floating Bottom Scam Keyword Alert (H5) -->
+          <Transition name="float-overlay">
+            <div
+              v-if="scamWarningDetected && !selectedConversation.blocked"
+              class="pointer-events-none absolute inset-x-4 bottom-3 z-10"
+            >
+              <div role="alert" class="pointer-events-auto alert alert-warning text-xs py-2 shadow-md">
+                <span class="material-symbols-outlined text-[18px]">gpp_maybe</span>
+                <span>
+                  Heads-up: Avoid sharing OTPs, PINs, or advance deposits before verifying in person.
+                </span>
+              </div>
+            </div>
+          </Transition>
         </div>
 
         <!-- Blocked Banner OR Composer -->
