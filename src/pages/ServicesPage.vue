@@ -83,16 +83,52 @@ const categoryListings = computed(() =>
     : store.activeListings.value.filter((listing) => listing.category === selectedCategory.value),
 )
 
-const sortedCategoryPrices = computed(() =>
-  categoryListings.value
+const listingsBeforePriceFilter = computed(() => {
+  const query = searchQuery.value.trim().toLowerCase()
+
+  return store.activeListings.value.filter((listing) => {
+    const matchesCategory =
+      selectedCategory.value === 'All Categories' || listing.category === selectedCategory.value
+    const matchesSubcategory =
+      selectedSubcategory.value === 'All' || listing.subcategory === selectedSubcategory.value
+    const matchesLocation =
+      selectedLocation.value === 'All Metro Manila' ||
+      listing.location.toLowerCase() === selectedLocation.value.toLowerCase() ||
+      listing.location === 'Metro Manila'
+    const matchesSearch =
+      !query ||
+      listing.title.toLowerCase().includes(query) ||
+      listing.description.toLowerCase().includes(query) ||
+      listing.subcategory.toLowerCase().includes(query) ||
+      listing.location.toLowerCase().includes(query)
+    const matchesFreeQuote = !freeQuoteOnly.value || listing.freeQuote
+    const matchesVerified = !verifiedOnly.value || listing.verified
+    const matchesCredentials =
+      selectedCredentials.value.length === 0 ||
+      selectedCredentials.value.every((credential) => listing.credentials.includes(credential))
+
+    return (
+      matchesCategory &&
+      matchesSubcategory &&
+      matchesLocation &&
+      matchesSearch &&
+      matchesFreeQuote &&
+      matchesVerified &&
+      matchesCredentials
+    )
+  })
+})
+
+const sortedScopedPrices = computed(() =>
+  listingsBeforePriceFilter.value
     .map((listing) => listing.priceValue)
     .filter((price) => price > 0)
     .sort((a, b) => a - b),
 )
 
 const actualPriceBounds = computed(() => {
-  const prices = sortedCategoryPrices.value
-  if (prices.length === 0) return { min: 0, max: 100000 }
+  const prices = sortedScopedPrices.value
+  if (prices.length === 0) return { min: 0, max: 0 }
   return {
     min: prices[0]!,
     max: prices[prices.length - 1]!,
@@ -101,7 +137,7 @@ const actualPriceBounds = computed(() => {
 
 const priceScale = computed(() => {
   const { min, max } = actualPriceBounds.value
-  const prices = sortedCategoryPrices.value
+  const prices = sortedScopedPrices.value
   const isSinglePoint = min >= max
 
   if (isSinglePoint || prices.length < 3) {
@@ -185,13 +221,34 @@ function formatScalePeso(value: number): string {
 
 const minimumPrice = ref(
   typeof route.query.minPrice === 'string' && !Number.isNaN(Number(route.query.minPrice))
-    ? Math.max(Number(route.query.minPrice), actualPriceBounds.value.min)
+    ? Math.min(
+        actualPriceBounds.value.max,
+        Math.max(Number(route.query.minPrice), actualPriceBounds.value.min),
+      )
     : actualPriceBounds.value.min,
 )
 const maximumPrice = ref(
   typeof route.query.maxPrice === 'string' && !Number.isNaN(Number(route.query.maxPrice))
-    ? Math.min(Number(route.query.maxPrice), actualPriceBounds.value.max)
+    ? Math.max(
+        minimumPrice.value,
+        Math.min(Number(route.query.maxPrice), actualPriceBounds.value.max),
+      )
     : actualPriceBounds.value.max,
+)
+
+watch(
+  actualPriceBounds,
+  (next, prev) => {
+    const wasAtMin = !prev || minimumPrice.value <= prev.min || minimumPrice.value > next.max
+    const wasAtMax = !prev || maximumPrice.value >= prev.max || maximumPrice.value < next.min
+
+    const nextMin = wasAtMin ? next.min : Math.min(next.max, Math.max(next.min, minimumPrice.value))
+    const nextMax = wasAtMax ? next.max : Math.max(nextMin, Math.min(next.max, maximumPrice.value))
+
+    minimumPrice.value = nextMin
+    maximumPrice.value = Math.max(nextMin, nextMax)
+  },
+  { flush: 'sync' },
 )
 
 const minStep = computed(() =>
@@ -215,7 +272,7 @@ const minThumbInFront = computed(() => minStep.value > SLIDER_STEPS * 0.9)
 
 const clusterTicks = computed(() => {
   if (priceScale.value.isSinglePoint) return []
-  return sortedCategoryPrices.value.map((price, index) => ({
+  return sortedScopedPrices.value.map((price, index) => ({
     key: `${price}-${index}`,
     percent: (priceToStep(price) / SLIDER_STEPS) * 100,
     inRange: price >= minimumPrice.value && price <= maximumPrice.value,
@@ -276,43 +333,11 @@ const credentialOptions = computed(() => {
 })
 
 const filteredListings = computed(() => {
-  const query = searchQuery.value.trim().toLowerCase()
-
-  const list = store.activeListings.value.filter((listing) => {
-    const matchesCategory =
-      selectedCategory.value === 'All Categories' || listing.category === selectedCategory.value
-    const matchesSubcategory =
-      selectedSubcategory.value === 'All' || listing.subcategory === selectedSubcategory.value
-    const matchesLocation =
-      selectedLocation.value === 'All Metro Manila' ||
-      listing.location.toLowerCase() === selectedLocation.value.toLowerCase() ||
-      listing.location === 'Metro Manila'
-    const matchesSearch =
-      !query ||
-      listing.title.toLowerCase().includes(query) ||
-      listing.description.toLowerCase().includes(query) ||
-      listing.subcategory.toLowerCase().includes(query) ||
-      listing.location.toLowerCase().includes(query)
-    const matchesPrice =
+  const list = listingsBeforePriceFilter.value.filter(
+    (listing) =>
       listing.priceValue === 0 ||
-      (listing.priceValue >= minimumPrice.value && listing.priceValue <= maximumPrice.value)
-    const matchesFreeQuote = !freeQuoteOnly.value || listing.freeQuote
-    const matchesVerified = !verifiedOnly.value || listing.verified
-    const matchesCredentials =
-      selectedCredentials.value.length === 0 ||
-      selectedCredentials.value.every((credential) => listing.credentials.includes(credential))
-
-    return (
-      matchesCategory &&
-      matchesSubcategory &&
-      matchesLocation &&
-      matchesSearch &&
-      matchesPrice &&
-      matchesFreeQuote &&
-      matchesVerified &&
-      matchesCredentials
-    )
-  })
+      (listing.priceValue >= minimumPrice.value && listing.priceValue <= maximumPrice.value),
+  )
 
   return [...list].sort((a, b) => {
     if (sortBy.value === 'price-asc') return a.priceValue - b.priceValue
@@ -905,8 +930,8 @@ function setActiveView(view: 'browse' | 'inquiries') {
               v-if="priceScale.isSinglePoint"
               class="flex justify-between text-xs text-gray-700"
             >
-              <span>₱{{ actualPriceBounds.min.toLocaleString() }}</span>
-              <span>Single price point</span>
+              <span>{{ sortedScopedPrices.length ? `₱${actualPriceBounds.min.toLocaleString()}` : '—' }}</span>
+              <span>{{ sortedScopedPrices.length ? 'Single price point' : 'No priced listings' }}</span>
             </div>
 
             <div v-else class="dual-range__scale text-xs text-gray-700">
