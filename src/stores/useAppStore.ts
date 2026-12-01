@@ -752,19 +752,19 @@ export function useAppStore() {
   }
 
   function setCurrentUserRole(role: UserAccount['role']) {
-  const user = currentUser.value
-  if (!user || user.role === role) return
+    const user = currentUser.value
+    if (!user || user.role === role) return
 
-  user.role = role
-  persistState() // use your store's existing persistence helper if named differently
-  showToast({
-    message:
-      role === 'provider'
-        ? 'Switched to Provider view — posting and listing tools unlocked'
-        : 'Switched to Buyer view — streamlined browsing and saved items',
-    type: 'info',
-  })
-}
+    user.role = role
+    flushStateToStorage()
+    showToast({
+      message:
+        role === 'provider'
+          ? 'Switched to Provider view — posting and listing tools unlocked'
+          : 'Switched to Buyer view — streamlined browsing and saved items',
+      type: 'info',
+    })
+  }
 
   // Safety Reports
   function submitReport(payload: Omit<SafetyReport, 'id' | 'createdAt'>) {
