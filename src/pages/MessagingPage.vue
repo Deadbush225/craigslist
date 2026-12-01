@@ -836,7 +836,7 @@ onBeforeUnmount(cancelAutomatedReply)
               ref="messageInputRef"
               v-model="draft"
               type="text"
-              class="input input-bordered join-item flex-1"
+              class="input input-bordered join-item flex-1 focus:-outline-offset-2 focus-visible:-outline-offset-2"
               placeholder="Write a message..."
               aria-label="Message input"
             />
