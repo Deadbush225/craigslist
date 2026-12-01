@@ -24,7 +24,7 @@ import type {
 } from '../types/models'
 
 const STORAGE_KEY = 'craigslist_hci_state_v1'
-const STATE_VERSION = 3
+const STATE_VERSION = 4
 const PREVIOUS_STATE_VERSION = 2
 const ADDED_LISTING_IDS = new Set([27, 28])
 const ADDED_PROVIDER_IDS = new Set([4, 5])
@@ -48,6 +48,10 @@ function createInitialState(): PersistedAppState {
     currentUserId: null,
     users: deepClone(defaultUsers),
     selectedCity: 'All Metro Manila',
+    accessibility: {
+      highContrast: false,
+      dyslexicFont: false,
+    },
     listings: deepClone(seedListings),
     providers: deepClone(seedProviders),
     conversations: deepClone(seedConversations),
@@ -98,6 +102,10 @@ function loadStateFromStorage(): PersistedAppState {
           ...fallback.listingDraft,
           ...(parsed.listingDraft ?? {}),
         },
+        accessibility: {
+          ...fallback.accessibility,
+          ...(parsed.accessibility ?? {}),
+        },
       }
     }
 
@@ -117,6 +125,10 @@ function loadStateFromStorage(): PersistedAppState {
         ...fallback.listingDraft,
         ...(parsed.listingDraft ?? {}),
       },
+      accessibility: {
+        ...fallback.accessibility,
+        ...(parsed.accessibility ?? {}),
+      },
     }
   } catch {
     return fallback
@@ -124,6 +136,19 @@ function loadStateFromStorage(): PersistedAppState {
 }
 
 const state = reactive<PersistedAppState>(loadStateFromStorage())
+
+watch(
+  () => state.accessibility,
+  (accessibility) => {
+    if (typeof document === 'undefined') return
+    document.documentElement.setAttribute(
+      'data-theme',
+      accessibility.highContrast ? 'high-contrast' : 'light',
+    )
+    document.documentElement.classList.toggle('a11y-dyslexic', accessibility.dyslexicFont)
+  },
+  { immediate: true, deep: true },
+)
 
 // Transient UI feedback state (not persisted to localStorage)
 const toasts = ref<ToastItem[]>([])
@@ -318,10 +343,36 @@ export function useAppStore() {
     return state.savedListingIds.includes(id)
   }
 
-  // Location
+  // Location & Accessibility
   function setSelectedCity(city: string) {
     state.selectedCity = city
     showToast({ message: `Location set to ${city}`, type: 'info' })
+  }
+
+  function toggleHighContrast() {
+    state.accessibility.highContrast = !state.accessibility.highContrast
+    showToast({
+      message: state.accessibility.highContrast
+        ? 'High-contrast mode enabled'
+        : 'High-contrast mode disabled',
+      type: 'info',
+    })
+  }
+
+  function toggleDyslexicFont() {
+    state.accessibility.dyslexicFont = !state.accessibility.dyslexicFont
+    showToast({
+      message: state.accessibility.dyslexicFont
+        ? 'OpenDyslexic font enabled'
+        : 'OpenDyslexic font disabled',
+      type: 'info',
+    })
+  }
+
+  function resetAccessibility() {
+    state.accessibility.highContrast = false
+    state.accessibility.dyslexicFont = false
+    showToast({ message: 'Accessibility settings reset to default', type: 'info' })
   }
 
   // Auth & Demo Personas
@@ -793,6 +844,9 @@ export function useAppStore() {
     showToast({ message: 'Demo data restored to defaults', type: 'success' })
   }
 
+
+
+
   return {
     state,
     toasts,
@@ -813,6 +867,9 @@ export function useAppStore() {
     isListingSaved,
     // Actions
     setSelectedCity,
+    toggleHighContrast,
+    toggleDyslexicFont,
+    resetAccessibility,
     switchDemoUser,
     login,
     register,
