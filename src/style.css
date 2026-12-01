@@ -93,6 +93,16 @@ html.a11y-dyslexic body {
   outline: 3px solid #ffff00;
   outline-offset: 2px;
 }
+
+[data-theme='high-contrast'] .input:has(:focus-visible) {
+  outline: 3px solid #ffff00;
+  outline-offset: 2px;
+}
+
+[data-theme='high-contrast'] .input input:focus-visible {
+  outline: none;
+}
+
 :root {
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out-smooth: cubic-bezier(0.4, 0, 0.2, 1);
@@ -124,7 +134,7 @@ html.a11y-dyslexic body {
 
   :focus-visible {
     outline: 2px solid var(--color-primary);
-    outline-offset: 2px;
+    outline-offset: 50px;
   }
 
   button,
