@@ -43,6 +43,31 @@ const statusBadgeClass = computed(() => {
   }
 })
 
+const statusPillStyle = computed<{ pill: string; dot: string }>(() => {
+  switch (props.listing.status) {
+    case 'active':
+      return {
+        pill: 'border-emerald-500/30 bg-emerald-50/95 text-emerald-900',
+        dot: 'bg-emerald-600',
+      }
+    case 'paused':
+      return {
+        pill: 'border-amber-500/35 bg-amber-50/95 text-amber-900',
+        dot: 'bg-amber-600',
+      }
+    case 'draft':
+      return {
+        pill: 'border-base-300/90 bg-base-100/95 text-gray-700',
+        dot: 'bg-base-content/45',
+      }
+    default:
+      return {
+        pill: 'border-base-300/90 bg-base-100/95 text-gray-700',
+        dot: 'bg-base-content/40',
+      }
+  }
+})
+
 const FALLBACK_IMAGE =
   'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=900&q=80'
 
@@ -85,12 +110,17 @@ function handleMessage() {
       </div>
 
       <div class="absolute left-3 top-3 flex flex-wrap items-center gap-1.5 pointer-events-none">
-        <span class="badge badge-neutral badge-sm font-semibold shadow-sm">{{ listing.badge }}</span>
+        <span
+          class="inline-flex items-center rounded-full border border-base-300/80 bg-base-100/95 px-2.5 py-0.5 text-xs font-semibold text-base-content shadow-sm backdrop-blur-xs"
+        >
+          {{ listing.badge }}
+        </span>
         <span
           v-if="showStatus"
-          class="badge badge-sm capitalize font-semibold shadow-sm"
-          :class="statusBadgeClass"
+          class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold capitalize shadow-sm backdrop-blur-xs"
+          :class="statusPillStyle.pill"
         >
+          <span class="h-1.5 w-1.5 rounded-full shrink-0" :class="statusPillStyle.dot"></span>
           {{ listing.status }}
         </span>
       </div>
@@ -145,14 +175,18 @@ function handleMessage() {
           position="top"
           wrapper-class="relative z-20"
         >
-          <span class="inline-flex items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 font-semibold text-success">
-            <span class="material-symbols-outlined text-[14px] material-symbols-filled">verified</span>
+          <span
+            class="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 font-semibold text-emerald-900"
+          >
+            <span class="material-symbols-outlined material-symbols-filled text-[14px] text-emerald-600">
+              verified
+            </span>
             Verified
           </span>
         </BaseTooltip>
         <span
           v-if="listing.freeQuote"
-          class="inline-flex items-center gap-1 rounded-full bg-base-200 px-2 py-0.5 font-medium text-gray-700"
+          class="inline-flex items-center rounded-full border border-base-300 bg-base-200/80 px-2.5 py-0.5 font-medium text-gray-700"
         >
           Free quote
         </span>
