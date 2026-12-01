@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import BaseTooltip from '../components/BaseTooltip.vue'
+import PeaceSignLogo from '../assets/logo.png'
 import { useRouter } from 'vue-router'
 import ListingCard from '../components/ListingCard.vue'
 import { categories } from '../data/mockData'
@@ -11,6 +12,7 @@ import CityDropdown from '../components/CityDropdown.vue'
 const router = useRouter()
 const store = useAppStore()
 const homeSearch = ref('')
+const hoveredWatermark = ref<string | null>(null)
 
 const popularQueries: Array<{
   label: string
@@ -52,6 +54,46 @@ const isShowingFallbackCity = computed(() => {
   )
 })
 
+function handleHeroPointerMove(event: PointerEvent) {
+  if (
+    event.pointerType !== 'mouse' ||
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  ) {
+    hoveredWatermark.value = null
+    return
+  }
+
+  const hero = event.currentTarget
+  if (!(hero instanceof HTMLElement)) return
+
+  const target = event.target
+  if (target instanceof HTMLElement && target.closest('a, button, input, select, textarea')) {
+    hoveredWatermark.value = null
+    return
+  }
+
+  const logos = Array.from(hero.querySelectorAll<HTMLElement>('[data-watermark]'))
+  for (let index = logos.length - 1; index >= 0; index -= 1) {
+    const logo = logos[index]
+    const bounds = logo.getBoundingClientRect()
+    if (
+      event.clientX >= bounds.left &&
+      event.clientX <= bounds.right &&
+      event.clientY >= bounds.top &&
+      event.clientY <= bounds.bottom
+    ) {
+      hoveredWatermark.value = logo.dataset.watermark ?? null
+      return
+    }
+  }
+
+  hoveredWatermark.value = null
+}
+
+function resetHoveredWatermark() {
+  hoveredWatermark.value = null
+}
+
 function searchListings() {
   const q = homeSearch.value.trim()
   if (q) store.addRecentSearch(q)
@@ -83,9 +125,64 @@ function runPopularQuery(item: (typeof popularQueries)[number]) {
   <div class="p-8 space-y-12 sm:space-y-14">
     <!-- Hero Directory Search (Expanded Primary Focus) -->
     <section
-      class="card relative z-20 rounded-3xl border border-base-300/90 bg-linear-to-br from-base-100 via-primary/5 to-secondary/15 shadow-sm h-[calc(100dvh-8rem)]"
+      class="card relative z-20 overflow-hidden rounded-3xl border border-base-300/90 bg-linear-to-br from-base-100 via-primary/5 to-secondary/15 shadow-sm h-[calc(100dvh-8rem)]"
+      @pointermove="handleHeroPointerMove"
+      @pointerleave="resetHoveredWatermark"
     >
-      <div class="card-body justify-center gap-7 p-7 sm:p-11 lg:p-14 min-h-88 sm:min-h-104">
+      <div
+        aria-hidden="true"
+        class="pointer-events-none absolute right-6 top-2 z-0 hidden h-[220px] w-[220px] select-none md:block"
+      >
+        <img
+          :src="PeaceSignLogo"
+          alt=""
+          data-watermark="main"
+          class="pointer-events-none absolute inset-0 h-full w-full select-none opacity-[0.05] transition-transform duration-200 ease-out motion-reduce:transition-none"
+          :style="{
+            transform:
+              hoveredWatermark === 'main'
+                ? 'translate(3px, 3px) rotate(18deg)'
+                : 'rotate(15deg)',
+          }"
+        />
+        <img
+          :src="PeaceSignLogo"
+          alt=""
+          data-watermark="top-left"
+          class="pointer-events-none absolute -left-12 top-6 w-11 select-none opacity-[0.04] transition-transform duration-200 ease-out motion-reduce:transition-none"
+          :style="{
+            transform:
+              hoveredWatermark === 'top-left'
+                ? 'translate(-3px, -3px) rotate(-13deg)'
+                : 'rotate(-10deg)',
+          }"
+        />
+        <img
+          :src="PeaceSignLogo"
+          alt=""
+          data-watermark="top-right"
+          class="pointer-events-none absolute -right-12 top-6 w-12 select-none opacity-[0.04] transition-transform duration-200 ease-out motion-reduce:transition-none"
+          :style="{
+            transform:
+              hoveredWatermark === 'top-right'
+                ? 'translate(3px, -3px) rotate(15deg)'
+                : 'rotate(12deg)',
+          }"
+        />
+        <img
+          :src="PeaceSignLogo"
+          alt=""
+          data-watermark="bottom-left"
+          class="pointer-events-none absolute bottom-6 -left-12 w-10 select-none opacity-[0.04] transition-transform duration-200 ease-out motion-reduce:transition-none"
+          :style="{
+            transform:
+              hoveredWatermark === 'bottom-left'
+                ? 'translate(-3px, 3px) rotate(-18deg)'
+                : 'rotate(-15deg)',
+          }"
+        />
+      </div>
+      <div class="card-body relative z-10 justify-center gap-7 p-7 sm:p-11 lg:p-14 min-h-88 sm:min-h-104">
         <div class="flex flex-wrap items-center justify-between gap-3 motion-stagger">
           <span class="badge badge-primary badge-soft font-semibold gap-1.5 py-3.5 px-3.5 text-xs sm:text-sm">
             <span class="material-symbols-outlined text-[16px] material-symbols-filled">verified</span>
@@ -94,7 +191,7 @@ function runPopularQuery(item: (typeof popularQueries)[number]) {
 
           <RouterLink
             to="/help"
-            class="btn btn-sm rounded-full bg-base-100/95 border border-primary/30 text-base-content shadow-xs hover:border-primary hover:bg-primary/10 hover:text-primary gap-2 px-4 transition"
+            class="btn btn-sm rounded-full bg-white border border-primary/30 text-base-content shadow-xs hover:border-primary hover:bg-primary/10 hover:text-primary gap-2 px-4 transition"
           >
             <span class="material-symbols-outlined text-[18px] text-primary material-symbols-filled">
               verified_user
@@ -104,7 +201,7 @@ function runPopularQuery(item: (typeof popularQueries)[number]) {
           </RouterLink>
         </div>
 
-        <div class="max-w-3xl space-y-3.5 motion-stagger">
+        <div class="relative z-10 max-w-3xl space-y-3.5 motion-stagger">
           <h1 class="text-3xl sm:text-5xl lg:text-[3.35rem] font-extrabold tracking-tight leading-[1.08]">
             Find trusted local pros, homes, and neighborhood deals.
           </h1>
