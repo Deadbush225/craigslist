@@ -404,18 +404,34 @@ onBeforeUnmount(() => {
                 </div>
 
                 <BaseTooltip
-                    :text="listing.category === 'Jobs' ? 'Start a conversation with this recruiter' : 'Start a conversation with this provider'"
-                    position="left"
-                    wrapper-class="w-full"
-                    >
-                    <button
-                        type="button"
-                        class="btn btn-primary w-full gap-2"
-                        @click="handleMessageSeller"
-                    >
-                        <span class="material-symbols-outlined text-[20px]">chat</span>
-                        {{ listing.category === 'Jobs' ? 'Message Recruiter' : 'Message Provider Now' }}
-                    </button>
+                  v-if="!isOwner"
+                  :text="listing.category === 'Jobs' ? 'Start a conversation with this recruiter' : 'Start a conversation with this provider'"
+                  position="left"
+                  wrapper-class="w-full"
+                >
+                  <button
+                    type="button"
+                    class="btn btn-primary w-full gap-2"
+                    @click="handleMessageSeller"
+                  >
+                    <span class="material-symbols-outlined text-[20px]">chat</span>
+                    {{ listing.category === 'Jobs' ? 'Message Recruiter' : 'Message Provider Now' }}
+                  </button>
+                </BaseTooltip>
+
+                <BaseTooltip
+                  v-else
+                  text="Edit listing details, photos, or status"
+                  position="left"
+                  wrapper-class="w-full"
+                >
+                  <RouterLink
+                    :to="{ name: 'edit-listing', params: { id: String(listing.id) } }"
+                    class="btn btn-primary w-full gap-2"
+                  >
+                    <span class="material-symbols-outlined text-[20px]">edit</span>
+                    Edit Your Listing
+                  </RouterLink>
                 </BaseTooltip>
 
                 <BaseTooltip
@@ -425,35 +441,20 @@ onBeforeUnmount(() => {
                   wrapper-class="w-full"
                 >
                   <button
-                      type="button"
-                      class="btn btn-outline w-full gap-2"
-                      :class="isSaved ? 'btn-error btn-soft' : ''"
-                      :aria-pressed="isSaved"
-                      @click="store.toggleSaveListing(listing.id)"
+                    type="button"
+                    class="btn btn-outline w-full gap-2"
+                    :class="isSaved ? 'btn-error btn-soft' : ''"
+                    :aria-pressed="isSaved"
+                    @click="store.toggleSaveListing(listing.id)"
                   >
-                      <span
+                    <span
                       class="material-symbols-outlined text-[20px]"
                       :class="{ 'material-symbols-filled animate-heart-pop': isSaved }"
-                      >
+                    >
                       favorite
-                      </span>
-                      {{ isSaved ? 'Saved to Favorites' : 'Save Listing' }}
+                    </span>
+                    {{ isSaved ? 'Saved to Favorites' : 'Save Listing' }}
                   </button>
-                </BaseTooltip>
-
-                <BaseTooltip
-                    v-if="isOwner"
-                    text="Edit listing details, photos, or status"
-                    position="left"
-                    wrapper-class="w-full"
-                    >
-                    <RouterLink
-                        :to="{ name: 'edit-listing', params: { id: String(listing.id) } }"
-                        class="btn btn-soft btn-sm w-full gap-1.5"
-                    >
-                        <span class="material-symbols-outlined text-[18px]">edit</span>
-                        Edit Your Listing
-                    </RouterLink>
                 </BaseTooltip>
 
                 <BaseTooltip text="Copy listing link to clipboard" position="left" wrapper-class="w-full">

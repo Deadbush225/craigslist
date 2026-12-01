@@ -55,6 +55,15 @@ const statusPillStyle = computed<{ pill: string; dot: string }>(() => {
   }
 })
 
+const isOwner = computed(() => {
+  const user = store.currentUser.value
+  if (!user) return false
+  return (
+    props.listing.ownerId === user.id ||
+    (user.providerId !== undefined && props.listing.providerId === user.providerId)
+  )
+})
+
 const FALLBACK_IMAGE =
   'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=900&q=80'
 
@@ -191,7 +200,12 @@ function handleMessage() {
 
         <div class="flex items-center gap-2">
           <div class="text-base font-extrabold text-primary">{{ listing.price }}</div>
-          <BaseTooltip text="Start a conversation" position="left" wrapper-class="relative z-20">
+          <BaseTooltip
+            v-if="!isOwner"
+            text="Start a conversation"
+            position="left"
+            wrapper-class="relative z-20"
+          >
             <button
               type="button"
               class="btn btn-primary btn-sm btn-circle"
