@@ -152,7 +152,7 @@ function exportCsvReport() {
       icon="account_circle"
       title="Sign in to view your Dashboard"
       description="Manage your published listings, saved drafts, and favorites from one place."
-      action-label="Sign in as Demo Provider (Angela)"
+      action-label="Sign in as Demo Provider (Mike)"
       @action="store.switchDemoUser(store.state.users.find((u) => u.role === 'provider')?.id ?? null)"
     >
       <RouterLink to="/login?redirect=/dashboard" class="btn btn-outline btn-sm">
@@ -481,17 +481,25 @@ function exportCsvReport() {
                 <div class="flex items-center gap-3 min-w-0">
                   <div class="avatar">
                     <div class="w-10 rounded-full">
-                      <img :src="conv.image" :alt="conv.name" />
+                      <img
+                        :src="store.getConversationPeer(conv).image"
+                        :alt="store.getConversationPeer(conv).name"
+                      />
                     </div>
                   </div>
                   <div class="min-w-0">
-                    <p class="font-bold text-sm truncate">{{ conv.name }}</p>
+                    <p class="font-bold text-sm truncate">
+                      {{ store.getConversationPeer(conv).name }}
+                    </p>
                     <p class="text-xs text-base-content/65 truncate">{{ conv.preview }}</p>
                   </div>
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
-                  <span v-if="conv.unread > 0" class="badge badge-primary badge-xs font-bold">
-                    {{ conv.unread }}
+                  <span
+                    v-if="store.getUnreadCountForUser(conv) > 0"
+                    class="badge badge-primary badge-xs font-bold"
+                  >
+                    {{ store.getUnreadCountForUser(conv) }}
                   </span>
                   <RouterLink
                     :to="{ path: '/messaging', query: { conversation: String(conv.id) } }"

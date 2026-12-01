@@ -48,8 +48,15 @@ const routeConversationId = computed(() => Number(route.query.conversation))
 const routeListingId = computed(() => Number(route.query.listing))
 const routeProviderId = computed(() => Number(route.query.provider))
 
+const selectedPeer = computed(() =>
+  selectedConversation.value
+    ? store.getConversationPeer(selectedConversation.value)
+    : null,
+)
+
 const activeProfileId = computed(
   () =>
+    selectedPeer.value?.profileId ??
     selectedConversation.value?.providerId ??
     linkedListing.value?.providerId ??
     linkedListing.value?.ownerId,
@@ -78,14 +85,15 @@ const listingOptions = computed(() => {
 const filteredConversations = computed(() => {
   const q = inboxSearch.value.trim().toLowerCase()
   return store.myConversations.value.filter((conv) => {
+    const peer = store.getConversationPeer(conv)
     const matchesTab =
       selectedFilter.value === 'All' ||
-      (selectedFilter.value === 'Unread' && conv.unread > 0 && !conv.blocked) ||
+      (selectedFilter.value === 'Unread' && store.getUnreadCountForUser(conv) > 0) ||
       conv.category === selectedFilter.value
 
     const matchesQuery =
       !q ||
-      conv.name.toLowerCase().includes(q) ||
+      peer.name.toLowerCase().includes(q) ||
       conv.contextTitle.toLowerCase().includes(q) ||
       conv.preview.toLowerCase().includes(q)
 
@@ -225,15 +233,15 @@ function scheduleSaulPlumbingReply(conversation: Conversation | undefined) {
   scrollToBottom()
   automatedReplyTimer = window.setTimeout(() => {
     const reply =
-      listing.id === 27
-        ? `Hi Saul, thanks for contacting Makati Master Plumbing. We can help with pipe bursts, slab leaks, and drain hydro-jetting. Please share your Makati barangay and preferred service time so we can confirm availability and provide an estimate.`
-        : `Hi Saul, thanks for contacting Tubero Manila Experts. We handle plumbing repairs and drain declogging around Makati. Which area are you in, and when would you be available for a visit? We can confirm the estimate before starting work.`
+      listing.providerId === 4
+        ? "Thanks for reaching out. If you have an active leak, turn the shut-off valve clockwise first. I've logged your inquiry and will reply shortly with my earliest Makati slot. Never send advance deposits."
+        : 'Thanks for your message. Please share your barangay and preferred schedule so we can confirm availability.'
 
     store.addAutomatedReply(conversation.id, reply)
     providerTyping.value = false
     automatedReplyTimer = undefined
     scrollToBottom()
-  }, 900)
+  }, 1000)
 }
 
 function cancelAutomatedReply() {
@@ -315,6 +323,7 @@ function handleSendMessage() {
   store.sendMessage(conv.id, draft.value)
   draft.value = ''
   scrollToBottom()
+  scheduleSaulPlumbingReply(conv)
 }
 
 function openNewChat() {
@@ -336,10 +345,11 @@ function startNewChat() {
 async function handleToggleBlock() {
   const conv = selectedConversation.value
   if (!conv) return
+  const peerName = store.getConversationPeer(conv).name
 
   if (!conv.blocked) {
     const confirmed = await store.askConfirm({
-      title: `Block ${conv.name}?`,
+      title: `Block ${peerName}?`,
       message:
         'You will no longer be able to send or receive messages in this thread until you unblock them.',
       confirmText: 'Block User',
@@ -404,7 +414,6 @@ watch(
   () => {
     checklistOpen.value = false
     cancelAutomatedReply()
-    scheduleSaulPlumbingReply(selectedConversation.value)
   },
   { immediate: true },
 )
@@ -491,31 +500,34 @@ onBeforeUnmount(cancelAutomatedReply)
                 @click="selectConversation(conv)"
               >
                 <div class="avatar shrink-0" :class="conv.online && !conv.blocked ? 'avatar-online' : ''">
-                  <div class="w-10 rounded-full bg-base-200">
-                    <img :src="conv.image" :alt="conv.name" />
-                  </div>
+                <div class="w-10 rounded-full bg-base-200">
+                    <img
+                    :src="store.getConversationPeer(conv).image"
+                    :alt="store.getConversationPeer(conv).name"
+                    />
+                </div>
                 </div>
 
                 <div class="min-w-0 flex-1">
-                  <div class="flex items-center justify-between gap-2">
-                    <strong class="text-sm truncate">{{ conv.name }}</strong>
-                    <span class="text-[11px] text-gray-700 shrink-0">{{ conv.time }}</span>
-                  </div>
-                  <p class="text-xs text-gray-700 truncate mt-0.5">
-                    <span v-if="conv.blocked" class="text-error font-semibold">[Blocked] </span>
-                    {{ conv.preview }}
-                  </p>
-                  <div class="mt-1 flex items-center justify-between gap-2">
-                    <span class="text-[11px] font-semibold text-primary truncate">
-                      {{ conv.category }} · {{ conv.contextTitle }}
-                    </span>
-                    <span
-                      v-if="conv.unread > 0 && !conv.blocked"
-                      class="badge badge-primary badge-xs font-bold shrink-0"
-                    >
-                      {{ conv.unread }}
-                    </span>
-                  </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <strong class="text-sm truncate">{{ store.getConversationPeer(conv).name }}</strong>
+                        <span class="text-[11px] text-gray-700 shrink-0">{{ conv.time }}</span>
+                    </div>
+                    <p class="text-xs text-gray-700 truncate mt-0.5">
+                        <span v-if="conv.blocked" class="text-error font-semibold">[Blocked] </span>
+                        {{ conv.preview }}
+                    </p>
+                    <div class="mt-1 flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-semibold text-primary truncate">
+                        {{ conv.category }} · {{ conv.contextTitle }}
+                        </span>
+                        <span
+                        v-if="store.getUnreadCountForUser(conv) > 0"
+                        class="badge badge-primary badge-xs font-bold shrink-0"
+                        >
+                        {{ store.getUnreadCountForUser(conv) }}
+                        </span>
+                    </div>
                 </div>
               </button>
             </li>
@@ -532,36 +544,36 @@ onBeforeUnmount(cancelAutomatedReply)
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-base-300 px-5 py-3.5">
           <div class="flex items-center gap-3 min-w-0">
             <div class="avatar shrink-0">
-              <div class="w-10 rounded-full">
-                <img :src="selectedConversation.image" :alt="selectedConversation.name" />
-              </div>
-            </div>
-            <div class="min-w-0">
-              <div class="flex items-center gap-2">
-                <h2 class="font-bold text-base truncate">{{ selectedConversation.name }}</h2>
-                <span v-if="selectedConversation.blocked" class="badge badge-error badge-xs">
-                  Blocked
-                </span>
-              </div>
-              <div class="flex items-center gap-1.5 text-xs text-gray-700">
-                <BaseTooltip
-                  :text="selectedConversation.online && !selectedConversation.blocked ? 'Active now' : 'Offline'"
-                  position="right"
-                >
-                  <span
-                    class="status"
-                    :class="selectedConversation.online && !selectedConversation.blocked ? 'status-success' : 'status-neutral'"
-                  ></span>
-                </BaseTooltip>
-                <span>
-                  {{
-                    selectedConversation.online && !selectedConversation.blocked
-                      ? 'Online now'
-                      : selectedConversation.role
-                  }}
-                </span>
-              </div>
-            </div>
+           <div class="w-10 rounded-full">
+             <img :src="selectedPeer?.image" :alt="selectedPeer?.name" />
+           </div>
+         </div>
+         <div class="min-w-0">
+           <div class="flex items-center gap-2">
+             <h2 class="font-bold text-base truncate">{{ selectedPeer?.name }}</h2>
+             <span v-if="selectedConversation.blocked" class="badge badge-error badge-xs">
+               Blocked
+             </span>
+           </div>
+           <div class="flex items-center gap-1.5 text-xs text-gray-700">
+             <BaseTooltip
+               :text="selectedConversation.online && !selectedConversation.blocked ? 'Active now' : 'Offline'"
+               position="right"
+             >
+               <span
+                 class="status"
+                 :class="selectedConversation.online && !selectedConversation.blocked ? 'status-success' : 'status-neutral'"
+               ></span>
+             </BaseTooltip>
+             <span>
+               {{
+                 selectedConversation.online && !selectedConversation.blocked
+                   ? 'Online now'
+                   : selectedPeer?.role
+               }}
+             </span>
+           </div>
+         </div>
           </div>
 
           <div class="flex items-center gap-1.5">
@@ -667,7 +679,7 @@ onBeforeUnmount(cancelAutomatedReply)
                 Pre-Meetup Safety Checklist
               </h3>
               <p class="text-xs text-gray-700">
-                Tick these off before meeting {{ selectedConversation.name }}.
+                Tick these off before meeting {{ selectedPeer?.name }}.
               </p>
             </div>
             <div class="flex items-center gap-1">
@@ -742,36 +754,40 @@ onBeforeUnmount(cancelAutomatedReply)
         >
           <div :key="selectedConversation.id" class="flex flex-col gap-3 thread-fade">
             <div
-              v-for="message in selectedConversation.thread"
-              :key="message.id"
-              class="chat"
-              :class="[
-                message.from === 'me' ? 'chat-end' : 'chat-start',
-                {
-                  'message-enter': animatingMessageKeys.has(
-                    messageKey(selectedConversation.id, message.id),
-                  ),
-                },
-              ]"
-            >
-              <span
-                v-if="message.automated"
-                class="chat-header mb-1 text-[11px] font-semibold text-gray-700"
-              >
-                This is an automated message from {{ selectedConversation.name }}
-              </span>
-              <div
-                class="chat-bubble text-sm"
-                :class="
-                  message.from === 'me'
-                    ? 'chat-bubble-primary'
-                    : 'bg-base-100 text-base-content border border-base-300 shadow-xs'
-                "
-              >
-                {{ message.text }}
-              </div>
-              <time class="chat-footer text-[11px] text-gray-700 mt-0.5">{{ message.time }}</time>
-            </div>
+           v-for="message in selectedConversation.thread"
+           :key="message.id"
+           class="chat"
+           :class="[
+             store.isOwnMessage(message, selectedConversation) ? 'chat-end' : 'chat-start',
+             {
+               'message-enter': animatingMessageKeys.has(
+                 messageKey(selectedConversation.id, message.id),
+               ),
+             },
+           ]"
+         >
+           <span
+             v-if="message.automated"
+             class="chat-header mb-1 text-[11px] font-semibold text-gray-700"
+           >
+             {{
+               store.isOwnMessage(message, selectedConversation)
+                 ? 'Automated reply sent on your behalf'
+                 : `Automated message from ${selectedPeer?.name}`
+             }}
+           </span>
+           <div
+             class="chat-bubble text-sm"
+             :class="
+               store.isOwnMessage(message, selectedConversation)
+                 ? 'chat-bubble-primary'
+                 : 'bg-base-100 text-base-content border border-base-300 shadow-xs'
+             "
+           >
+             {{ message.text }}
+           </div>
+           <time class="chat-footer text-[11px] text-gray-700 mt-0.5">{{ message.time }}</time>
+         </div>
             <div
               v-if="providerTyping"
               class="chat chat-start provider-typing"
@@ -900,7 +916,7 @@ onBeforeUnmount(cancelAutomatedReply)
       :open="reportOpen"
       target-type="conversation"
       :target-id="selectedConversation.id"
-      :target-title="`${selectedConversation.name} — ${selectedConversation.contextTitle}`"
+      :target-title="`${selectedPeer?.name} — ${selectedConversation.contextTitle}`"
       @close="reportOpen = false"
     />
   </div>

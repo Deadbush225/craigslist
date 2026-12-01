@@ -99,6 +99,7 @@ export type Review = {
 export type ChatMessage = {
   id: number
   from: 'me' | 'them'
+  senderId?: number
   text: string
   time: string
   automated?: boolean
@@ -114,6 +115,7 @@ export type Conversation = {
   time: string
   unread: number
   category: CategoryName
+  lastSenderId?: number
   contextTitle: string
   listingId?: number
   providerId?: number
