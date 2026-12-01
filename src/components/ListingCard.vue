@@ -30,19 +30,6 @@ const relativeDate = computed(() => {
   return `${days}d ago`
 })
 
-const statusBadgeClass = computed(() => {
-  switch (props.listing.status) {
-    case 'active':
-      return 'badge-success'
-    case 'paused':
-      return 'badge-warning'
-    case 'draft':
-      return 'badge-ghost'
-    default:
-      return 'badge-neutral'
-  }
-})
-
 const statusPillStyle = computed<{ pill: string; dot: string }>(() => {
   switch (props.listing.status) {
     case 'active':
