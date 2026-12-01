@@ -451,7 +451,7 @@ onBeforeRouteLeave(async () => {
           <button
             type="button"
             class="btn btn-primary btn-xs"
-            @click="store.switchDemoUser(store.state.users[0]?.id ?? null)"
+            @click="store.switchDemoUser(store.state.users.find((u) => u.role === 'provider')?.id ?? null)"
           >
             Sign in as Demo Provider
           </button>

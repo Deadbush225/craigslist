@@ -227,7 +227,7 @@ onBeforeRouteLeave(async () => {
       title="Sign in to edit Account Settings"
       description="Switch to a demo persona or sign in to customize your profile, notifications, and privacy."
       action-label="Sign in as Demo Provider"
-      @action="store.switchDemoUser(store.state.users[0]?.id ?? null)"
+      @action="store.switchDemoUser(store.state.users.find((u) => u.role === 'provider')?.id ?? null)"
     >
       <RouterLink to="/login?redirect=/settings" class="btn btn-outline btn-sm">
         Open Sign In Page

@@ -153,7 +153,7 @@ function exportCsvReport() {
       title="Sign in to view your Dashboard"
       description="Manage your published listings, saved drafts, and favorites from one place."
       action-label="Sign in as Demo Provider (Angela)"
-      @action="store.switchDemoUser(store.state.users[0]?.id ?? null)"
+      @action="store.switchDemoUser(store.state.users.find((u) => u.role === 'provider')?.id ?? null)"
     >
       <RouterLink to="/login?redirect=/dashboard" class="btn btn-outline btn-sm">
         Open Sign In Page
