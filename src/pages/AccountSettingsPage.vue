@@ -1,15 +1,22 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
+import BaseTooltip from '../components/BaseTooltip.vue'
+import BaseSelect from '../components/BaseSelect.vue'
 import EmptyState from '../components/EmptyState.vue'
 import { usePageBreadcrumbs } from '../composables/pageBreadcrumbs'
 import { metroCities } from '../data/mockData'
 import { useAppStore } from '../stores/useAppStore'
+import type { UserAccount } from '../types/models'
 
 const router = useRouter()
 const store = useAppStore()
 
-usePageBreadcrumbs([{ label: 'Dashboard', to: '/dashboard' }, { label: 'Account Settings' }])
+usePageBreadcrumbs([
+  { label: 'Home', to: '/' },
+  { label: 'Dashboard', to: '/dashboard' },
+  { label: 'Account Settings' },
+])
 
 const selectableCities = computed(() => metroCities.filter((c) => c !== 'All Metro Manila'))
 
@@ -17,6 +24,7 @@ const form = reactive({
   name: '',
   email: '',
   phone: '',
+  role: 'buyer' as UserAccount['role'],
   city: 'Quezon City',
   bio: '',
   avatar: '',
@@ -39,7 +47,6 @@ const password = reactive({
 
 const showPassword = ref(false)
 const avatarError = ref('')
-const dirty = ref(false)
 
 function loadFromCurrentUser() {
   const user = store.currentUser.value
@@ -48,6 +55,7 @@ function loadFromCurrentUser() {
   form.email = user.email
   form.phone = user.phone
   form.city = user.city
+  form.role = user.role
   form.bio = user.bio
   form.avatar = user.avatar
   form.notifications = { ...user.notifications }
@@ -55,30 +63,39 @@ function loadFromCurrentUser() {
   password.current = ''
   password.next = ''
   password.confirm = ''
-  dirty.value = false
 }
+
+watch(
+  () => store.currentUser.value?.role,
+  (nextRole) => {
+    if (nextRole) form.role = nextRole
+  },
+)
 
 loadFromCurrentUser()
 
 watch(() => store.state.currentUserId, loadFromCurrentUser)
 
-watch(
-  () => ({
-    name: form.name,
-    email: form.email,
-    phone: form.phone,
-    city: form.city,
-    bio: form.bio,
-    avatar: form.avatar,
-    notifications: { ...form.notifications },
-    privacy: { ...form.privacy },
-    nextPass: password.next,
-  }),
-  () => {
-    dirty.value = true
-  },
-  { deep: true },
-)
+const dirty = computed(() => {
+  const user = store.currentUser.value
+  if (!user) return false
+
+  return (
+    form.name.trim() !== user.name ||
+    form.email.trim() !== user.email ||
+    form.phone.trim() !== user.phone ||
+    form.city !== user.city ||
+    form.role !== user.role ||
+    form.bio.trim() !== user.bio ||
+    form.avatar !== user.avatar ||
+    form.notifications.messages !== user.notifications.messages ||
+    form.notifications.listingAlerts !== user.notifications.listingAlerts ||
+    form.notifications.safetyTips !== user.notifications.safetyTips ||
+    form.privacy.showPhone !== user.privacy.showPhone ||
+    form.privacy.showApproximateLocation !== user.privacy.showApproximateLocation ||
+    Boolean(password.current || password.next || password.confirm)
+  )
+})
 
 const validationErrors = computed(() => {
   const errs: Record<string, string> = {}
@@ -88,7 +105,7 @@ const validationErrors = computed(() => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
     errs.email = 'Enter a valid email address.'
   }
-  if (password.next || password.confirm) {
+  if (password.next || password.confirm) {https://github.com/Deadbush225/craigslist/pull/3/conflict?name=src%252Fstyle.css&ancestor_oid=15ce37edeebd57e2f74fc294aaa978c7a0e3dd8c&base_oid=ba30885c625011983aef376caafbe7a8bf9e3808&head_oid=7fbad5da3e13b00b43c4174f26f643f3b20a506f
     if (password.next.length < 6) {
       errs.password = 'New password must be at least 6 characters.'
     } else if (password.next !== password.confirm) {
@@ -145,11 +162,13 @@ function saveChanges() {
     email: form.email.trim(),
     phone: form.phone.trim(),
     city: form.city,
+    role: form.role,
     bio: form.bio.trim(),
     avatar: form.avatar,
     notifications: { ...form.notifications },
     privacy: { ...form.privacy },
   })
+  loadFromCurrentUser()
 
   if (password.next) {
     password.current = ''
@@ -157,8 +176,6 @@ function saveChanges() {
     password.confirm = ''
     store.showToast({ message: 'Password updated for this demo session', type: 'success' })
   }
-
-  dirty.value = false
 }
 
 async function discardChanges() {
@@ -185,7 +202,6 @@ async function handleSignOut() {
     tone: 'primary',
   })
   if (confirmed) {
-    dirty.value = false
     store.logout()
     router.push('/login')
   }
@@ -204,7 +220,7 @@ onBeforeRouteLeave(async () => {
 </script>
 
 <template>
-  <div class="page-container max-w-5xl">
+  <div class="p-8 space-y-12 sm:space-y-14">
     <EmptyState
       v-if="!store.isAuthenticated.value"
       icon="manage_accounts"
@@ -219,24 +235,11 @@ onBeforeRouteLeave(async () => {
     </EmptyState>
 
     <form v-else class="space-y-6" novalidate @submit.prevent="saveChanges">
-      <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight">Account settings</h1>
-          <p class="mt-1 text-sm text-base-content/65">
-            Changes sync immediately to your public profile and browser storage.
-          </p>
-        </div>
-
-        <div class="flex items-center gap-2">
-          <span v-if="dirty" class="badge badge-warning badge-soft font-semibold">Unsaved changes</span>
-          <button type="button" class="btn btn-ghost btn-sm" :disabled="!dirty" @click="discardChanges">
-            Discard
-          </button>
-          <button type="submit" class="btn btn-primary btn-sm gap-1.5" :disabled="!dirty">
-            <span class="material-symbols-outlined text-[18px]">save</span>
-            Save Changes
-          </button>
-        </div>
+      <header>
+        <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight">Account settings</h1>
+        <p class="mt-1 text-sm text-base-content/65">
+          Changes sync immediately to your public profile and browser storage.
+        </p>
       </header>
 
       <!-- Profile Section -->
@@ -248,7 +251,9 @@ onBeforeRouteLeave(async () => {
             <div class="flex flex-col items-center gap-3">
               <div class="avatar">
                 <div class="w-28 rounded-full ring ring-base-300 ring-offset-2 ring-offset-base-100">
-                  <img :src="form.avatar" :alt="form.name" />
+                  <Transition name="fade-scale" mode="out-in">
+                    <img :key="form.avatar" :src="form.avatar" :alt="form.name" />
+                  </Transition>
                 </div>
               </div>
               <label class="btn btn-outline btn-xs gap-1 cursor-pointer">
@@ -269,18 +274,22 @@ onBeforeRouteLeave(async () => {
                   class="input input-bordered w-full"
                   :class="{ 'input-error': validationErrors.name }"
                 />
-                <span v-if="validationErrors.name" class="text-xs text-error pt-1">
-                  {{ validationErrors.name }}
-                </span>
+                <Transition name="fade-scale">
+                  <span v-if="validationErrors.name" class="text-xs text-error pt-1">
+                    {{ validationErrors.name }}
+                  </span>
+                </Transition>
               </fieldset>
 
               <fieldset class="fieldset">
                 <legend class="fieldset-legend">Primary city</legend>
-                <select v-model="form.city" class="select select-bordered w-full">
-                  <option v-for="city in selectableCities" :key="city" :value="city">
-                    {{ city }}
-                  </option>
-                </select>
+                <BaseSelect
+                v-model="form.city"
+                :options="selectableCities"
+                menu-title="Metro Manila area"
+                icon="location_on"
+                class="w-full"
+                />
               </fieldset>
 
               <fieldset class="fieldset">
@@ -291,9 +300,11 @@ onBeforeRouteLeave(async () => {
                   class="input input-bordered w-full"
                   :class="{ 'input-error': validationErrors.email }"
                 />
-                <span v-if="validationErrors.email" class="text-xs text-error pt-1">
-                  {{ validationErrors.email }}
-                </span>
+                <Transition name="fade-scale">
+                  <span v-if="validationErrors.email" class="text-xs text-error pt-1">
+                    {{ validationErrors.email }}
+                  </span>
+                </Transition>
               </fieldset>
 
               <fieldset class="fieldset">
@@ -324,27 +335,33 @@ onBeforeRouteLeave(async () => {
           <div class="card-body p-5 sm:p-6 gap-2">
             <h2 class="card-title text-lg">Notifications</h2>
             <div class="divide-y divide-base-200">
-              <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
-                <span>
-                  <strong class="text-sm">Direct messages</strong>
-                  <small class="block text-xs text-base-content/60">Alerts when buyers or providers reply</small>
-                </span>
-                <input v-model="form.notifications.messages" type="checkbox" class="toggle toggle-primary toggle-sm" />
-              </label>
-              <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
-                <span>
-                  <strong class="text-sm">Listing activity</strong>
-                  <small class="block text-xs text-base-content/60">Saves, views, and expiration reminders</small>
-                </span>
-                <input v-model="form.notifications.listingAlerts" type="checkbox" class="toggle toggle-primary toggle-sm" />
-              </label>
-              <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
-                <span>
-                  <strong class="text-sm">Safety reminders</strong>
-                  <small class="block text-xs text-base-content/60">Show anti-scam tips inside new chats</small>
-                </span>
-                <input v-model="form.notifications.safetyTips" type="checkbox" class="toggle toggle-primary toggle-sm" />
-              </label>
+              <BaseTooltip text="Controls alerts when messages arrive" position="left" wrapper-class="w-full">
+                <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
+                  <span>
+                    <strong class="text-sm">Direct messages</strong>
+                    <small class="block text-xs text-base-content/60">Alerts when buyers or providers reply</small>
+                  </span>
+                  <input v-model="form.notifications.messages" type="checkbox" class="toggle toggle-primary toggle-sm" />
+                </label>
+              </BaseTooltip>
+              <BaseTooltip text="Controls notifications about listing activity" position="left" wrapper-class="w-full">
+                <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
+                  <span>
+                    <strong class="text-sm">Listing activity</strong>
+                    <small class="block text-xs text-base-content/60">Saves, views, and expiration reminders</small>
+                  </span>
+                  <input v-model="form.notifications.listingAlerts" type="checkbox" class="toggle toggle-primary toggle-sm" />
+                </label>
+              </BaseTooltip>
+              <BaseTooltip text="Controls safety reminders inside new chats" position="left" wrapper-class="w-full">
+                <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
+                  <span>
+                    <strong class="text-sm">Safety reminders</strong>
+                    <small class="block text-xs text-base-content/60">Show anti-scam tips inside new chats</small>
+                  </span>
+                  <input v-model="form.notifications.safetyTips" type="checkbox" class="toggle toggle-primary toggle-sm" />
+                </label>
+              </BaseTooltip>
             </div>
           </div>
         </div>
@@ -353,25 +370,96 @@ onBeforeRouteLeave(async () => {
           <div class="card-body p-5 sm:p-6 gap-2">
             <h2 class="card-title text-lg">Privacy & contact safety</h2>
             <div class="divide-y divide-base-200">
-              <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
-                <span>
-                  <strong class="text-sm">Show mobile number publicly</strong>
-                  <small class="block text-xs text-base-content/60">Off by default to reduce spam calls</small>
-                </span>
-                <input v-model="form.privacy.showPhone" type="checkbox" class="toggle toggle-primary toggle-sm" />
-              </label>
-              <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
-                <span>
-                  <strong class="text-sm">Show approximate city only</strong>
-                  <small class="block text-xs text-base-content/60">Hides your exact street until meetup</small>
-                </span>
-                <input
-                  v-model="form.privacy.showApproximateLocation"
-                  type="checkbox"
-                  class="toggle toggle-primary toggle-sm"
-                />
-              </label>
+              <BaseTooltip text="Makes your phone number visible on your profile" position="left" wrapper-class="w-full">
+                <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
+                  <span>
+                    <strong class="text-sm">Show mobile number publicly</strong>
+                    <small class="block text-xs text-base-content/60">Off by default to reduce spam calls</small>
+                  </span>
+                  <input v-model="form.privacy.showPhone" type="checkbox" class="toggle toggle-primary toggle-sm" />
+                </label>
+              </BaseTooltip>
+              <BaseTooltip text="Shows your city instead of your exact street address" position="left" wrapper-class="w-full">
+                <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
+                  <span>
+                    <strong class="text-sm">Show approximate city only</strong>
+                    <small class="block text-xs text-base-content/60">Hides your exact street until meetup</small>
+                  </span>
+                  <input
+                    v-model="form.privacy.showApproximateLocation"
+                    type="checkbox"
+                    class="toggle toggle-primary toggle-sm"
+                  />
+                </label>
+              </BaseTooltip>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Account Mode / View Switcher -->
+      <section class="card bg-base-100 border border-base-300 shadow-sm">
+        <div class="card-body p-5 sm:p-7 gap-4">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 class="card-title text-lg">Account type &amp; view</h2>
+              <p class="text-xs text-base-content/60">
+                Choose how your dashboard, navigation, and posting tools are tailored. You can switch anytime.
+              </p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Account type">
+            <label
+              class="flex items-start gap-3.5 rounded-box border p-4 cursor-pointer transition-colors"
+              :class="
+                form.role === 'buyer'
+                  ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
+                  : 'border-base-300 bg-base-100 hover:border-base-content/25'
+              "
+            >
+              <input
+                v-model="form.role"
+                type="radio"
+                name="account-role"
+                value="buyer"
+                class="radio radio-primary radio-sm mt-0.5"
+              />
+              <div class="min-w-0 space-y-1">
+                <div class="flex items-center gap-1.5 font-bold text-sm">
+                  <span class="material-symbols-outlined text-[18px] text-primary">shopping_bag</span>
+                  <span>Buyer view</span>
+                </div>
+                <p class="text-xs text-base-content/65 leading-relaxed">
+                  Focused on browsing listings, saving favorites, and messaging sellers or service pros.
+                </p>
+              </div>
+            </label>
+
+            <label
+              class="flex items-start gap-3.5 rounded-box border p-4 cursor-pointer transition-colors"
+              :class="
+                form.role === 'provider'
+                  ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
+                  : 'border-base-300 bg-base-100 hover:border-base-content/25'
+              "
+            >
+              <input
+                v-model="form.role"
+                type="radio"
+                name="account-role"
+                value="provider"
+                class="radio radio-primary radio-sm mt-0.5"
+              />
+              <div class="min-w-0 space-y-1">
+                <div class="flex items-center gap-1.5 font-bold text-sm">
+                  <span class="material-symbols-outlined text-[18px] text-primary">storefront</span>
+                  <span>Provider view</span>
+                </div>
+                <p class="text-xs text-base-content/65 leading-relaxed">
+                </p>
+              </div>
+            </label>
           </div>
         </div>
       </section>
@@ -429,7 +517,7 @@ onBeforeRouteLeave(async () => {
         <div class="card-body p-5 sm:p-7 gap-4">
           <div>
             <h2 class="card-title text-lg">Password & session</h2>
-            <p class="text-xs text-base-content/60">Optional — leave blank to keep your current password.</p>
+            <p class="text-xs text-base-content/60">Leave thisblank to keep your current password.</p>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -461,9 +549,11 @@ onBeforeRouteLeave(async () => {
             </fieldset>
           </div>
 
-          <p v-if="validationErrors.password" class="text-xs text-error font-medium">
-            {{ validationErrors.password }}
-          </p>
+          <Transition name="fade-scale">
+            <p v-if="validationErrors.password" class="text-xs text-error font-medium">
+              {{ validationErrors.password }}
+            </p>
+          </Transition>
 
           <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
             <label class="label cursor-pointer gap-2 p-0">
@@ -478,6 +568,57 @@ onBeforeRouteLeave(async () => {
           </div>
         </div>
       </section>
+
+      <!-- Always-Visible Sticky Save Bar -->
+      <!-- Sticky Save Bar (Visible Only When Unsaved Changes Exist) -->
+      <Transition name="save-bar">
+        <div v-if="dirty" class="sticky bottom-4 z-20 pt-2">
+          <div
+            class="flex flex-wrap items-center justify-between gap-3 rounded-box border border-primary/40 bg-base-100/95 px-4 py-3 shadow-lg ring-1 ring-primary/10 backdrop-blur-md"
+          >
+            <div class="flex items-center gap-2 text-xs sm:text-sm">
+              <span class="font-medium text-base-content">You have unsaved changes</span>
+            </div>
+
+            <div class="flex items-center gap-2 ml-auto">
+              <button type="button" class="btn btn-ghost btn-sm" @click="discardChanges">
+                Discard
+              </button>
+              <button type="submit" class="btn btn-primary btn-sm gap-1.5">
+                <span class="material-symbols-outlined text-[18px]">save</span>
+                Save Changes
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
     </form>
   </div>
 </template>
+
+<style scoped>
+.save-bar-enter-active {
+  transition:
+    opacity 180ms var(--ease-out-expo, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 180ms var(--ease-out-expo, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.save-bar-leave-active {
+  transition:
+    opacity 130ms ease-out,
+    transform 130ms ease-out;
+}
+
+.save-bar-enter-from,
+.save-bar-leave-to {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .save-bar-enter-active,
+  .save-bar-leave-active {
+    transition: none;
+  }
+}
+</style>

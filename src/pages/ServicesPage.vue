@@ -1,16 +1,21 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import BaseTooltip from '../components/BaseTooltip.vue'
 import type { BreadcrumbItem } from '../components/Breadcrumbs.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ListingCard from '../components/ListingCard.vue'
 import { usePageBreadcrumbs } from '../composables/pageBreadcrumbs'
-import { categories, categorySubcategories, metroCities } from '../data/mockData'
+import { categories, categorySubcategories } from '../data/mockData'
 import { useAppStore } from '../stores/useAppStore'
 import type { CategoryName, SavedFilterPreset } from '../types/models'
+import BaseSelect from '../components/BaseSelect.vue'
 
 type CategoryFilter = 'All Categories' | CategoryName
 type SortOption = 'newest' | 'price-asc' | 'price-desc' | 'rating'
+
+const SLIDER_STEPS = 1000
+const PIVOT_STEP = 750
 
 const route = useRoute()
 const router = useRouter()
@@ -69,32 +74,127 @@ const categoryListings = computed(() =>
     : store.activeListings.value.filter((listing) => listing.category === selectedCategory.value),
 )
 
-const actualPriceBounds = computed(() => {
-  const prices = categoryListings.value
+const sortedCategoryPrices = computed(() =>
+  categoryListings.value
     .map((listing) => listing.priceValue)
     .filter((price) => price > 0)
+    .sort((a, b) => a - b),
+)
 
+const actualPriceBounds = computed(() => {
+  const prices = sortedCategoryPrices.value
   if (prices.length === 0) return { min: 0, max: 100000 }
   return {
-    min: Math.min(...prices),
-    max: Math.max(...prices),
+    min: prices[0]!,
+    max: prices[prices.length - 1]!,
   }
 })
 
-const minimumPrice = ref(actualPriceBounds.value.min)
+const priceScale = computed(() => {
+  const { min, max } = actualPriceBounds.value
+  const prices = sortedCategoryPrices.value
+  const isSinglePoint = min >= max
+
+  if (isSinglePoint || prices.length < 3) {
+    return {
+      min,
+      max,
+      isSinglePoint,
+      hasOutlier: false,
+      pivotPrice: max,
+    }
+  }
+
+  const p80Index = Math.min(prices.length - 1, Math.floor(0.8 * (prices.length - 1)))
+  const p80 = prices[p80Index]!
+  const hasOutlier = p80 > min && max > p80 * 2.5
+
+  return {
+    min,
+    max,
+    isSinglePoint: false,
+    hasOutlier,
+    pivotPrice: hasOutlier ? p80 : max,
+  }
+})
+
+function priceToStep(price: number): number {
+  const { min, max, isSinglePoint, hasOutlier, pivotPrice } = priceScale.value
+  if (isSinglePoint) return SLIDER_STEPS
+  const clamped = Math.min(max, Math.max(min, price))
+
+  if (!hasOutlier) {
+    return Math.round(((clamped - min) / (max - min)) * SLIDER_STEPS)
+  }
+
+  if (clamped <= pivotPrice) {
+    return Math.round(((clamped - min) / (pivotPrice - min)) * PIVOT_STEP)
+  }
+
+  return Math.round(
+    PIVOT_STEP + ((clamped - pivotPrice) / (max - pivotPrice)) * (SLIDER_STEPS - PIVOT_STEP),
+  )
+}
+
+function roundToNiceStep(value: number, zoneSpan: number): number {
+  let increment = 50
+  if (zoneSpan >= 100000) increment = 1000
+  else if (zoneSpan >= 20000) increment = 500
+  else if (zoneSpan >= 3000) increment = 100
+  else if (zoneSpan < 500) increment = 10
+  return Math.round(value / increment) * increment
+}
+
+function stepToPrice(step: number): number {
+  const { min, max, isSinglePoint, hasOutlier, pivotPrice } = priceScale.value
+  if (isSinglePoint || step <= 0) return min
+  if (step >= SLIDER_STEPS) return max
+
+  if (!hasOutlier) {
+    const raw = min + (step / SLIDER_STEPS) * (max - min)
+    return Math.min(max, Math.max(min, roundToNiceStep(raw, max - min)))
+  }
+
+  if (step <= PIVOT_STEP) {
+    const ratio = step / PIVOT_STEP
+    const raw = min + ratio * (pivotPrice - min)
+    return Math.min(pivotPrice, Math.max(min, roundToNiceStep(raw, pivotPrice - min)))
+  }
+
+  const tailRatio = (step - PIVOT_STEP) / (SLIDER_STEPS - PIVOT_STEP)
+  const raw = pivotPrice + tailRatio * (max - pivotPrice)
+  return Math.min(max, Math.max(pivotPrice, roundToNiceStep(raw, max - pivotPrice)))
+}
+
+function formatScalePeso(value: number): string {
+  if (value >= 10000) {
+    const compact = Number((value / 1000).toFixed(1))
+    return `₱${compact}k`
+  }
+  return `₱${value.toLocaleString()}`
+}
+
+const minimumPrice = ref(
+  typeof route.query.minPrice === 'string' && !Number.isNaN(Number(route.query.minPrice))
+    ? Math.max(Number(route.query.minPrice), actualPriceBounds.value.min)
+    : actualPriceBounds.value.min,
+)
 const maximumPrice = ref(
   typeof route.query.maxPrice === 'string' && !Number.isNaN(Number(route.query.maxPrice))
     ? Math.min(Number(route.query.maxPrice), actualPriceBounds.value.max)
     : actualPriceBounds.value.max,
 )
 
-const priceRangeStyle = computed(() => {
-  const { min, max } = actualPriceBounds.value
-  const span = max - min || 1
-  const clamp = (v: number) => Math.min(100, Math.max(0, v))
+const minStep = computed(() =>
+  priceScale.value.isSinglePoint ? 0 : priceToStep(minimumPrice.value),
+)
+const maxStep = computed(() =>
+  priceScale.value.isSinglePoint ? SLIDER_STEPS : priceToStep(maximumPrice.value),
+)
 
-  const start = clamp(((minimumPrice.value - min) / span) * 100)
-  const end = clamp(((maximumPrice.value - min) / span) * 100)
+const priceRangeStyle = computed(() => {
+  const start = (minStep.value / SLIDER_STEPS) * 100
+  const end = (maxStep.value / SLIDER_STEPS) * 100
 
   return {
     '--range-start': `${Math.min(start, end)}%`,
@@ -102,22 +202,57 @@ const priceRangeStyle = computed(() => {
   }
 })
 
-const minThumbInFront = computed(() => {
-  const { min, max } = actualPriceBounds.value
-  const span = max - min || 1
-  return minimumPrice.value > max - span * 0.1
+const minThumbInFront = computed(() => minStep.value > SLIDER_STEPS * 0.9)
+
+const clusterTicks = computed(() => {
+  if (priceScale.value.isSinglePoint) return []
+  return sortedCategoryPrices.value.map((price, index) => ({
+    key: `${price}-${index}`,
+    percent: (priceToStep(price) / SLIDER_STEPS) * 100,
+    inRange: price >= minimumPrice.value && price <= maximumPrice.value,
+  }))
 })
 
-function handleMinPriceInput() {
-  if (minimumPrice.value > maximumPrice.value) {
-    minimumPrice.value = maximumPrice.value
+const scaleMarkers = computed(() => {
+  const { min, max, isSinglePoint, hasOutlier, pivotPrice } = priceScale.value
+  if (isSinglePoint) return []
+
+  if (hasOutlier) {
+    return [
+      { percent: 0, label: formatScalePeso(min), align: 'left' as const },
+      { percent: (PIVOT_STEP / SLIDER_STEPS) * 100, label: formatScalePeso(pivotPrice), align: 'center' as const },
+      { percent: 100, label: formatScalePeso(max), align: 'right' as const },
+    ]
   }
+
+  return [
+    { percent: 0, label: formatScalePeso(min), align: 'left' as const },
+    { percent: 100, label: formatScalePeso(max), align: 'right' as const },
+  ]
+})
+
+function handleMinStepInput(event: Event) {
+  if (priceScale.value.isSinglePoint) return
+  const nextStep = Math.min(Number((event.target as HTMLInputElement).value), maxStep.value)
+  minimumPrice.value = Math.min(stepToPrice(nextStep), maximumPrice.value)
+}
+
+function handleMaxStepInput(event: Event) {
+  if (priceScale.value.isSinglePoint) return
+  const nextStep = Math.max(Number((event.target as HTMLInputElement).value), minStep.value)
+  maximumPrice.value = Math.max(stepToPrice(nextStep), minimumPrice.value)
+}
+
+function handleMinPriceInput() {
+  const { min, max } = actualPriceBounds.value
+  const clamped = Math.min(max, Math.max(min, Number(minimumPrice.value) || min))
+  minimumPrice.value = Math.min(clamped, maximumPrice.value)
 }
 
 function handleMaxPriceInput() {
-  if (maximumPrice.value < minimumPrice.value) {
-    maximumPrice.value = minimumPrice.value
-  }
+  const { min, max } = actualPriceBounds.value
+  const clamped = Math.min(max, Math.max(min, Number(maximumPrice.value) || max))
+  maximumPrice.value = Math.max(clamped, minimumPrice.value)
 }
 
 const credentialOptions = computed(() => {
@@ -179,39 +314,6 @@ const filteredListings = computed(() => {
 const activeFilterChips = computed(() => {
   const chips: Array<{ key: string; label: string; clear: () => void }> = []
 
-  if (selectedCategory.value !== 'All Categories') {
-    chips.push({
-      key: 'category',
-      label: `Category: ${selectedCategory.value}`,
-      clear: () => {
-        selectedCategory.value = 'All Categories'
-        selectedSubcategory.value = 'All'
-        selectedCredentials.value = []
-        syncBoundsToCategory()
-        updateRoute()
-      },
-    })
-  }
-  if (selectedSubcategory.value !== 'All') {
-    chips.push({
-      key: 'subcategory',
-      label: selectedSubcategory.value,
-      clear: () => {
-        selectedSubcategory.value = 'All'
-        updateRoute()
-      },
-    })
-  }
-  if (selectedLocation.value !== 'All Metro Manila') {
-    chips.push({
-      key: 'location',
-      label: `Area: ${selectedLocation.value}`,
-      clear: () => {
-        selectedLocation.value = 'All Metro Manila'
-        updateRoute()
-      },
-    })
-  }
   if (searchQuery.value.trim()) {
     chips.push({
       key: 'q',
@@ -223,8 +325,9 @@ const activeFilterChips = computed(() => {
     })
   }
   if (
-    minimumPrice.value > actualPriceBounds.value.min ||
-    maximumPrice.value < actualPriceBounds.value.max
+    !priceScale.value.isSinglePoint &&
+    (minimumPrice.value > actualPriceBounds.value.min ||
+      maximumPrice.value < actualPriceBounds.value.max)
   ) {
     chips.push({
       key: 'price',
@@ -269,6 +372,13 @@ const activeFilterChips = computed(() => {
   return chips
 })
 
+const hasActiveFilters = computed(
+  () =>
+    activeFilterChips.value.length > 0 ||
+    selectedCategory.value !== 'All Categories' ||
+    selectedSubcategory.value !== 'All' ||
+    selectedLocation.value !== 'All Metro Manila',
+)
 const breadcrumbItems = computed<BreadcrumbItem[]>(() => {
   const items: BreadcrumbItem[] = [
     { label: 'Home', to: '/' },
@@ -301,6 +411,9 @@ function updateRoute() {
   if (freeQuoteOnly.value) query.freeQuote = 'true'
   if (verifiedOnly.value) query.verified = 'true'
   if (sortBy.value !== 'newest') query.sort = sortBy.value
+  if (minimumPrice.value > actualPriceBounds.value.min) {
+    query.minPrice = String(minimumPrice.value)
+  }
   if (maximumPrice.value < actualPriceBounds.value.max) {
     query.maxPrice = String(maximumPrice.value)
   }
@@ -328,22 +441,6 @@ function chooseSubcategory(subcategory: string) {
   updateRoute()
 }
 
-function applySavedPreset(preset: SavedFilterPreset) {
-  selectedCategory.value = preset.category === 'All' ? 'All Categories' : preset.category
-  selectedSubcategory.value = 'All'
-  selectedLocation.value = preset.location
-  freeQuoteOnly.value = preset.freeQuoteOnly
-  verifiedOnly.value = preset.verifiedOnly
-  selectedCredentials.value = []
-  minimumPrice.value = actualPriceBounds.value.min
-  maximumPrice.value =
-    preset.maxPrice !== null
-      ? Math.min(preset.maxPrice, actualPriceBounds.value.max)
-      : actualPriceBounds.value.max
-  updateRoute()
-  store.showToast({ message: `Applied "${preset.label}"`, type: 'info' })
-}
-
 function handleSavePreset() {
   const label =
     presetLabelInput.value.trim() ||
@@ -352,16 +449,53 @@ function handleSavePreset() {
   store.saveFilterPreset({
     label,
     category: selectedCategory.value === 'All Categories' ? 'All' : selectedCategory.value,
+    subcategory: selectedSubcategory.value,
     location: selectedLocation.value,
+    query: searchQuery.value.trim(),
+    minPrice: minimumPrice.value > actualPriceBounds.value.min ? minimumPrice.value : null,
     maxPrice: maximumPrice.value < actualPriceBounds.value.max ? maximumPrice.value : null,
     freeQuoteOnly: freeQuoteOnly.value,
     verifiedOnly: verifiedOnly.value,
+    credentials: [...selectedCredentials.value],
+    sortBy: sortBy.value,
   })
   presetLabelInput.value = ''
   showSavePresetInput.value = false
 }
 
+function applyPreset(preset: SavedFilterPreset) {
+  selectedCategory.value = preset.category === 'All' ? 'All Categories' : preset.category
+  selectedSubcategory.value = preset.subcategory ?? 'All'
+  selectedLocation.value = preset.location
+  store.state.selectedCity = preset.location
+  searchQuery.value = preset.query ?? ''
+  freeQuoteOnly.value = preset.freeQuoteOnly
+  verifiedOnly.value = preset.verifiedOnly
+  selectedCredentials.value = [...(preset.credentials ?? [])]
+  sortBy.value = preset.sortBy ?? 'newest'
+  syncBoundsToCategory()
+  if (preset.minPrice !== null && preset.minPrice !== undefined) {
+    minimumPrice.value = Math.min(
+      Math.max(preset.minPrice, actualPriceBounds.value.min),
+      actualPriceBounds.value.max,
+    )
+  }
+  if (preset.maxPrice !== null) {
+    maximumPrice.value = Math.max(
+      Math.min(preset.maxPrice, actualPriceBounds.value.max),
+      minimumPrice.value,
+    )
+  }
+  updateRoute()
+  store.showToast({ message: `Applied "${preset.label}"`, type: 'success' })
+}
+
+function handleResetShortcut() {
+  if (hasActiveFilters.value) resetFilters()
+}
+
 function resetFilters() {
+  const hadActiveFilters = hasActiveFilters.value
   selectedCategory.value = 'All Categories'
   selectedSubcategory.value = 'All'
   selectedLocation.value = 'All Metro Manila'
@@ -372,7 +506,13 @@ function resetFilters() {
   selectedCredentials.value = []
   syncBoundsToCategory()
   updateRoute()
+  if (hadActiveFilters) {
+    store.showToast({ message: 'All filters reset', type: 'info' })
+  }
 }
+
+onMounted(() => window.addEventListener('app:reset-filters', handleResetShortcut))
+onBeforeUnmount(() => window.removeEventListener('app:reset-filters', handleResetShortcut))
 
 // Keep state in sync if navigated externally (e.g., top navbar search or category links)
 watch(
@@ -390,6 +530,9 @@ watch(
     if (categoryChanged) {
       minimumPrice.value = actualPriceBounds.value.min
       maximumPrice.value = actualPriceBounds.value.max
+    }
+    if (typeof query.minPrice === 'string' && !Number.isNaN(Number(query.minPrice))) {
+      minimumPrice.value = Math.max(Number(query.minPrice), actualPriceBounds.value.min)
     }
     if (typeof query.maxPrice === 'string' && !Number.isNaN(Number(query.maxPrice))) {
       maximumPrice.value = Math.min(Number(query.maxPrice), actualPriceBounds.value.max)
@@ -418,50 +561,49 @@ function setActiveView(view: 'browse' | 'inquiries') {
 </script>
 
 <template>
-  <div class="page-container">
+  <div class="p-8 space-y-6 sm:space-y-6">
     <!-- Search & Category Bar -->
     <form
       class="card bg-base-100 border border-base-300 shadow-sm p-3 sm:p-4"
       @submit.prevent="handleSearchSubmit"
     >
       <div class="flex flex-col md:flex-row gap-2.5">
-        <select
+        <BaseSelect
           v-model="selectedCategory"
-          class="select select-bordered w-full md:w-48"
-          aria-label="Select category"
+          :options="categoryNames"
+          menu-title="Select category"
+          class=""
           @change="handleCategoryChange"
-        >
-          <option v-for="category in categoryNames" :key="category" :value="category">
-            {{ category }}
-          </option>
-        </select>
+        />
 
-        <select
-          v-model="selectedLocation"
-          class="select select-bordered w-full md:w-44"
-          aria-label="Select city"
-        >
-          <option v-for="city in metroCities" :key="city" :value="city">
-            {{ city }}
-          </option>
-        </select>
-
-        <label class="input input-bordered flex flex-1 items-center gap-2">
+        <div class="input input-bordered flex flex-1 items-center gap-2">
           <span class="material-symbols-outlined text-base-content/50">search</span>
           <input
             v-model="searchQuery"
             type="search"
             class="grow"
             placeholder="Search listings, subtypes, or locations..."
+            aria-label="Search listings"
+            data-shortcut-search
           />
-        </label>
+          <BaseTooltip v-if="searchQuery" text="Clear search" shortcut="Esc" position="bottom">
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs btn-circle"
+              aria-label="Clear search"
+              @click="searchQuery = ''; updateRoute()"
+            >
+              <span class="material-symbols-outlined text-[16px]">close</span>
+            </button>
+          </BaseTooltip>
+        </div>
 
         <button type="submit" class="btn btn-primary">Search</button>
       </div>
     </form>
 
     <section v-if="activeView === 'inquiries'" class="card bg-base-100 border border-base-300 shadow-sm">
-      <div class="card-body p-5 sm:p-6 gap-4">
+      <div class="card-body p-5 sm:p-6 gap-2">
         <div>
           <h2 class="card-title">My service inquiries</h2>
           <p class="text-sm text-base-content/65">
@@ -509,7 +651,13 @@ function setActiveView(view: 'browse' | 'inquiries') {
     </section>
 
     <!-- Subcategory Filter Row -->
-    <div v-if="activeView === 'browse' && availableSubcategories.length > 0" class="flex flex-wrap gap-2" aria-label="Subcategory filters">
+    <TransitionGroup
+      v-if="activeView === 'browse' && availableSubcategories.length > 0"
+      name="list-item"
+      tag="div"
+      class="flex flex-wrap gap-2"
+      aria-label="Subcategory filters"
+    >
       <button
         v-for="subcategory in availableSubcategories"
         :key="subcategory"
@@ -520,39 +668,7 @@ function setActiveView(view: 'browse' | 'inquiries') {
       >
         {{ subcategory }}
       </button>
-    </div>
-
-    <!-- Saved Filter Presets Row (H7 Flexibility & Efficiency) -->
-    <div
-      v-if="activeView === 'browse' && store.state.savedFilterPresets.length > 0"
-      class="flex flex-wrap items-center gap-2 text-xs"
-    >
-      <span class="font-semibold text-base-content/60 inline-flex items-center gap-1">
-        <span class="material-symbols-outlined text-[15px]">bookmarks</span>
-        Quick presets:
-      </span>
-      <div
-        v-for="preset in store.state.savedFilterPresets"
-        :key="preset.id"
-        class="join"
-      >
-        <button
-          type="button"
-          class="btn btn-xs btn-soft btn-primary join-item"
-          @click="applySavedPreset(preset)"
-        >
-          {{ preset.label }}
-        </button>
-        <button
-          type="button"
-          class="btn btn-xs btn-soft btn-primary join-item px-1.5"
-          :aria-label="`Delete preset ${preset.label}`"
-          @click="store.deleteFilterPreset(preset.id)"
-        >
-          <span class="material-symbols-outlined text-[14px]">close</span>
-        </button>
-      </div>
-    </div>
+    </TransitionGroup>
 
     <!-- Mobile Filter Toggle -->
     <div v-if="activeView === 'browse'" class="flex items-center justify-between lg:hidden">
@@ -568,102 +684,166 @@ function setActiveView(view: 'browse' | 'inquiries') {
         </span>
       </button>
 
-      <select v-model="sortBy" class="select select-bordered select-sm" aria-label="Sort results">
-        <option value="newest">Sort: Newest</option>
-        <option value="rating">Sort: Highest rated</option>
-        <option value="price-asc">Sort: Price low to high</option>
-        <option value="price-desc">Sort: Price high to low</option>
-      </select>
+      <BaseSelect
+        id="desktop-sort"
+        v-model="sortBy"
+        size="sm"
+        align="end"
+        menu-title="Sort listings"
+        :options="[
+            { value: 'newest', label: 'Newest first' },
+            { value: 'rating', label: 'Highest rated' },
+            { value: 'price-asc', label: 'Price: Low to High' },
+            { value: 'price-desc', label: 'Price: High to Low' },
+        ]"
+        class="w-44"
+        />
     </div>
 
     <!-- Main Layout: Sidebar Filters + Results -->
     <div v-if="activeView === 'browse'" class="grid grid-cols-1 lg:grid-cols-[18.5rem_minmax(0,1fr)] gap-6">
-      <aside
-        class="card bg-base-100 border border-base-300 shadow-sm h-fit lg:sticky lg:top-20"
-        :class="mobileFiltersOpen ? 'block' : 'hidden lg:block'"
+      <Transition name="collapse-panel">
+        <aside
+        v-show="mobileFiltersOpen"
+        class="card bg-base-100 border border-base-300 shadow-sm h-fit lg:sticky lg:top-20 lg:!flex lg:flex-col lg:max-h-[calc(100dvh-6.5rem)]"
       >
-        <div class="card-body p-5 gap-4">
-          <div class="flex items-center justify-between gap-2">
+        <div class="card-body p-5 gap-3.5 flex flex-col min-h-0 flex-auto">
+          <div class="flex items-center justify-between gap-2 shrink-0">
             <h2 class="card-title text-lg">Filters</h2>
-            <button
-              v-if="activeFilterChips.length > 0"
-              type="button"
-              class="btn btn-ghost btn-xs text-primary"
-              @click="resetFilters"
-            >
-              Reset all
-            </button>
+            <BaseTooltip v-if="hasActiveFilters" text="Reset all active filters" shortcut="R" position="left">
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs text-primary"
+                @click="resetFilters"
+              >
+                Reset all
+              </button>
+            </BaseTooltip>
           </div>
 
           <!-- Dual-Range Price Slider -->
-          <fieldset class="fieldset">
+          <fieldset class="fieldset shrink-0">
             <legend class="fieldset-legend text-xs uppercase tracking-wide text-base-content/65">
               Price range (PHP)
             </legend>
             <div class="grid grid-cols-2 gap-2.5">
-              <label class="form-control">
-                <span class="label-text text-xs mb-1 block">Minimum</span>
-                <input
-                  v-model.number="minimumPrice"
-                  type="number"
-                  class="input input-bordered input-sm w-full"
-                  :min="actualPriceBounds.min"
-                  :max="maximumPrice"
-                  @change="handleMinPriceInput"
-                />
-              </label>
-              <label class="form-control">
-                <span class="label-text text-xs mb-1 block">Maximum</span>
-                <input
-                  v-model.number="maximumPrice"
-                  type="number"
-                  class="input input-bordered input-sm w-full"
-                  :min="minimumPrice"
-                  :max="actualPriceBounds.max"
-                  @change="handleMaxPriceInput"
-                />
-              </label>
+              <BaseTooltip
+                :text="priceScale.isSinglePoint ? 'Only one price point in this category' : ''"
+                position="right"
+                wrapper-class="w-full"
+              >
+                <label class="form-control">
+                  <span class="label-text text-xs mb-1 block">Minimum</span>
+                  <input
+                    v-model.number="minimumPrice"
+                    type="number"
+                    class="input input-bordered input-sm w-full"
+                    :min="actualPriceBounds.min"
+                    :max="maximumPrice"
+                    :disabled="priceScale.isSinglePoint"
+                    @change="handleMinPriceInput"
+                  />
+                </label>
+              </BaseTooltip>
+              <BaseTooltip
+                :text="priceScale.isSinglePoint ? 'Only one price point in this category' : ''"
+                position="right"
+                wrapper-class="w-full"
+              >
+                <label class="form-control">
+                  <span class="label-text text-xs mb-1 block">Maximum</span>
+                  <input
+                    v-model.number="maximumPrice"
+                    type="number"
+                    class="input input-bordered input-sm w-full"
+                    :min="minimumPrice"
+                    :max="actualPriceBounds.max"
+                    :disabled="priceScale.isSinglePoint"
+                    @change="handleMaxPriceInput"
+                  />
+                </label>
+              </BaseTooltip>
             </div>
+
+            <BaseTooltip
+              :text="priceScale.isSinglePoint ? 'Only one price point in this category' : ''"
+              position="right"
+              wrapper-class="w-full"
+            >
+              <div
+                class="dual-range w-full"
+                :class="{
+                  'dual-range--locked': priceScale.isSinglePoint,
+                  'dual-range--has-ticks': clusterTicks.length > 0,
+                }"
+                role="group"
+                aria-label="Adjust minimum and maximum price"
+                :style="priceRangeStyle"
+              >
+                <div class="dual-range__rail bg-base-content/15"></div>
+                <div class="dual-range__track-wrap">
+                  <span
+                    v-for="tick in clusterTicks"
+                    :key="tick.key"
+                    class="dual-range__tick"
+                    :class="tick.inRange ? 'bg-primary/75' : 'bg-base-content/20'"
+                    :style="{ left: `${tick.percent}%` }"
+                  ></span>
+                  <span
+                    v-if="priceScale.hasOutlier"
+                    class="dual-range__pivot bg-base-content/45"
+                    :style="{ left: `${(PIVOT_STEP / SLIDER_STEPS) * 100}%` }"
+                  ></span>
+                  <div class="dual-range__track bg-primary"></div>
+                </div>
+                <input
+                  type="range"
+                  class="dual-range__input"
+                  :class="{ 'dual-range__input--front': minThumbInFront }"
+                  :min="0"
+                  :max="SLIDER_STEPS"
+                  :value="minStep"
+                  :disabled="priceScale.isSinglePoint"
+                  aria-label="Minimum price"
+                  @input="handleMinStepInput"
+                />
+                <input
+                  type="range"
+                  class="dual-range__input"
+                  :min="0"
+                  :max="SLIDER_STEPS"
+                  :value="maxStep"
+                  :disabled="priceScale.isSinglePoint"
+                  aria-label="Maximum price"
+                  @input="handleMaxStepInput"
+                />
+              </div>
+            </BaseTooltip>
 
             <div
-              class="dual-range"
-              role="group"
-              aria-label="Adjust minimum and maximum price"
-              :style="priceRangeStyle"
+              v-if="priceScale.isSinglePoint"
+              class="flex justify-between text-xs text-base-content/60"
             >
-              <div class="dual-range__rail bg-base-content/15"></div>
-              <div class="dual-range__track-wrap">
-                <div class="dual-range__track bg-primary"></div>
-              </div>
-              <input
-                v-model.number="minimumPrice"
-                type="range"
-                class="dual-range__input"
-                :class="{ 'dual-range__input--front': minThumbInFront }"
-                :min="actualPriceBounds.min"
-                :max="actualPriceBounds.max"
-                aria-label="Minimum price"
-                @input="handleMinPriceInput"
-              />
-              <input
-                v-model.number="maximumPrice"
-                type="range"
-                class="dual-range__input"
-                :min="actualPriceBounds.min"
-                :max="actualPriceBounds.max"
-                aria-label="Maximum price"
-                @input="handleMaxPriceInput"
-              />
+              <span>₱{{ actualPriceBounds.min.toLocaleString() }}</span>
+              <span>Single price point</span>
             </div>
 
-            <div class="flex justify-between text-xs text-base-content/60">
-              <span>₱{{ actualPriceBounds.min.toLocaleString() }}</span>
-              <span>₱{{ actualPriceBounds.max.toLocaleString() }}</span>
+            <div v-else class="dual-range__scale text-xs text-base-content/60">
+              <div
+                v-for="marker in scaleMarkers"
+                :key="marker.label"
+                class="dual-range__scale-item"
+                :class="`dual-range__scale-item--${marker.align}`"
+                :style="{ left: `${marker.percent}%` }"
+              >
+                <span class="dual-range__scale-mark bg-base-content/35"></span>
+                <span class="tabular-nums">{{ marker.label }}</span>
+              </div>
             </div>
           </fieldset>
 
           <!-- Trust & Availability -->
-          <fieldset class="fieldset">
+          <fieldset class="fieldset shrink-0">
             <legend class="fieldset-legend text-xs uppercase tracking-wide text-base-content/65">
               Trust & availability
             </legend>
@@ -685,16 +865,24 @@ function setActiveView(view: 'browse' | 'inquiries') {
             </label>
           </fieldset>
 
-          <!-- Credentials -->
-          <fieldset v-if="credentialOptions.length > 0" class="fieldset">
-            <legend class="fieldset-legend text-xs uppercase tracking-wide text-base-content/65">
+          <!-- Credentials (Flexible height so Saved Presets stays in view) -->
+          <div
+            v-if="credentialOptions.length > 0"
+            role="group"
+            aria-labelledby="credentials-filter-heading"
+            class="flex flex-col min-h-0 shrink"
+          >
+            <p
+              id="credentials-filter-heading"
+              class="fieldset-legend text-xs uppercase tracking-wide text-base-content/65 shrink-0 pb-1"
+            >
               Credentials
-            </legend>
-            <div class="flex flex-col max-h-70 overflow-y-auto space-y-1 pr-1">
+            </p>
+            <div class="flex flex-col min-h-0 flex-auto max-h-60 lg:max-h-none overflow-y-auto space-y-1 pr-1">
               <label
                 v-for="credential in credentialOptions"
                 :key="credential"
-                class="label cursor-pointer justify-start gap-3 py-1"
+                class="label cursor-pointer justify-start gap-3 py-1 shrink-0"
               >
                 <input
                   v-model="selectedCredentials"
@@ -705,19 +893,25 @@ function setActiveView(view: 'browse' | 'inquiries') {
                 <span class="text-sm">{{ credential }}</span>
               </label>
             </div>
-          </fieldset>
+          </div>
 
-          <!-- Save Current Filter Preset (H7) -->
-          <div class="border-t border-base-200 pt-3">
-            <button
+          <!-- Save Current Filter Preset (Pinned in view at bottom of sidebar) -->
+          <div class="border-t border-base-200 pt-3 space-y-3 shrink-0">
+            <BaseTooltip
               v-if="!showSavePresetInput"
-              type="button"
-              class="btn btn-outline btn-xs w-full gap-1"
-              @click="showSavePresetInput = true"
+              text="Save current filters for quick reuse"
+              position="right"
+              wrapper-class="w-full"
             >
-              <span class="material-symbols-outlined text-[16px]">bookmark_add</span>
-              Save current filter preset
-            </button>
+              <button
+                type="button"
+                class="btn btn-outline btn-xs w-full gap-1"
+                @click="showSavePresetInput = true"
+              >
+                <span class="material-symbols-outlined text-[16px]">bookmark_add</span>
+                Save current filter preset
+              </button>
+            </BaseTooltip>
             <form v-else class="space-y-2" @submit.prevent="handleSavePreset">
               <input
                 v-model="presetLabelInput"
@@ -736,9 +930,42 @@ function setActiveView(view: 'browse' | 'inquiries') {
                 </button>
               </div>
             </form>
+
+            <div
+              v-if="store.state.savedFilterPresets.length"
+              class="space-y-1.5 border-t border-base-200 pt-3"
+            >
+              <p class="text-xs font-semibold text-base-content/65">Saved presets</p>
+              <div class="max-h-32 overflow-y-auto space-y-1 pr-0.5">
+                <div
+                  v-for="preset in store.state.savedFilterPresets"
+                  :key="preset.id"
+                  class="flex items-center gap-1"
+                >
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-xs min-w-0 flex-1 justify-start truncate"
+                    @click="applyPreset(preset)"
+                  >
+                    {{ preset.label }}
+                  </button>
+                  <BaseTooltip text="Delete saved preset" position="left">
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-xs btn-circle"
+                      :aria-label="`Delete saved preset ${preset.label}`"
+                      @click="store.deleteFilterPreset(preset.id)"
+                    >
+                      <span class="material-symbols-outlined text-[14px]">close</span>
+                    </button>
+                  </BaseTooltip>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </aside>
+      </Transition>
 
       <!-- Results Column -->
       <div class="min-w-0 space-y-4">
@@ -755,38 +982,53 @@ function setActiveView(view: 'browse' | 'inquiries') {
 
           <div class="hidden lg:flex items-center gap-2">
             <label for="desktop-sort" class="text-xs font-semibold text-base-content/65 text-nowrap">Sort by</label>
-            <select
-              id="desktop-sort"
-              v-model="sortBy"
-              class="select select-bordered select-sm"
-            >
-              <option value="newest">Newest first</option>
-              <option value="rating">Highest rated</option>
-              <option value="price-asc">Price: Low to High</option>
-              <option value="price-desc">Price: High to Low</option>
-            </select>
+            <BaseSelect
+            id="desktop-sort"
+            v-model="sortBy"
+            size="sm"
+            align="end"
+            menu-title="Sort listings"
+            :options="[
+                { value: 'newest', label: 'Newest first' },
+                { value: 'rating', label: 'Highest rated' },
+                { value: 'price-asc', label: 'Price: Low to High' },
+                { value: 'price-desc', label: 'Price: High to Low' },
+            ]"
+            class="w-44"
+            />
           </div>
         </div>
 
         <!-- Active Filter Chips (H1 Status + H3 Easy Undo/Clear) -->
-        <div v-if="activeFilterChips.length > 0" class="flex flex-wrap items-center gap-2">
-          <button
+        <TransitionGroup
+          v-if="activeFilterChips.length > 0"
+          name="list-item"
+          tag="div"
+          class="flex flex-wrap items-center gap-2"
+        >
+          <span
             v-for="chip in activeFilterChips"
             :key="chip.key"
-            type="button"
-            class="badge badge-outline gap-1.5 py-3 px-2.5 bg-base-100 hover:badge-error hover:text-error-content cursor-pointer transition"
-            :aria-label="`Remove filter ${chip.label}`"
-            @click="chip.clear"
+            class="inline-flex"
           >
-            <span>{{ chip.label }}</span>
-            <span class="material-symbols-outlined text-[14px]">close</span>
-          </button>
-          <button type="button" class="btn btn-ghost btn-xs" @click="resetFilters">
-            Clear all
-          </button>
-        </div>
+            <BaseTooltip text="Click to remove filter" position="top">
+              <button
+                type="button"
+                :aria-label="`Remove filter ${chip.label}`"
+                class="badge badge-outline gap-1.5 py-3 px-2.5 bg-base-100 hover:badge-error hover:text-error-content cursor-pointer transition-colors"
+                @click="chip.clear"
+              >
+                <span>{{ chip.label }}</span>
+                <span class="material-symbols-outlined text-[14px]">close</span>
+              </button>
+            </BaseTooltip>
+          </span>
+        </TransitionGroup>
 
-        <div v-if="filteredListings.length > 0" class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+        <div
+          v-if="filteredListings.length > 0"
+          class="grid grid-cols-1 xl:grid-cols-2 gap-5"
+        >
           <ListingCard v-for="listing in filteredListings" :key="listing.id" :listing="listing" />
         </div>
 
@@ -814,6 +1056,10 @@ function setActiveView(view: 'browse' | 'inquiries') {
   margin-top: 6px;
 }
 
+.dual-range--has-ticks {
+  margin-top: 12px;
+}
+
 .dual-range__rail {
   position: absolute;
   top: 50%;
@@ -832,6 +1078,26 @@ function setActiveView(view: 'browse' | 'inquiries') {
   height: var(--track-height);
   transform: translateY(-50%);
   pointer-events: none;
+}
+
+.dual-range__tick {
+  position: absolute;
+  bottom: calc(100% + 3px);
+  width: 2px;
+  height: 7px;
+  transform: translateX(-50%);
+  border-radius: 9999px;
+  transition: background-color 150ms ease;
+}
+
+.dual-range__pivot {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 1.5px;
+  transform: translateX(-50%);
+  border-radius: 9999px;
+  z-index: 1;
 }
 
 .dual-range__track {
@@ -897,5 +1163,55 @@ function setActiveView(view: 'browse' | 'inquiries') {
   background: var(--color-primary, oklch(var(--p)));
   border: 2px solid var(--color-base-100, oklch(var(--b1)));
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+}
+
+.dual-range--locked .dual-range__input::-webkit-slider-thumb {
+  pointer-events: none;
+  cursor: not-allowed;
+  opacity: 0.75;
+}
+
+.dual-range--locked .dual-range__input::-moz-range-thumb {
+  pointer-events: none;
+  cursor: not-allowed;
+  opacity: 0.75;
+}
+
+.dual-range__scale {
+  --thumb-size: 16px;
+  position: relative;
+  height: 22px;
+  margin-left: calc(var(--thumb-size) / 2);
+  margin-right: calc(var(--thumb-size) / 2);
+}
+
+.dual-range__scale-item {
+  position: absolute;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+.dual-range__scale-item--left {
+  align-items: flex-start;
+  transform: translateX(0);
+}
+
+.dual-range__scale-item--center {
+  align-items: center;
+  transform: translateX(-50%);
+}
+
+.dual-range__scale-item--right {
+  align-items: flex-end;
+  transform: translateX(-100%);
+}
+
+.dual-range__scale-mark {
+  display: block;
+  width: 1px;
+  height: 5px;
 }
 </style>

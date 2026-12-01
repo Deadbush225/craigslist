@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { metroCities } from '../data/mockData'
 import { useAppStore } from '../stores/useAppStore'
+import BaseSelect from '../components/BaseSelect.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -91,10 +92,10 @@ function handleRegister() {
 </script>
 
 <template>
-  <div class="page-container max-w-4xl">
+  <div class="page-container h-full max-w-4xl align-center justify-center">
     <div class="mx-auto flex flex-col lg:flex-row gap-6 items-start justify-center">
       <!-- Main Auth Card -->
-      <section class="card w-full  bg-base-100 border border-base-300 shadow-sm">
+      <section class="card w-full bg-base-100 border border-base-300 shadow-sm">
         <div class="card-body p-6 sm:p-8 gap-5">
           <div class="flex items-start gap-3">
             <div class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
@@ -139,13 +140,16 @@ function handleRegister() {
           </div>
 
           <!-- Error Alert (H9) -->
-          <div v-if="formError" role="alert" class="alert alert-error alert-soft text-sm py-2.5">
-            <span class="material-symbols-outlined text-[20px]">error</span>
-            <span>{{ formError }}</span>
-          </div>
+          <Transition name="fade-scale">
+            <div v-if="formError" role="alert" class="alert alert-error alert-soft text-sm py-2.5 animate-shake">
+              <span class="material-symbols-outlined text-[20px]">error</span>
+              <span>{{ formError }}</span>
+            </div>
+          </Transition>
 
           <!-- Login Form -->
-          <form v-if="mode === 'login'" class="space-y-4" novalidate @submit.prevent="handleLogin">
+          <Transition name="fade-scale" mode="out-in">
+          <form v-if="mode === 'login'" key="login" class="space-y-4" novalidate @submit.prevent="handleLogin">
             <fieldset class="fieldset">
               <legend class="fieldset-legend">Email address</legend>
               <label class="input input-bordered flex items-center gap-2 w-full">
@@ -200,12 +204,16 @@ function handleRegister() {
               </button>
             </div>
 
-            <div v-if="showForgotHint" class="alert alert-info alert-soft text-xs py-2.5">
-              <span class="material-symbols-outlined text-[18px]">info</span>
-              <span>
-                Saul Goodman: saulgoodman@email.com / saul12345
-              </span>
+            <Transition name="collapse-panel">
+            <div v-if="showForgotHint" class="motion-collapse">
+              <div class="alert alert-info alert-soft text-xs py-2.5">
+                <span class="material-symbols-outlined text-[18px]">info</span>
+                <span>
+                  Saul Goodman: saulgoodman@email.com / saul12345
+                </span>
+              </div>
             </div>
+            </Transition>
 
             <button type="submit" class="btn btn-primary w-full">
               <span class="material-symbols-outlined text-[18px]">login</span>
@@ -214,7 +222,7 @@ function handleRegister() {
           </form>
 
           <!-- Register Form -->
-          <form v-else class="space-y-4" novalidate @submit.prevent="handleRegister">
+          <form v-else key="register" class="space-y-4" novalidate @submit.prevent="handleRegister">
             <fieldset class="fieldset">
               <legend class="fieldset-legend">Full name</legend>
               <label class="input input-bordered flex items-center gap-2 w-full">
@@ -246,19 +254,17 @@ function handleRegister() {
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <fieldset class="fieldset">
                 <legend class="fieldset-legend">City / Area</legend>
-                <select v-model="regCity" class="select select-bordered w-full">
-                  <option v-for="city in selectableCities" :key="city" :value="city">
-                    {{ city }}
-                  </option>
-                </select>
+                <BaseSelect v-model="regCity" :options="selectableCities" />
               </fieldset>
 
               <fieldset class="fieldset">
                 <legend class="fieldset-legend">Account type</legend>
-                <select v-model="regRole" class="select select-bordered w-full">
-                  <option value="buyer">Buyer / Seeker</option>
-                  <option value="provider">Service Provider / Seller</option>
-                </select>
+                <BaseSelect
+                  v-model="regRole"
+                  :options="[
+                    { label: 'Buyer', value: 'buyer' },
+                    { label: 'Service Provider', value: 'provider' },
+                  ]"/>
               </fieldset>
             </div>
 
@@ -291,6 +297,7 @@ function handleRegister() {
               Create Account
             </button>
           </form>
+          </Transition>
         </div>
       </section>
     </div>

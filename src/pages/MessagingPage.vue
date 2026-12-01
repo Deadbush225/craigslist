@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import EmptyState from '../components/EmptyState.vue'
+import BaseTooltip from '../components/BaseTooltip.vue'
 import ReportModal from '../components/ReportModal.vue'
 import SafetyNotice from '../components/SafetyNotice.vue'
 import { useAppStore } from '../stores/useAppStore'
 import type { Conversation } from '../types/models'
+import BaseSelect from '../components/BaseSelect.vue'
 
 const CHECKLIST_STORAGE_KEY = 'cl-meetup-checklist-v1'
 
@@ -46,6 +47,33 @@ let automatedReplyTimer: number | undefined
 const routeConversationId = computed(() => Number(route.query.conversation))
 const routeListingId = computed(() => Number(route.query.listing))
 const routeProviderId = computed(() => Number(route.query.provider))
+
+const activeProfileId = computed(
+  () =>
+    selectedConversation.value?.providerId ??
+    linkedListing.value?.providerId ??
+    linkedListing.value?.ownerId,
+)
+
+const listingOptions = computed(() => {
+  const servicesAndGigs = store.activeListings.value
+    .filter((l) => l.category === 'Services' || l.category === 'Gigs')
+    .map((item) => ({
+      value: String(item.id),
+      label: `${item.title} (${item.price})`,
+      group: 'Services & Gigs',
+    }))
+
+  const otherListings = store.activeListings.value
+    .filter((l) => l.category !== 'Services' && l.category !== 'Gigs')
+    .map((item) => ({
+      value: String(item.id),
+      label: `${item.title} (${item.price})`,
+      group: 'For Sale, Housing & Jobs',
+    }))
+
+  return [...servicesAndGigs, ...otherListings]
+})
 
 const filteredConversations = computed(() => {
   const q = inboxSearch.value.trim().toLowerCase()
@@ -263,6 +291,7 @@ function ensureRouteConversation() {
       ],
     }
     store.state.conversations.unshift(created)
+    store.showToast({ message: 'Conversation started', type: 'success' })
     router.replace({ path: '/messaging', query: { conversation: String(created.id) } })
   }
 }
@@ -323,6 +352,41 @@ async function handleToggleBlock() {
   store.toggleBlockConversation(conv.id)
 }
 
+const seenMessageKeys = new Set<string>()
+const animatingMessageKeys = ref<Set<string>>(new Set())
+
+function messageKey(convId: number, msgId: number) {
+  return `${convId}:${msgId}`
+}
+
+watch(
+  () => [selectedConversation.value?.id, selectedConversation.value?.thread.length] as const,
+  ([convId, len], previous) => {
+    const conv = selectedConversation.value
+    if (!conv || !convId || !len) return
+
+    const prevConvId = previous?.[0]
+    if (convId !== prevConvId) {
+      for (const msg of conv.thread) {
+        seenMessageKeys.add(messageKey(convId, msg.id))
+      }
+      animatingMessageKeys.value = new Set()
+      return
+    }
+
+    const nextAnimating = new Set(animatingMessageKeys.value)
+    for (const msg of conv.thread) {
+      const key = messageKey(convId, msg.id)
+      if (!seenMessageKeys.has(key)) {
+        seenMessageKeys.add(key)
+        nextAnimating.add(key)
+      }
+    }
+    animatingMessageKeys.value = nextAnimating
+  },
+  { immediate: true },
+)
+
 watch(
   () => route.query,
   () => {
@@ -354,7 +418,7 @@ onBeforeUnmount(cancelAutomatedReply)
 </script>
 
 <template>
-  <div class="page-container">
+  <div class="p-8 space-y-8 sm:space-y-8">
     <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
       <div>
         <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Messages</h1>
@@ -381,6 +445,7 @@ onBeforeUnmount(cancelAutomatedReply)
               class="grow"
               placeholder="Search chats or listings..."
               aria-label="Search conversations"
+              data-shortcut-search
             />
           </label>
 
@@ -479,10 +544,15 @@ onBeforeUnmount(cancelAutomatedReply)
                 </span>
               </div>
               <div class="flex items-center gap-1.5 text-xs text-base-content/60">
-                <span
-                  v-if="selectedConversation.online && !selectedConversation.blocked"
-                  class="status status-success"
-                ></span>
+                <BaseTooltip
+                  :text="selectedConversation.online && !selectedConversation.blocked ? 'Active now' : 'Offline'"
+                  position="right"
+                >
+                  <span
+                    class="status"
+                    :class="selectedConversation.online && !selectedConversation.blocked ? 'status-success' : 'status-neutral'"
+                  ></span>
+                </BaseTooltip>
                 <span>
                   {{
                     selectedConversation.online && !selectedConversation.blocked
@@ -496,32 +566,39 @@ onBeforeUnmount(cancelAutomatedReply)
 
           <div class="flex items-center gap-1.5">
             <RouterLink
-              v-if="selectedConversation.providerId"
-              :to="{ name: 'provider', params: { id: String(selectedConversation.providerId) } }"
+              v-if="activeProfileId"
+              :to="{ name: 'provider', params: { id: String(activeProfileId) } }"
               class="btn btn-ghost btn-xs gap-1"
             >
               <span class="material-symbols-outlined text-[16px]">person</span>
               Profile
             </RouterLink>
-            <button
-              type="button"
-              class="btn btn-ghost btn-xs gap-1"
-              :class="selectedConversation.blocked ? 'text-primary' : 'text-base-content/70'"
-              @click="handleToggleBlock"
+            <BaseTooltip
+              :text="selectedConversation.blocked ? 'Unblock this user' : 'Block this user'"
+              position="bottom"
             >
-              <span class="material-symbols-outlined text-[16px]">
-                {{ selectedConversation.blocked ? 'lock_open' : 'block' }}
-              </span>
-              {{ selectedConversation.blocked ? 'Unblock' : 'Block' }}
-            </button>
-            <button
-              type="button"
-              class="btn btn-ghost btn-xs text-error gap-1"
-              @click="reportOpen = true"
-            >
-              <span class="material-symbols-outlined text-[16px]">flag</span>
-              Report
-            </button>
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs gap-1"
+                :class="selectedConversation.blocked ? 'text-primary' : 'text-base-content/70'"
+                @click="handleToggleBlock"
+              >
+                <span class="material-symbols-outlined text-[16px]">
+                  {{ selectedConversation.blocked ? 'lock_open' : 'block' }}
+                </span>
+                {{ selectedConversation.blocked ? 'Unblock' : 'Block' }}
+              </button>
+            </BaseTooltip>
+            <BaseTooltip text="Report this user" position="bottom">
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs text-error gap-1"
+                @click="reportOpen = true"
+              >
+                <span class="material-symbols-outlined text-[16px]">flag</span>
+                Report
+              </button>
+            </BaseTooltip>
           </div>
         </div>
 
@@ -577,10 +654,12 @@ onBeforeUnmount(cancelAutomatedReply)
         </div>
 
         <!-- Contextual Pre-Meetup Safety Checklist Drawer (H5 / H10) -->
+        <Transition name="collapse-panel">
         <div
           v-if="checklistOpen"
-          class="border-b border-base-300 bg-base-100 px-5 py-3.5 space-y-2.5"
+          class="motion-collapse"
         >
+          <div class="border-b border-base-300 bg-base-100 px-5 py-3.5 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
             <div>
               <h3 class="text-xs font-bold uppercase tracking-wide text-base-content/80 flex items-center gap-1.5">
@@ -642,6 +721,8 @@ onBeforeUnmount(cancelAutomatedReply)
             </label>
           </div>
         </div>
+        </div>
+        </Transition>
 
         <!-- Inline Anti-Scam Safety Banner (H5 / H10) -->
         <div v-if="showSafetyTips" class="px-4 pt-3 bg-base-200/40">
@@ -655,44 +736,53 @@ onBeforeUnmount(cancelAutomatedReply)
         <!-- Message Thread -->
         <div
           ref="threadContainerRef"
-          class="flex h-88 flex-col gap-3 overflow-y-auto bg-base-200/40 px-5 py-4"
+          class="flex h-88 flex-col overflow-y-auto bg-base-200/40 px-5 py-4"
           aria-live="polite"
           aria-relevant="additions text"
         >
-          <div
-            v-for="message in selectedConversation.thread"
-            :key="message.id"
-            class="chat message-enter"
-            :class="message.from === 'me' ? 'chat-end' : 'chat-start'"
-          >
-            <span
-              v-if="message.automated"
-              class="chat-header mb-1 text-[11px] font-semibold text-base-content/55"
-            >
-              This is an automated message from {{ selectedConversation.name }}
-            </span>
+          <div :key="selectedConversation.id" class="flex flex-col gap-3 thread-fade">
             <div
-              class="chat-bubble text-sm"
-              :class="
-                message.from === 'me'
-                  ? 'chat-bubble-primary'
-                  : 'bg-base-100 text-base-content border border-base-300 shadow-xs'
-              "
+              v-for="message in selectedConversation.thread"
+              :key="message.id"
+              class="chat"
+              :class="[
+                message.from === 'me' ? 'chat-end' : 'chat-start',
+                {
+                  'message-enter': animatingMessageKeys.has(
+                    messageKey(selectedConversation.id, message.id),
+                  ),
+                },
+              ]"
             >
-              {{ message.text }}
+              <span
+                v-if="message.automated"
+                class="chat-header mb-1 text-[11px] font-semibold text-base-content/55"
+              >
+                This is an automated message from {{ selectedConversation.name }}
+              </span>
+              <div
+                class="chat-bubble text-sm"
+                :class="
+                  message.from === 'me'
+                    ? 'chat-bubble-primary'
+                    : 'bg-base-100 text-base-content border border-base-300 shadow-xs'
+                "
+              >
+                {{ message.text }}
+              </div>
+              <time class="chat-footer text-[11px] opacity-60 mt-0.5">{{ message.time }}</time>
             </div>
-            <time class="chat-footer text-[11px] opacity-60 mt-0.5">{{ message.time }}</time>
-          </div>
-          <div
-            v-if="providerTyping"
-            class="chat chat-start provider-typing"
-            role="status"
-            aria-label="Provider is typing"
-          >
-            <div class="chat-bubble flex items-center gap-1 bg-base-100 border border-base-300 shadow-xs">
-              <span class="typing-dot"></span>
-              <span class="typing-dot"></span>
-              <span class="typing-dot"></span>
+            <div
+              v-if="providerTyping"
+              class="chat chat-start provider-typing"
+              role="status"
+              aria-label="Provider is typing"
+            >
+              <div class="chat-bubble flex items-center gap-1 bg-base-100 border border-base-300 shadow-xs">
+                <span class="typing-dot"></span>
+                <span class="typing-dot"></span>
+                <span class="typing-dot"></span>
+              </div>
             </div>
           </div>
         </div>
@@ -702,31 +792,42 @@ onBeforeUnmount(cancelAutomatedReply)
           <p class="text-sm text-base-content/70">
             You blocked messages with <strong>{{ selectedConversation.name }}</strong>.
           </p>
-          <button type="button" class="btn btn-outline btn-xs" @click="handleToggleBlock">
-            Unblock conversation
-          </button>
+          <BaseTooltip text="Unblock this user" position="top">
+            <button type="button" class="btn btn-outline btn-xs" @click="handleToggleBlock">
+              Unblock conversation
+            </button>
+          </BaseTooltip>
         </div>
 
         <div v-else class="border-t border-base-300 bg-base-100 p-4 space-y-2.5">
           <!-- Proactive Scam Keyword Alert (H5) -->
-          <div v-if="scamWarningDetected" role="alert" class="alert alert-warning alert-soft text-xs py-2">
-            <span class="material-symbols-outlined text-[18px]">gpp_maybe</span>
-            <span>
-              Heads-up: Avoid sharing OTPs, PINs, or advance deposits before verifying in person.
-            </span>
+          <Transition name="collapse-panel">
+          <div v-if="scamWarningDetected" class="motion-collapse">
+            <div role="alert" class="alert alert-warning alert-soft text-xs py-2">
+              <span class="material-symbols-outlined text-[18px]">gpp_maybe</span>
+              <span>
+                Heads-up: Avoid sharing OTPs, PINs, or advance deposits before verifying in person.
+              </span>
+            </div>
           </div>
+          </Transition>
 
           <!-- Quick Reply Chips (H7) -->
           <div class="flex flex-wrap gap-1.5">
-            <button
+            <BaseTooltip
               v-for="reply in quickReplies"
               :key="reply"
-              type="button"
-              class="btn btn-xs btn-ghost border border-base-300 rounded-full font-normal text-xs"
-              @click="useQuickReply(reply)"
+              :text="`Use quick reply: ${reply}`"
+              position="top"
             >
-              {{ reply }}
-            </button>
+              <button
+                type="button"
+                class="btn motion-press btn-xs btn-ghost border border-base-300 rounded-full font-normal text-xs"
+                @click="useQuickReply(reply)"
+              >
+                {{ reply }}
+              </button>
+            </BaseTooltip>
           </div>
 
           <!-- Input Row -->
@@ -739,27 +840,20 @@ onBeforeUnmount(cancelAutomatedReply)
               placeholder="Write a message..."
               aria-label="Message input"
             />
-            <button type="submit" class="btn btn-primary join-item gap-1" :disabled="!draft.trim()">
-              <span class="material-symbols-outlined text-[18px]">send</span>
-              Send
-            </button>
+            <BaseTooltip text="Send message" shortcut="Enter" position="top" wrapper-class="contents">
+              <button type="submit" class="btn btn-primary join-item gap-1" :disabled="!draft.trim()">
+                <span class="material-symbols-outlined text-[18px]">send</span>
+                Send
+              </button>
+            </BaseTooltip>
           </form>
         </div>
       </section>
-
-      <EmptyState
-        v-else
-        icon="chat_bubble_outline"
-        title="No conversation selected"
-        description="Start a new inquiry from any listing or pick an existing chat on the left."
-        action-label="Start New Inquiry"
-        @action="openNewChat"
-      />
     </div>
 
     <!-- New Chat Modal -->
     <dialog ref="newChatDialog" class="modal">
-      <div class="modal-box max-w-md space-y-4">
+      <div class="modal-box max-w-xl space-y-4">
         <div>
           <h3 class="text-lg font-bold">Start a new inquiry</h3>
           <p class="text-sm text-base-content/65 mt-1">
@@ -769,31 +863,16 @@ onBeforeUnmount(cancelAutomatedReply)
 
         <fieldset class="fieldset">
           <legend class="fieldset-legend">Choose a listing</legend>
-          <select v-model="selectedListingId" class="select select-bordered w-full">
-            <option value="" disabled>Select a listing...</option>
-            <optgroup label="Services & Gigs">
-              <option
-                v-for="item in store.activeListings.value.filter(
-                  (l) => l.category === 'Services' || l.category === 'Gigs',
-                )"
-                :key="item.id"
-                :value="String(item.id)"
-              >
-                {{ item.title }} ({{ item.price }})
-              </option>
-            </optgroup>
-            <optgroup label="For Sale, Housing & Jobs">
-              <option
-                v-for="item in store.activeListings.value.filter(
-                  (l) => l.category !== 'Services' && l.category !== 'Gigs',
-                )"
-                :key="item.id"
-                :value="String(item.id)"
-              >
-                {{ item.title }} ({{ item.price }})
-              </option>
-            </optgroup>
-          </select>
+
+          <BaseSelect
+            v-model="selectedListingId"
+            :options="listingOptions"
+            placeholder="Select a listing..."
+            aria-label="Select a listing"
+            menu-width-class="w-full"
+            menu-height-class="max-h-96"
+            class="w-full"
+          />
         </fieldset>
 
         <div class="modal-action mt-2">
@@ -828,12 +907,16 @@ onBeforeUnmount(cancelAutomatedReply)
 </template>
 
 <style scoped>
+.thread-fade {
+  animation: thread-fade 140ms ease-out both;
+}
+
 .message-enter {
-  animation: message-enter 260ms ease-out both;
+  animation: message-enter 160ms var(--ease-out-expo, cubic-bezier(0.22, 1, 0.36, 1)) both;
 }
 
 .provider-typing {
-  animation: message-enter 220ms ease-out both;
+  animation: message-enter 150ms var(--ease-out-expo, cubic-bezier(0.22, 1, 0.36, 1)) both;
 }
 
 .typing-dot {
@@ -842,7 +925,7 @@ onBeforeUnmount(cancelAutomatedReply)
   border-radius: 9999px;
   background: currentColor;
   opacity: 0.45;
-  animation: typing-pulse 900ms ease-in-out infinite;
+  animation: typing-pulse 900ms var(--ease-in-out-smooth, ease-in-out) infinite;
 }
 
 .typing-dot:nth-child(2) {
@@ -853,10 +936,19 @@ onBeforeUnmount(cancelAutomatedReply)
   animation-delay: 240ms;
 }
 
+@keyframes thread-fade {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @keyframes message-enter {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(3px);
   }
   to {
     opacity: 1;
@@ -878,6 +970,7 @@ onBeforeUnmount(cancelAutomatedReply)
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .thread-fade,
   .message-enter,
   .provider-typing,
   .typing-dot {

@@ -36,11 +36,12 @@ const router = createRouter({
       meta: { title: 'Edit Listing', hideFooter: true },
     },
     {
-      path: '/provider/:id?',
+      path: '/profile/:id?',
+      alias: '/provider/:id?',
       name: 'provider',
       component: ProviderProfilePage,
       props: true,
-      meta: { title: 'Provider Profile', hideFooter: true },
+      meta: { title: 'Member Profile', hideFooter: true },
     },
     {
       path: '/listing/:id',
@@ -53,7 +54,10 @@ const router = createRouter({
     { path: '/help', name: 'help', component: HelpSafetyPage, meta: { title: 'Help & Safety' } },
     { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFoundPage, meta: { title: 'Page Not Found' } },
   ],
-  scrollBehavior() {
+  scrollBehavior(to) {
+    if (to.hash) {
+      return { el: to.hash, behavior: 'smooth', top: 24 }
+    }
     return { top: 0, left: 0, behavior: 'smooth' }
   },
 })

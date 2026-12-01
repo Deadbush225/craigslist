@@ -1,8 +1,20 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useAppStore } from '../stores/useAppStore'
 
 const store = useAppStore()
+const rendered = ref(store.confirmState.open)
+
+watch(
+  () => store.confirmState.open,
+  (open) => {
+    if (open) rendered.value = true
+  },
+)
+
+function finishClose() {
+  rendered.value = false
+}
 
 const confirmBtnClass = computed(() => {
   switch (store.confirmState.options.tone) {
@@ -19,11 +31,12 @@ const confirmBtnClass = computed(() => {
 <template>
   <dialog
     class="modal"
-    :class="{ 'modal-open': store.confirmState.open }"
-    :open="store.confirmState.open"
+    :class="{ 'modal-open': rendered }"
+    :open="rendered"
     aria-modal="true"
   >
-    <div class="modal-box max-w-md space-y-4">
+    <Transition name="fade-scale" @after-leave="finishClose">
+    <div v-if="store.confirmState.open" class="modal-box max-w-md space-y-4">
       <div class="flex items-start gap-3">
         <span
           class="material-symbols-outlined text-2xl mt-0.5"
@@ -58,8 +71,9 @@ const confirmBtnClass = computed(() => {
         </button>
       </div>
     </div>
+    </Transition>
 
-    <form method="dialog" class="modal-backdrop">
+    <form v-if="rendered" method="dialog" class="modal-backdrop">
       <button type="button" @click="store.resolveConfirm(false)">close</button>
     </form>
   </dialog>

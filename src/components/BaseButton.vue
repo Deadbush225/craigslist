@@ -33,7 +33,7 @@ const classes = computed(() => {
   }
 
   return [
-    'btn',
+    'btn motion-press transition-transform duration-150 hover:-translate-y-px',
     variantMap[props.variant],
     props.size === 'md' ? '' : `btn-${props.size}`,
     props.block ? 'btn-block' : '',

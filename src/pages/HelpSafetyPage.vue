@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import BaseTooltip from '../components/BaseTooltip.vue'
 import EmptyState from '../components/EmptyState.vue'
 import { usePageBreadcrumbs } from '../composables/pageBreadcrumbs'
 
@@ -91,7 +92,7 @@ const redFlags = [
   {
     icon: 'sell',
     title: 'Too-good-to-be-true prices',
-    desc: 'High-demand tech, cars, or condos priced far below market value.',
+    desc: 'Tech, cars, or condos priced far below market value.',
   },
   {
     icon: 'forum',
@@ -102,8 +103,16 @@ const redFlags = [
 
 const shortcuts = [
   { key: '/', action: 'Focus search' },
-  { key: 'Esc', action: 'Close suggestions' },
+  { key: 'Esc', action: 'Close overlays and clear input focus' },
   { key: '← / →', action: 'Cycle listing photos' },
+  { key: 'Enter', action: 'Submit forms or activate focused links and buttons' },
+  { key: '?', action: 'Open this keyboard shortcuts guide' },
+  { key: '[', action: 'Collapse or expand the sidebar' },
+  { key: 'N', action: 'Start a new listing' },
+  { key: 'S', action: 'Save or remove the current listing' },
+  { key: 'R', action: 'Reset active listing filters' },
+  { key: 'Tab', action: 'Move to the next interactive element' },
+  { key: 'Shift + Tab', action: 'Move to the previous interactive element' },
 ]
 
 const isAllSelected = computed(() => selectedTopics.value.length === 0)
@@ -189,7 +198,7 @@ function resetFilters() {
       </div>
 
       <form class="space-y-2 max-w-xl" @submit.prevent="scrollToFaqs">
-        <label class="input input-bordered flex items-center gap-2 bg-base-100 w-full">
+        <div class="input input-bordered flex items-center gap-2 bg-base-100 w-full">
           <span class="material-symbols-outlined text-base-content/50 text-[20px]">search</span>
           <input
             v-model="searchQuery"
@@ -197,17 +206,19 @@ function resetFilters() {
             class="grow"
             placeholder="Search help articles (e.g., scams, drafts, privacy, editing)..."
             aria-label="Search help articles"
+            data-shortcut-search
           />
-          <button
-            v-if="searchQuery"
-            type="button"
-            class="btn btn-ghost btn-xs btn-circle"
-            aria-label="Clear search"
-            @click="searchQuery = ''"
-          >
-            <span class="material-symbols-outlined text-[16px]">close</span>
-          </button>
-        </label>
+          <BaseTooltip v-if="searchQuery" text="Clear search" shortcut="Esc" position="bottom">
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs btn-circle"
+              aria-label="Clear search"
+              @click="searchQuery = ''"
+            >
+              <span class="material-symbols-outlined text-[16px]">close</span>
+            </button>
+          </BaseTooltip>
+        </div>
 
         <!-- Immediate search feedback so users know filtering is active -->
         <div v-if="searchQuery.trim()" class="flex items-center gap-2 text-xs text-base-content/70 px-1">
@@ -227,10 +238,10 @@ function resetFilters() {
       </form>
     </section>
 
-    <!-- Horizontal Red Flags Strip (no heavy tiles) -->
-    <section id="scam-prevention" class="space-y-3 scroll-mt-24">
-      <div class="flex flex-col flex-wrap items-baseline justify-between gap-2">
-        <h2 class="text-lg font-bold tracking-tight flex items-center gap-2">
+    <!-- Vertical Red Flags List -->
+    <section id="scam-prevention" v-reveal class="space-y-4 scroll-mt-24">
+      <div class="space-y-1">
+        <h2 class="text-lg sm:text-xl font-bold tracking-tight flex items-center gap-2">
           <span class="material-symbols-outlined text-warning text-[20px]">warning</span>
           Watch Out For
         </h2>
@@ -239,18 +250,18 @@ function resetFilters() {
         </p>
       </div>
 
-      <div class="rounded-xl border border-warning/35 bg-base-100 divide-y lg:divide-y-0 lg:divide-x divide-base-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="rounded-box border border-base-300 bg-base-100 shadow-sm divide-y divide-base-200 grid grid-cols-2 ">
         <div
           v-for="flag in redFlags"
           :key="flag.title"
-          class="p-4 flex items-start gap-3"
+          class="p-4 border-r border-b border-base-300 flex items-start gap-3"
         >
           <span class="material-symbols-outlined text-warning text-[20px] mt-0.5 shrink-0">
             {{ flag.icon }}
           </span>
           <div class="space-y-0.5 min-w-0">
-            <h3 class="font-semibold text-sm leading-snug">{{ flag.title }}</h3>
-            <p class="text-xs text-base-content/70 leading-relaxed">{{ flag.desc }}</p>
+            <h3 class="font-semibold text-sm sm:text-base leading-snug">{{ flag.title }}</h3>
+            <p class="text-sm text-base-content/75 leading-relaxed">{{ flag.desc }}</p>
           </div>
         </div>
       </div>
@@ -259,8 +270,8 @@ function resetFilters() {
     <!-- Searchable FAQ Section with Multi-Option Filter Box -->
     <section ref="faqSectionRef" class="space-y-4 scroll-mt-24">
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <h2 class="text-lg sm:text-xl font-bold tracking-tight">Frequently Asked Questions</h2>
+        <div class="space-y-1">
+          <h2 class="text-lg sm:text-xl font-bold tracking-tight"><span class="material-symbols-outlined text-secondary text-[20px]">question_mark</span>Frequently Asked Questions</h2>
           <p class="text-xs text-base-content/65">
             Select one or more topics to narrow down articles.
           </p>
@@ -274,11 +285,11 @@ function resetFilters() {
         >
           <button
             type="button"
-            class="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer"
+            class="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer transition-transform duration-150"
             :class="
               isAllSelected
-                ? 'bg-base-100 text-primary shadow-xs ring-1 ring-base-300/80'
-                : 'text-base-content/70 hover:text-base-content hover:bg-base-100/50'
+                ? 'bg-base-100 text-primary shadow-xs ring-1 ring-base-300/80 scale-[1.02]'
+                : 'text-base-content/70 hover:text-base-content hover:bg-base-100/50 scale-100'
             "
             :aria-pressed="isAllSelected"
             @click="selectAllTopics"
@@ -291,11 +302,11 @@ function resetFilters() {
             v-for="topic in topics"
             :key="topic.id"
             type="button"
-            class="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer"
+            class="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer transition-transform duration-150"
             :class="
               selectedTopics.includes(topic.id)
-                ? 'bg-base-100 text-primary shadow-xs ring-1 ring-primary/30'
-                : 'text-base-content/70 hover:text-base-content hover:bg-base-100/50'
+                ? 'bg-base-100 text-primary shadow-xs ring-1 ring-primary/30 scale-[1.02]'
+                : 'text-base-content/70 hover:text-base-content hover:bg-base-100/50 scale-100'
             "
             :aria-pressed="selectedTopics.includes(topic.id)"
             @click="toggleTopic(topic.id)"
@@ -318,11 +329,11 @@ function resetFilters() {
         @action="resetFilters"
       />
 
-      <div v-else class="join join-vertical w-full bg-base-100 border border-base-300 rounded-box shadow-sm">
+      <TransitionGroup v-else name="list-item" tag="div" class="join join-vertical w-full bg-base-100 border border-base-300 rounded-box shadow-sm">
         <div
           v-for="faq in filteredFaqs"
           :key="faq.id"
-          class="collapse collapse-arrow join-item border-b border-base-200 last:border-b-0"
+          class="collapse collapse-arrow join-item border-b border-base-300 last:border-b-0"
           :class="openFaqId === faq.id ? 'collapse-open' : 'collapse-close'"
         >
           <button
@@ -338,24 +349,33 @@ function resetFilters() {
             <p class="pt-1">{{ faq.answer }}</p>
           </div>
         </div>
-      </div>
+      </TransitionGroup>
     </section>
 
-    <section class="overflow-hidden rounded-xl border border-base-300 bg-base-100 shadow-sm">
-      <div class="flex items-center gap-2 border-b border-base-200 px-4 py-3">
-        <span class="material-symbols-outlined text-primary text-[20px]">keyboard</span>
-        <h2 class="text-base font-semibold">Keyboard Shortcuts</h2>
+    <!-- 2-Column Keyboard Shortcuts -->
+    <section id="keyboard-shortcuts" v-reveal class="space-y-4 scroll-mt-24">
+      <div class="space-y-1">
+        <h2 class="text-lg sm:text-xl font-bold tracking-tight flex items-center gap-2">
+          <span class="material-symbols-outlined text-primary text-[20px]">keyboard</span>
+          Keyboard Shortcuts
+        </h2>
+        <p class="text-xs text-base-content/65">
+          Use these shortcuts to navigate the site faster.
+        </p>
       </div>
-      <ul class="divide-y divide-base-200 px-4">
-        <li
-          v-for="shortcut in shortcuts"
-          :key="shortcut.key"
-          class="flex items-center justify-between gap-4 py-3 text-sm"
-        >
-          <span class="text-base-content/75">{{ shortcut.action }}</span>
-          <kbd class="kbd kbd-sm shrink-0 font-bold">{{ shortcut.key }}</kbd>
-        </li>
-      </ul>
+
+      <div class="overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm">
+        <ul class="grid grid-cols-1 sm:grid-cols-2 divide-y divide-base-200 sm:divide-y-0">
+          <li
+            v-for="shortcut in shortcuts"
+            :key="shortcut.key"
+            class="flex items-center justify-between gap-4 px-4 py-3.5 text-sm sm:border-b sm:border-base-300 sm:odd:border-r sm:nth-last-[-n+2]:border-b-0"
+          >
+            <span class="text-base-content/75">{{ shortcut.action }}</span>
+            <kbd class="kbd kbd-sm shrink-0 font-bold">{{ shortcut.key }}</kbd>
+          </li>
+        </ul>
+      </div>
     </section>
   </div>
 </template>

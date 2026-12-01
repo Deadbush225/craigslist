@@ -1,25 +1,34 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import craigslistLogo from './assets/logo.png'
 import AppFooter from './components/AppFooter.vue'
 import AppNavbar from './components/AppNavbar.vue'
 import BrandLogo from './components/BrandLogo.vue'
+import BaseTooltip from './components/BaseTooltip.vue'
 import ConfirmModal from './components/ConfirmModal.vue'
 import ToastContainer from './components/ToastContainer.vue'
 import { providePageBreadcrumbs } from './composables/pageBreadcrumbs'
+import { useKeyboardShortcuts } from './composables/useKeyboardShortcuts'
 import { useAppStore } from './stores/useAppStore'
+import { provideNavigationStack } from './composables/useNavigationStack'
+
 
 const route = useRoute()
 const store = useAppStore()
 const drawerOpen = ref(false)
 const manualCollapsed = ref(false)
 const sidebarCollapsed = ref(false)
-const footerRef = ref<HTMLElement | null>(null)
-const footerVisible = ref(false)
-let footerObserver: IntersectionObserver | null = null
-
 providePageBreadcrumbs()
+const navStack = provideNavigationStack()
+useKeyboardShortcuts(toggleSidebar)
+
+function handleEscape() {
+  drawerOpen.value = false
+}
+
+onMounted(() => window.addEventListener('app:escape', handleEscape))
+onBeforeUnmount(() => window.removeEventListener('app:escape', handleEscape))
 
 const isAuthRoute = computed(() => {
   const path = route.path.toLowerCase()
@@ -52,30 +61,6 @@ watch(
   },
 )
 
-// Observe the footer wrapper whenever it mounts/unmounts across routes
-watch(
-  footerRef,
-  (el) => {
-    footerObserver?.disconnect()
-    footerObserver = null
-    footerVisible.value = false
-
-    if (!el) return
-
-    footerObserver = new IntersectionObserver(
-      ([entry]) => {
-        footerVisible.value = Boolean(entry?.isIntersecting)
-      },
-      { threshold: 0.15 },
-    )
-    footerObserver.observe(el)
-  },
-  { flush: 'post' },
-)
-
-onBeforeUnmount(() => {
-  footerObserver?.disconnect()
-})
 </script>
 
 <template>
@@ -94,27 +79,43 @@ onBeforeUnmount(() => {
     <div class="drawer-content page-shell flex flex-col min-h-dvh w-full">
       <AppNavbar />
 
-      <main class="main-content min-h-[calc(100dvh-4rem)]">
-        <RouterView />
+        <main class="main-content relative min-h-[calc(100dvh-4rem)]">
+        <!-- Floating Top-Left Stack Back Button -->
+        <div class="sticky top-18 z-20 h-0 overflow-visible pointer-events-none px-3 sm:px-5">
+          <Transition name="fade-scale">
+            <BaseTooltip
+              v-if="navStack.canGoBack.value && navStack.previousEntry.value"
+              :text="`Back to ${navStack.previousEntry.value.label}`"
+              position="right"
+              wrapper-class="pointer-events-auto inline-block"
+            >
+              <button
+                type="button"
+                class="btn btn-sm rounded-full border border-base-300/90 bg-base-100/90 px-3 gap-1.5 shadow-md backdrop-blur-md text-base-content hover:border-primary/40 hover:bg-base-100 hover:text-primary"
+                :aria-label="`Back to ${navStack.previousEntry.value.label}`"
+                @click="navStack.goBack()"
+              >
+                <span class="material-symbols-outlined text-[16px]">arrow_back</span>
+                <span class="text-xs font-semibold">{{ navStack.previousEntry.value.label }}</span>
+              </button>
+            </BaseTooltip>
+          </Transition>
+        </div>
+
+        <RouterView v-slot="{ Component }">
+          <Transition name="page" mode="out-in">
+            <component :is="Component" :key="route.path" />
+          </Transition>
+        </RouterView>
       </main>
 
-      <div
-        ref="footerRef"
-        class="transition-all duration-300 ease-out motion-reduce:transition-none motion-reduce:transform-none"
-        :class="
-          footerVisible
-            ? 'opacity-100 translate-y-0'
-            : 'opacity-0 translate-y-3 pointer-events-none'
-        "
-      >
-        <AppFooter />
-      </div>
+      <AppFooter />
     </div>
 
     <aside class="drawer-side z-40">
       <label for="app-drawer" aria-label="Close navigation" class="drawer-overlay"></label>
       <div
-        class="flex min-h-full flex-col overflow-x-hidden border-r border-base-300 bg-base-100 px-3 py-4 transition-[width] duration-300 ease-out"
+        class="flex min-h-full flex-col border-r border-base-300 bg-base-100 px-3 py-4"
         :class="sidebarCollapsed ? 'w-64 lg:w-20' : 'w-64'"
       >
         <!-- Vertical Scroll Logo Transition -->
@@ -125,11 +126,11 @@ onBeforeUnmount(() => {
         >
           <!-- Full BrandLogo: swipes up on collapse, scrolls down on expand -->
           <div
-            class="absolute inset-0 flex items-center px-2 transition-all duration-300 ease-out motion-reduce:transition-none"
+            class="absolute inset-0 flex items-center px-2 transition-opacity duration-200 ease-out"
             :class="
               sidebarCollapsed
-                ? 'lg:-translate-y-full lg:opacity-0 lg:pointer-events-none'
-                : 'translate-y-0 opacity-100'
+                ? 'lg:opacity-0 lg:pointer-events-none'
+                : 'opacity-100'
             "
           >
             <BrandLogo subtitle="Metro Manila" class="whitespace-nowrap" />
@@ -137,11 +138,11 @@ onBeforeUnmount(() => {
 
           <!-- Compact Icon Logo: scrolls into view on collapse, rolls down on expand -->
           <div
-            class="absolute inset-0 hidden lg:flex items-center justify-center transition-all duration-300 ease-out motion-reduce:transition-none"
+            class="absolute inset-0 hidden lg:flex items-center justify-center transition-opacity duration-200 ease-out"
             :class="
               sidebarCollapsed
-                ? 'translate-y-0 opacity-100'
-                : 'translate-y-full opacity-0 pointer-events-none'
+                ? 'opacity-100'
+                : 'opacity-0 pointer-events-none'
             "
           >
             <img
@@ -160,12 +161,11 @@ onBeforeUnmount(() => {
             >
             Browse
           </li>
-          <li>
+          <BaseTooltip wrapper-tag="li" wrapper-class="w-full min-w-0" text="Home" position="right" :disabled="!sidebarCollapsed">
             <RouterLink
               to="/"
               exact-active-class="menu-active"
-              class="flex w-full min-w-0 items-center gap-3 overflow-hidden whitespace-nowrap px-4"
-              :title="sidebarCollapsed ? 'Home' : undefined"
+              class="flex w-full min-w-0 items-center gap-3 whitespace-nowrap px-4 transition-colors duration-150"
             >
               <span class="material-symbols-outlined shrink-0 text-[24px] leading-none">home</span>
               <span
@@ -175,13 +175,12 @@ onBeforeUnmount(() => {
                 Home
               </span>
             </RouterLink>
-          </li>
-          <li>
+          </BaseTooltip>
+          <BaseTooltip wrapper-tag="li" wrapper-class="w-full min-w-0" text="Browse Listings" position="right" :disabled="!sidebarCollapsed">
             <RouterLink
               to="/services"
               active-class="menu-active"
-              class="flex w-full min-w-0 items-center gap-3 overflow-hidden whitespace-nowrap px-4"
-              :title="sidebarCollapsed ? 'Browse Listings' : undefined"
+              class="flex w-full min-w-0 items-center gap-3 whitespace-nowrap px-4"
             >
               <span class="material-symbols-outlined shrink-0 text-[24px] leading-none">explore</span>
               <span
@@ -191,13 +190,19 @@ onBeforeUnmount(() => {
                 Browse Listings
               </span>
             </RouterLink>
-          </li>
-          <li v-if="store.isAuthenticated.value">
+          </BaseTooltip>
+          <BaseTooltip
+            v-if="store.isAuthenticated.value"
+            wrapper-tag="li"
+            wrapper-class="w-full min-w-0"
+            text="Messages"
+            position="right"
+            :disabled="!sidebarCollapsed"
+          >
             <RouterLink
               to="/messaging"
               active-class="menu-active"
-              class="flex w-full min-w-0 items-center gap-3 overflow-hidden whitespace-nowrap px-4"
-              :title="sidebarCollapsed ? 'Messages' : undefined"
+              class="flex w-full min-w-0 items-center gap-3 whitespace-nowrap px-4"
             >
               <span class="relative inline-flex shrink-0">
                 <span class="material-symbols-outlined text-[24px] leading-none">chat_bubble</span>
@@ -220,7 +225,7 @@ onBeforeUnmount(() => {
                 {{ store.totalUnreadMessages.value }}
               </span>
             </RouterLink>
-          </li>
+          </BaseTooltip>
 
           <li
             v-if="store.isAuthenticated.value"
@@ -229,12 +234,18 @@ onBeforeUnmount(() => {
             >
             Account
             </li>
-          <li v-if="store.isAuthenticated.value">
+          <BaseTooltip
+            v-if="store.isAuthenticated.value"
+            wrapper-tag="li"
+            wrapper-class="w-full min-w-0"
+            text="Dashboard"
+            position="right"
+            :disabled="!sidebarCollapsed"
+          >
             <RouterLink
               to="/dashboard"
               active-class="menu-active"
-              class="flex w-full min-w-0 items-center gap-3 overflow-hidden whitespace-nowrap px-4"
-              :title="sidebarCollapsed ? 'Dashboard' : undefined"
+              class="flex w-full min-w-0 items-center gap-3 whitespace-nowrap px-4"
             >
               <span class="material-symbols-outlined shrink-0 text-[24px] leading-none">dashboard</span>
               <span
@@ -252,13 +263,20 @@ onBeforeUnmount(() => {
                 {{ store.savedListings.value.length }}
               </span>
             </RouterLink>
-          </li>
-          <li v-if="store.isAuthenticated.value">
+          </BaseTooltip>
+          <BaseTooltip
+            v-if="store.isAuthenticated.value && store.currentUser.value?.role !== 'buyer'"
+            wrapper-tag="li"
+            wrapper-class="w-full min-w-0"
+            text="Post an Ad"
+            shortcut="N"
+            position="right"
+            :disabled="!sidebarCollapsed"
+          >
             <RouterLink
               to="/new-listing"
               active-class="menu-active"
-              class="flex w-full min-w-0 items-center gap-3 overflow-hidden whitespace-nowrap px-4"
-              :title="sidebarCollapsed ? 'Post an Ad' : undefined"
+              class="flex w-full min-w-0 items-center gap-3 whitespace-nowrap px-4"
             >
               <span class="material-symbols-outlined shrink-0 text-[24px] leading-none">add_box</span>
               <span
@@ -275,13 +293,19 @@ onBeforeUnmount(() => {
                 Draft
               </span>
             </RouterLink>
-          </li>
-          <li v-if="store.isAuthenticated.value">
+          </BaseTooltip>
+          <BaseTooltip
+            v-if="store.isAuthenticated.value"
+            wrapper-tag="li"
+            wrapper-class="w-full min-w-0"
+            text="Account Settings"
+            position="right"
+            :disabled="!sidebarCollapsed"
+          >
             <RouterLink
               to="/settings"
               active-class="menu-active"
-              class="flex w-full min-w-0 items-center gap-3 overflow-hidden whitespace-nowrap px-4"
-              :title="sidebarCollapsed ? 'Account Settings' : undefined"
+              class="flex w-full min-w-0 items-center gap-3 whitespace-nowrap px-4"
             >
               <span class="material-symbols-outlined shrink-0 text-[24px] leading-none">settings</span>
               <span
@@ -291,7 +315,7 @@ onBeforeUnmount(() => {
                 Account Settings
               </span>
             </RouterLink>
-          </li>
+          </BaseTooltip>
 
           <li
             class="menu-title mt-4 whitespace-nowrap px-4 transition-[padding,font-size] duration-300 ease-out"
@@ -299,12 +323,11 @@ onBeforeUnmount(() => {
             >
             Support
             </li>
-          <li>
+          <BaseTooltip wrapper-tag="li" wrapper-class="w-full min-w-0" text="Help & Safety" shortcut="?" position="right" :disabled="!sidebarCollapsed">
             <RouterLink
               to="/help"
               active-class="menu-active"
-              class="flex w-full min-w-0 items-center gap-3 overflow-hidden whitespace-nowrap px-4"
-              :title="sidebarCollapsed ? 'Help & Safety' : undefined"
+              class="flex w-full min-w-0 items-center gap-3 whitespace-nowrap px-4"
             >
               <span class="material-symbols-outlined shrink-0 text-[24px] leading-none">shield</span>
               <span
@@ -314,23 +337,28 @@ onBeforeUnmount(() => {
                 Help & Safety
               </span>
             </RouterLink>
-          </li>
+          </BaseTooltip>
         </ul>
 
         <!-- Bottom-right desktop sidebar toggle -->
         <div class="mt-auto pt-3 border-t border-base-200 hidden lg:flex justify-end px-3">
-          <button
-            type="button"
-            class="btn btn-ghost btn-sm btn-square text-base-content/70 hover:text-base-content"
-            :title="sidebarCollapsed ? 'Expand sidebar' : 'Minimize sidebar'"
-            :aria-label="sidebarCollapsed ? 'Expand sidebar' : 'Minimize sidebar'"
-            :aria-expanded="!sidebarCollapsed"
-            @click="toggleSidebar"
+          <BaseTooltip
+            :text="sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"
+            shortcut="["
+            position="left"
           >
-            <span class="material-symbols-outlined text-[20px]">
-              {{ sidebarCollapsed ? 'chevron_right' : 'chevron_left' }}
-            </span>
-          </button>
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm btn-square text-base-content/70 hover:text-base-content"
+              :aria-label="sidebarCollapsed ? 'Expand sidebar' : 'Minimize sidebar'"
+              :aria-expanded="!sidebarCollapsed"
+              @click="toggleSidebar"
+            >
+              <span class="material-symbols-outlined text-[20px]">
+                {{ sidebarCollapsed ? 'chevron_right' : 'chevron_left' }}
+              </span>
+            </button>
+          </BaseTooltip>
         </div>
       </div>
     </aside>

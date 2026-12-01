@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import BaseTooltip from '../components/BaseTooltip.vue'
 import { useRouter } from 'vue-router'
 import ListingCard from '../components/ListingCard.vue'
 import { categories } from '../data/mockData'
@@ -85,7 +86,7 @@ function runPopularQuery(item: (typeof popularQueries)[number]) {
       class="card rounded-3xl border border-base-300/90 bg-linear-to-br from-base-100 via-primary/5 to-secondary/15 shadow-sm h-[calc(100dvh-8rem)]"
     >
       <div class="card-body justify-center gap-7 p-7 sm:p-11 lg:p-14 min-h-88 sm:min-h-104">
-        <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-3 motion-stagger">
           <span class="badge badge-primary badge-soft font-semibold gap-1.5 py-3.5 px-3.5 text-xs sm:text-sm">
             <span class="material-symbols-outlined text-[16px] material-symbols-filled">verified</span>
             {{ store.activeListings.value.length }} active verified listings in Metro Manila
@@ -103,7 +104,7 @@ function runPopularQuery(item: (typeof popularQueries)[number]) {
           </RouterLink>
         </div>
 
-        <div class="max-w-3xl space-y-3.5">
+        <div class="max-w-3xl space-y-3.5 motion-stagger">
           <h1 class="text-3xl sm:text-5xl lg:text-[3.35rem] font-extrabold tracking-tight leading-[1.08]">
             Find trusted local pros, homes, and neighborhood deals.
           </h1>
@@ -113,14 +114,14 @@ function runPopularQuery(item: (typeof popularQueries)[number]) {
         </div>
 
         <form
-          class="flex flex-col md:flex-row items-stretch gap-3 pt-1"
+          class="flex flex-col md:flex-row items-stretch gap-3 pt-1 motion-stagger"
           @submit.prevent="searchListings"
         >
           <div class="rounded-field border border-base-300 bg-base-100 shadow-xs md:w-60 flex items-center">
             <CityDropdown align="start" size="lg" full-width aria-label="Filter by city" />
             </div>
 
-          <label class="input input-bordered input-lg flex flex-1 items-center gap-2.5 bg-base-100 shadow-xs">
+          <div class="input input-bordered input-lg flex flex-1 items-center gap-2.5 bg-base-100 shadow-xs">
             <span class="material-symbols-outlined text-base-content/50 text-[20px]">search</span>
             <input
               v-model="homeSearch"
@@ -128,8 +129,19 @@ function runPopularQuery(item: (typeof popularQueries)[number]) {
               class="grow text-sm sm:text-base"
               placeholder="Search electricians, studio apartments, furniture, cargo bikes..."
               aria-label="Search listings"
+              data-shortcut-search
             />
-          </label>
+            <BaseTooltip v-if="homeSearch" text="Clear search" shortcut="Esc" position="bottom">
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs btn-circle"
+                aria-label="Clear search"
+                @click="homeSearch = ''"
+              >
+                <span class="material-symbols-outlined text-[16px]">close</span>
+              </button>
+            </BaseTooltip>
+          </div>
 
           <button type="submit" class="btn btn-primary btn-lg px-8 shadow-sm">
             Find Listings
@@ -169,8 +181,9 @@ function runPopularQuery(item: (typeof popularQueries)[number]) {
 
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         <RouterLink
-          v-for="category in categories"
+          v-for="(category, index) in categories"
           :key="category.name"
+          v-reveal="{ delay: index * 45 }"
           :to="{
             path: '/services',
             query: { category: category.name },
@@ -179,7 +192,7 @@ function runPopularQuery(item: (typeof popularQueries)[number]) {
         >
           <div class="card-body flex-row items-start gap-4 p-5 sm:p-6">
             <div
-              class="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary transition group-hover:bg-primary group-hover:text-primary-content"
+              class="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary transition-transform duration-200 group-hover:scale-105 group-hover:bg-primary group-hover:text-primary-content"
             >
               <span class="material-symbols-outlined text-[28px]">{{ category.icon }}</span>
             </div>
@@ -269,8 +282,13 @@ function runPopularQuery(item: (typeof popularQueries)[number]) {
         </RouterLink>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-        <ListingCard v-for="listing in featuredListings" :key="listing.id" :listing="listing" />
+      <div v-reveal class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <ListingCard
+          v-for="(listing, index) in featuredListings"
+          :key="listing.id"
+          :listing="listing"
+          v-reveal="{ delay: index * 45 }"
+        />
       </div>
     </section>
   </div>

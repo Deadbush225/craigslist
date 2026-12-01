@@ -2,11 +2,13 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import type { BreadcrumbItem } from '../components/Breadcrumbs.vue'
+import BaseTooltip from '../components/BaseTooltip.vue'
 import EmptyState from '../components/EmptyState.vue'
 import { usePageBreadcrumbs } from '../composables/pageBreadcrumbs'
 import { categories, categorySubcategories, metroCities } from '../data/mockData'
 import { useAppStore } from '../stores/useAppStore'
 import type { CategoryName, ListingDraft } from '../types/models'
+import BaseSelect from '../components/BaseSelect.vue'
 
 const props = defineProps<{ id?: string }>()
 
@@ -94,6 +96,8 @@ const isDirty = ref(false)
 const isSubmitting = ref(false)
 const customCredential = ref('')
 const photoError = ref('')
+const validationSummaryVisible = ref(false)
+const validationSummaryKey = ref(0)
 
 function hydrateForm() {
   if (isEditMode.value && existingListing.value) {
@@ -126,6 +130,10 @@ function hydrateForm() {
 }
 
 hydrateForm()
+
+if (!isEditMode.value && store.hasSavedDraft.value && store.state.listingDraft.savedAt) {
+  store.showToast({ message: 'Draft restored', type: 'info' })
+}
 
 watch(() => props.id, hydrateForm)
 
@@ -207,6 +215,7 @@ const checklist = computed(() => [
 const completedChecklistCount = computed(() => checklist.value.filter((c) => c.done).length)
 
 const breadcrumbItems = computed<BreadcrumbItem[]>(() => [
+  { label: 'Home', to: '/' },
   { label: 'Dashboard', to: '/dashboard' },
   { label: isEditMode.value ? 'Edit Listing' : 'Post an Ad' },
 ])
@@ -280,6 +289,8 @@ function submitListing(status: 'active' | 'draft' = 'active') {
 
   markAllTouched()
   if (!isFormValid.value) {
+    validationSummaryKey.value += 1
+    validationSummaryVisible.value = true
     store.showToast({
       message: 'Please fix the highlighted fields before continuing.',
       type: 'error',
@@ -287,6 +298,7 @@ function submitListing(status: 'active' | 'draft' = 'active') {
     return
   }
 
+  validationSummaryVisible.value = false
   isSubmitting.value = true
   const payload = {
     title: form.title,
@@ -337,7 +349,7 @@ async function handleDiscardDraft() {
     store.clearListingDraft()
     hydrateForm()
     Object.keys(touched).forEach((k) => delete touched[k])
-    store.showToast({ message: 'Draft cleared', type: 'info' })
+    store.showToast({ message: 'Draft discarded', type: 'info' })
   }
 }
 
@@ -354,7 +366,7 @@ onBeforeRouteLeave(async () => {
 </script>
 
 <template>
-  <div class="page-container max-w-6xl">
+  <div class="p-8 space-y-8 sm:space-y-8">
     <!-- Missing Edit Target Recovery (H9) -->
     <EmptyState
       v-if="isEditMode && !existingListing"
@@ -407,12 +419,16 @@ onBeforeRouteLeave(async () => {
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <span class="badge badge-soft badge-primary gap-1.5 py-3 px-3 font-semibold">
-            <span class="material-symbols-outlined text-[16px]">
-              {{ isEditMode ? 'edit_note' : 'cloud_done' }}
+          <BaseTooltip text="Saved automatically in browser storage" position="bottom">
+            <Transition name="fade-scale" mode="out-in">
+            <span :key="draftSavedLabel" class="badge badge-soft badge-primary gap-1.5 py-3 px-3 font-semibold">
+              <span class="material-symbols-outlined text-[16px]">
+                {{ isEditMode ? 'edit_note' : 'cloud_done' }}
+              </span>
+              {{ draftSavedLabel }}
             </span>
-            {{ draftSavedLabel }}
-          </span>
+            </Transition>
+          </BaseTooltip>
           <button
             v-if="isEditMode || store.hasSavedDraft.value"
             type="button"
@@ -443,9 +459,22 @@ onBeforeRouteLeave(async () => {
             Sign in page
           </RouterLink>
         </div>
+
       </div>
 
       <form novalidate @submit.prevent="submitListing('active')">
+        <Transition name="collapse-panel">
+          <div
+            v-if="validationSummaryVisible"
+            :key="validationSummaryKey"
+            class="motion-collapse"
+          >
+            <div role="alert" class="alert alert-error alert-soft text-sm animate-shake">
+              <span class="material-symbols-outlined">error</span>
+              <span>Please fix the highlighted fields before continuing.</span>
+            </div>
+          </div>
+        </Transition>
         <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-6">
           <!-- Main Form Column -->
           <div class="space-y-6">
@@ -486,20 +515,20 @@ onBeforeRouteLeave(async () => {
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <fieldset class="fieldset">
                     <legend class="fieldset-legend">Category <span class="text-error">*</span></legend>
-                    <select v-model="form.category" class="select select-bordered w-full">
-                      <option v-for="cat in categories" :key="cat.name" :value="cat.name">
-                        {{ cat.name }}
-                      </option>
-                    </select>
+                    <BaseSelect
+                      v-model="form.category"
+                      :options="categories.map((c) => ({ label: c.name, value: c.name }))"
+                      menu-title="Select category"
+                      class="w-full"/>
                   </fieldset>
 
                   <fieldset class="fieldset">
                     <legend class="fieldset-legend">Subcategory <span class="text-error">*</span></legend>
-                    <select v-model="form.subcategory" class="select select-bordered w-full">
-                      <option v-for="sub in availableSubcategories" :key="sub" :value="sub">
-                        {{ sub }}
-                      </option>
-                    </select>
+                    <BaseSelect
+                      v-model="form.subcategory"
+                      :options="availableSubcategories.map((sub) => ({ label: sub, value: sub }))"
+                      menu-title="Select subcategory"
+                      class="w-full"/>
                   </fieldset>
                 </div>
               </div>
@@ -518,27 +547,20 @@ onBeforeRouteLeave(async () => {
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <fieldset class="fieldset">
                     <legend class="fieldset-legend">City / Area <span class="text-error">*</span></legend>
-                    <select
-                      v-model="form.location"
-                      class="select select-bordered w-full"
-                      :class="{ 'select-error': touched.location && errors.location }"
-                      @blur="touched.location = true"
-                    >
-                      <option v-for="city in selectableCities" :key="city" :value="city">
-                        {{ city }}
-                      </option>
-                      <option value="Metro Manila">Metro Manila (All NCR)</option>
-                    </select>
+                    <BaseSelect v-model="form.location" :options="[...selectableCities, { label: 'Metro Manila (All NCR)', value: 'Metro Manila' }]" 
+                    class="w-full"/>
                   </fieldset>
 
                   <fieldset class="fieldset">
                     <legend class="fieldset-legend">Pricing type</legend>
-                    <select v-model="form.priceUnit" class="select select-bordered w-full">
-                      <option value="flat">Fixed / Starting price (₱)</option>
-                      <option value="/h">Hourly rate (₱/h)</option>
-                      <option value="/mo">Monthly rate / salary (₱/mo)</option>
-                      <option value="negotiable">Negotiable</option>
-                    </select>
+                    <BaseSelect v-model="form.priceUnit" :options="[
+                      { label: 'Fixed (₱)', value: 'flat' },
+                      { label: 'Hourly rate (₱/h)', value: '/h' },
+                      { label: 'Monthly rate / salary (₱/mo)', value: '/mo' },
+                      { label: 'Negotiable', value: 'negotiable' },
+                    ]"
+                    class="w-full"
+                    />
                   </fieldset>
 
                   <fieldset class="fieldset">
@@ -625,7 +647,7 @@ onBeforeRouteLeave(async () => {
                       v-for="cred in credentialSuggestions"
                       :key="cred"
                       type="button"
-                      class="btn btn-xs rounded-full"
+                      class="btn btn-xs rounded-full transition-transform duration-150"
                       :class="
                         form.credentials.includes(cred)
                           ? 'btn-primary'
@@ -677,16 +699,19 @@ onBeforeRouteLeave(async () => {
                   <div
                     class="relative h-36 w-full overflow-hidden rounded-box border border-dashed border-base-300 bg-base-200 grid place-items-center"
                   >
+                    <Transition name="fade-scale" mode="out-in">
                     <img
                       v-if="form.image"
+                      :key="form.image"
                       :src="form.image"
                       alt="Listing cover preview"
                       class="h-full w-full object-cover"
                     />
-                    <div v-else class="text-center text-base-content/50 p-3">
+                    <div v-else key="no-photo" class="text-center text-base-content/50 p-3">
                       <span class="material-symbols-outlined text-3xl">image</span>
                       <p class="text-xs mt-1">No photo yet</p>
                     </div>
+                    </Transition>
                   </div>
 
                   <div class="space-y-3">

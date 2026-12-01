@@ -16,7 +16,7 @@ function handleSearch() {
 </script>
 
 <template>
-  <section class="page-container items-center text-center py-12 max-w-2xl">
+  <section v-reveal class="page-container items-center text-center py-12 max-w-2xl">
     <div class="grid h-16 w-16 place-items-center rounded-2xl bg-primary/10 text-primary">
       <span class="material-symbols-outlined text-4xl">travel_explore</span>
     </div>
