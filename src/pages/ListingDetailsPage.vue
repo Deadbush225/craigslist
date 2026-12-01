@@ -288,7 +288,7 @@ onBeforeUnmount(() => {
                   </span>
                   <span class="badge badge-neutral badge-soft">{{ listing.badge }}</span>
                 </div>
-                <span class="text-xs text-base-content/55 inline-flex items-center gap-1">
+                <span class="text-xs text-gray-700 inline-flex items-center gap-1">
                   <span class="material-symbols-outlined text-[16px]">visibility</span>
                   {{ listing.views }} views
                 </span>
@@ -296,7 +296,7 @@ onBeforeUnmount(() => {
 
               <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight">{{ listing.title }}</h1>
 
-              <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-base-content/70">
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray-700">
                 <span class="inline-flex items-center gap-1">
                   <span class="material-symbols-outlined text-[18px] text-primary">location_on</span>
                   {{ listing.location }}
@@ -312,7 +312,7 @@ onBeforeUnmount(() => {
                 </span>
               </div>
 
-              <p class="leading-7 text-base-content/80 pt-1">{{ listing.description }}</p>
+              <p class="leading-7 text-gray-700 pt-1">{{ listing.description }}</p>
 
               <div v-if="listing.credentials.length > 0" class="flex flex-wrap gap-2 pt-2">
                 <BaseTooltip
@@ -343,7 +343,7 @@ onBeforeUnmount(() => {
                     :key="spec.label"
                     class="py-3 sm:px-4 sm:py-0 first:pl-0"
                 >
-                    <dt class="text-xs font-semibold uppercase text-base-content/55">{{ spec.label }}</dt>
+                    <dt class="text-xs font-semibold uppercase text-gray-700">{{ spec.label }}</dt>
                     <dd class="mt-1 font-semibold text-base-content">{{ spec.value }}</dd>
                 </div>
                 </dl>
@@ -358,21 +358,21 @@ onBeforeUnmount(() => {
                 <div class="collapse collapse-arrow join-item border border-base-300">
                   <input type="radio" name="listing-faq" checked />
                   <div class="collapse-title font-semibold text-sm">What is included in the listed rate?</div>
-                  <div class="collapse-content text-sm text-base-content/75">
+                  <div class="collapse-content text-sm text-gray-700">
                     Scope, materials, and exact inclusions can be confirmed in chat before you book or meet up.
                   </div>
                 </div>
                 <div class="collapse collapse-arrow join-item border border-base-300">
                   <input type="radio" name="listing-faq" />
                   <div class="collapse-title font-semibold text-sm">Can I reschedule or request an ocular visit?</div>
-                  <div class="collapse-content text-sm text-base-content/75">
+                  <div class="collapse-content text-sm text-gray-700">
                     Yes. Use the direct message button to agree on a time window and confirm whether a free quote visit is offered.
                   </div>
                 </div>
                 <div class="collapse collapse-arrow join-item border border-base-300">
                   <input type="radio" name="listing-faq" />
                   <div class="collapse-title font-semibold text-sm">What is the safest way to pay?</div>
-                  <div class="collapse-content text-sm text-base-content/75">
+                  <div class="collapse-content text-sm text-gray-700">
                     Inspect the item or verify the service provider in person first. Avoid advance deposits or wire transfers to unverified accounts.
                   </div>
                 </div>
@@ -387,7 +387,7 @@ onBeforeUnmount(() => {
             <section class="card bg-base-100 border border-base-300 shadow-sm">
                 <div class="card-body p-5 gap-3">
                 <div>
-                    <p class="text-xs font-semibold uppercase text-base-content/55">{{ detailLabels.secondary }}</p>
+                    <p class="text-xs font-semibold uppercase text-gray-700">{{ detailLabels.secondary }}</p>
                     <p class="text-3xl font-extrabold text-primary">{{ listing.price }}</p>
                 </div>
 
@@ -472,7 +472,7 @@ onBeforeUnmount(() => {
                           </span>
                         </BaseTooltip>
                       </RouterLink>
-                      <p class="text-xs text-base-content/65">
+                      <p class="text-xs text-gray-700">
                         {{ poster.roleLabel }} · {{ poster.city }}
                       </p>
                       <p v-if="poster.rating !== null" class="mt-0.5 flex items-center gap-1 text-xs">
@@ -480,12 +480,12 @@ onBeforeUnmount(() => {
                           star
                         </span>
                         <strong>{{ poster.rating.toFixed(1) }}</strong>
-                        <span class="text-base-content/60">({{ poster.reviews }} reviews)</span>
+                        <span class="text-gray-700">({{ poster.reviews }} reviews)</span>
                       </p>
                     </div>
                   </div>
 
-                  <div class="rounded-box bg-base-200/80 p-3 text-xs text-base-content/75 flex items-center justify-between gap-2">
+                  <div class="rounded-box bg-base-200/80 p-3 text-xs text-gray-700 flex items-center justify-between gap-2">
                     <span class="inline-flex items-center gap-1.5">
                       <span class="status status-success"></span>
                       {{ poster.responseTime }}

@@ -163,7 +163,7 @@ function closeActiveDropdown() {
               <span class="font-bold text-sm">
                 {{ store.currentUser.value?.name ?? 'Browsing as Guest' }}
               </span>
-              <span class="text-xs text-base-content/60">
+              <span class="text-xs text-gray-700">
                 {{
                   store.currentUser.value
                     ? `${store.currentUser.value.role === 'provider' ? 'Provider' : 'Buyer'} at ${store.currentUser.value.city}`
