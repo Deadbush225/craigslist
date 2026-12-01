@@ -34,6 +34,7 @@
   font-weight: 700;
   font-style: italic;
   font-display: swap;
+}
 .motion-collapse {
   min-height: 0;
 }
@@ -91,6 +92,7 @@ html.a11y-dyslexic body {
 [data-theme='high-contrast'] :focus-visible {
   outline: 3px solid #ffff00;
   outline-offset: 2px;
+}
 :root {
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out-smooth: cubic-bezier(0.4, 0, 0.2, 1);
