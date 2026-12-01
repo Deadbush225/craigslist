@@ -145,7 +145,7 @@ function exportCsvReport() {
 </script>
 
 <template>
-  <div class="p-8 space-y-8 sm:space-y-8">
+  <div class="p-8 pt-4! space-y-8 sm:space-y-8">
     <!-- Guest Gate -->
     <EmptyState
       v-if="!store.isAuthenticated.value"
@@ -164,13 +164,10 @@ function exportCsvReport() {
       <!-- Header -->
       <section class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <span class="text-xs font-bold uppercase tracking-wide text-primary">
-            {{ store.currentUser.value?.role === 'provider' ? 'Provider Dashboard' : 'Member Dashboard' }}
-          </span>
           <h1 class="mt-1 text-2xl sm:text-4xl font-extrabold tracking-tight">
             Hello, {{ store.currentUser.value?.name }}
           </h1>
-          <p class="text-sm text-base-content/65 mt-0.5">
+          <p class="text-sm text-base-content/65 mt-1.5">
             Track your ads, jump back into saved items, and stay on top of replies.
           </p>
         </div>

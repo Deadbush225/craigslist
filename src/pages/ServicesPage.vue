@@ -707,7 +707,7 @@ function setActiveView(view: 'browse' | 'inquiries') {
         v-show="mobileFiltersOpen"
         class="card bg-base-100 border border-base-300 shadow-sm h-fit lg:sticky lg:top-20 lg:!flex lg:flex-col lg:max-h-[calc(100dvh-6.5rem)]"
       >
-        <div class="card-body p-5 gap-3.5 flex flex-col min-h-0 flex-auto">
+        <div class="card-body p-5 gap-2 flex flex-col min-h-0 flex-auto">
           <div class="flex items-center justify-between gap-2 shrink-0">
             <h2 class="card-title text-lg">Filters</h2>
             <BaseTooltip v-if="hasActiveFilters" text="Reset all active filters" shortcut="R" position="left">
@@ -874,7 +874,7 @@ function setActiveView(view: 'browse' | 'inquiries') {
           >
             <p
               id="credentials-filter-heading"
-              class="fieldset-legend text-xs uppercase tracking-wide text-base-content/65 shrink-0 pb-1"
+              class="fieldset-legend text-xs uppercase tracking-wide text-base-content/65 shrink-0"
             >
               Credentials
             </p>
