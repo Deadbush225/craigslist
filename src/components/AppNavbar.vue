@@ -87,6 +87,60 @@ function closeActiveDropdown() {
       <!-- City Selector -->
       <CityDropdown class="hidden md:block" />
 
+      <!-- Accessibility Quick-Toggle -->
+      <div class="dropdown dropdown-end">
+        <button
+          type="button"
+          tabindex="0"
+          class="btn btn-ghost btn-circle btn-sm"
+          aria-label="Accessibility options"
+          title="Accessibility options"
+        >
+          <span class="material-symbols-outlined text-[20px]">accessibility_new</span>
+        </button>
+
+        <div
+          tabindex="0"
+          class="dropdown-content mt-2 w-72 rounded-box border border-base-300 bg-base-100 p-3 shadow-lg z-40"
+        >
+          <p class="px-1 pb-2 text-xs font-bold uppercase tracking-wide text-base-content/70">
+            Accessibility
+          </p>
+          <div class="divide-y divide-base-200">
+            <label class="flex items-center justify-between gap-3 py-2.5 px-1 cursor-pointer">
+              <span>
+                <strong class="block text-sm">High-contrast mode</strong>
+                <small class="block text-xs text-base-content/65">Stronger borders &amp; AAA contrast</small>
+              </span>
+              <input
+                type="checkbox"
+                role="switch"
+                class="toggle toggle-primary toggle-sm"
+                aria-label="Toggle high-contrast mode"
+                :aria-checked="store.state.accessibility.highContrast"
+                :checked="store.state.accessibility.highContrast"
+                @change="store.toggleHighContrast()"
+              />
+            </label>
+            <label class="flex items-center justify-between gap-3 py-2.5 px-1 cursor-pointer">
+              <span>
+                <strong class="block text-sm">OpenDyslexic font</strong>
+                <small class="block text-xs text-base-content/65">Weighted letters for easier reading</small>
+              </span>
+              <input
+                type="checkbox"
+                role="switch"
+                class="toggle toggle-primary toggle-sm"
+                aria-label="Toggle OpenDyslexic font"
+                :aria-checked="store.state.accessibility.dyslexicFont"
+                :checked="store.state.accessibility.dyslexicFont"
+                @change="store.toggleDyslexicFont()"
+              />
+            </label>
+          </div>
+        </div>
+      </div>
+
       <!-- Post an Ad CTA (shows draft status indicator for H1/H3) -->
       <!-- <RouterLink
         v-if="store.isAuthenticated.value"
