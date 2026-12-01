@@ -72,6 +72,13 @@ watch(
   },
 )
 
+watch(
+  () => store.currentUser.value?.city,
+  (nextCity) => {
+    if (nextCity) form.city = nextCity
+  },
+)
+
 loadFromCurrentUser()
 
 watch(() => store.state.currentUserId, loadFromCurrentUser)

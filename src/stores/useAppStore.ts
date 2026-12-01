@@ -398,6 +398,13 @@ export function useAppStore() {
   // Location & Accessibility
   function setSelectedCity(city: string) {
     state.selectedCity = city
+    if (city !== 'All Metro Manila' && currentUser.value) {
+      currentUser.value.city = city
+      if (currentUser.value.providerId) {
+        const provider = state.providers.find((p) => p.id === currentUser.value!.providerId)
+        if (provider) provider.city = city
+      }
+    }
     showToast({ message: `Location set to ${city}`, type: 'info' })
   }
 
@@ -523,6 +530,10 @@ export function useAppStore() {
     const user = state.users.find((u) => u.id === state.currentUserId)
     if (!user) return
     Object.assign(user, updates)
+
+    if (updates.city) {
+      state.selectedCity = updates.city
+    }
 
     // Keep linked provider card in sync
     if (user.providerId) {
