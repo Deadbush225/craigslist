@@ -418,11 +418,11 @@ onBeforeUnmount(cancelAutomatedReply)
 </script>
 
 <template>
-  <div class="p-8 space-y-8 sm:space-y-8">
+  <div class="p-8 pt-4! space-y-8 sm:space-y-8">
     <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
       <div>
         <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Messages</h1>
-        <p class="text-sm text-gray-700">
+        <p class="text-sm mt-1 text-gray-700">
           Keep negotiations, schedules, and quotes in one safe place.
         </p>
       </div>
