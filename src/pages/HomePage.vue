@@ -83,7 +83,7 @@ function runPopularQuery(item: (typeof popularQueries)[number]) {
   <div class="p-8 space-y-12 sm:space-y-14">
     <!-- Hero Directory Search (Expanded Primary Focus) -->
     <section
-      class="card relative z-20 rounded-3xl border border-base-300/90 bg-linear-to-br from-base-100 via-primary/5 to-secondary/15 shadow-sm h-[calc(100dvh-8rem)]"
+      class="card relative z-20 rounded-3xl border border-base-300/90 bg-linear-to-br from-base-100 via-secondary/5 to-primary/10 shadow-sm h-[calc(100dvh-8rem)]"
     >
       <div class="card-body justify-center gap-7 p-7 sm:p-11 lg:p-14 min-h-88 sm:min-h-104">
         <div class="flex flex-wrap items-center justify-between gap-3 motion-stagger">
