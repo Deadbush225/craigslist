@@ -263,7 +263,7 @@ watch(
                     {{ profile.roleLabel }}
                   </span>
                   <span
-                    class="inline-flex items-center rounded-full border border-base-300 bg-base-200/80 px-2.5 py-0.5 text-xs font-medium text-base-content/75"
+                    class="inline-flex items-center rounded-full border border-base-300 bg-base-200/80 px-2.5 py-0.5 text-xs font-medium text-gray-700"
                   >
                     Member since {{ profile.memberSince }}
                   </span>
@@ -278,11 +278,11 @@ watch(
                   </BaseTooltip>
                 </h1>
 
-                <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-base-content/70">
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-gray-700">
                   <span class="inline-flex items-center gap-1">
                     <span class="material-symbols-outlined text-[18px] text-primary">location_on</span>
                     {{ profile.city }}
-                    <span v-if="profile.showApproximateLocation" class="text-xs text-base-content/50">
+                    <span v-if="profile.showApproximateLocation" class="text-xs text-gray-700">
                       (approximate)
                     </span>
                   </span>
@@ -364,7 +364,7 @@ watch(
           <section class="card bg-base-100 border border-base-300 shadow-sm">
             <div class="card-body p-5 sm:p-7 gap-4">
               <h2 class="card-title text-lg">About {{ profile.name }}</h2>
-              <p class="leading-7 text-base-content/80">{{ profile.bio }}</p>
+              <p class="leading-7 text-gray-700">{{ profile.bio }}</p>
 
               <div v-if="profile.specialties.length > 0" class="flex flex-wrap gap-2">
                 <span
@@ -383,7 +383,7 @@ watch(
                 <div class="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h3 class="text-base font-bold tracking-tight">Top reviews</h3>
-                    <p class="text-xs text-base-content/60">
+                    <p class="text-xs text-gray-700">
                         {{
                         profile.reviews > profileReviews.length
                             ? `Showing ${profileReviews.length} recent highlights from ${profile.reviews} total reviews`
@@ -496,7 +496,7 @@ watch(
                             Verified
                           </span>
                         </div>
-                        <p class="text-xs text-base-content/55">
+                        <p class="text-xs text-gray-700">
                           {{ review.city }} · {{ review.dateLabel }} · {{ review.context }}
                         </p>
                       </div>
@@ -520,7 +520,7 @@ watch(
                       </div>
                     </div>
 
-                    <p class="text-sm leading-relaxed text-base-content/80">
+                    <p class="text-sm leading-relaxed text-gray-700">
                       {{ review.comment }}
                     </p>
 
@@ -539,7 +539,7 @@ watch(
                           :class="
                             helpfulReviewIds.includes(review.id)
                               ? 'text-primary'
-                              : 'text-base-content/60'
+                              : 'text-gray-700'
                           "
                           :aria-pressed="helpfulReviewIds.includes(review.id)"
                           @click="toggleHelpful(review.id)"
@@ -562,7 +562,7 @@ watch(
                   v-else-if="profileReviews.length > 0"
                   class="rounded-box border border-base-200 bg-base-200/40 p-5 text-center space-y-2"
                 >
-                  <p class="text-sm font-medium text-base-content/75">
+                  <p class="text-sm font-medium text-gray-700">
                     No reviews match this rating filter.
                   </p>
                   <button
@@ -577,7 +577,7 @@ watch(
                 <!-- No Reviews Yet -->
                 <div
                   v-else
-                  class="rounded-box border border-base-200 bg-base-200/40 p-5 text-center text-sm text-base-content/65"
+                  class="rounded-box border border-base-200 bg-base-200/40 p-5 text-center text-sm text-gray-700"
                 >
                   No community reviews yet for {{ profile.name }}.
                 </div>
@@ -700,23 +700,23 @@ watch(
 
                 <dl class="space-y-2.5 text-sm">
                   <div class="flex justify-between gap-2">
-                    <dt class="text-base-content/60">Primary area</dt>
+                    <dt class="text-gray-700">Primary area</dt>
                     <dd class="font-semibold text-right">{{ profile.city }}</dd>
                   </div>
                   <div class="flex justify-between gap-2">
-                    <dt class="text-base-content/60">Response time</dt>
+                    <dt class="text-gray-700">Response time</dt>
                     <dd class="font-semibold text-right">
                       {{ profile.responseTime.replace('Replies in ', '') }}
                     </dd>
                   </div>
                   <div class="flex justify-between gap-2">
-                    <dt class="text-base-content/60">Contact phone</dt>
+                    <dt class="text-gray-700">Contact phone</dt>
                     <dd class="font-semibold text-right">
                       {{ profile.phone ?? 'In-app chat only' }}
                     </dd>
                   </div>
                   <div class="flex justify-between gap-2">
-                    <dt class="text-base-content/60">Member since</dt>
+                    <dt class="text-gray-700">Member since</dt>
                     <dd class="font-semibold text-right">{{ profile.memberSince }}</dd>
                   </div>
                 </dl>

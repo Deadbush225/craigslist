@@ -119,7 +119,7 @@ function handleMessage() {
     </figure>
 
     <div class="card-body flex-1 gap-2.5 p-4">
-      <div class="flex items-center justify-between gap-2 text-xs font-semibold text-base-content/60">
+      <div class="flex items-center justify-between gap-2 text-xs font-semibold text-gray-700">
         <span class="uppercase tracking-wide">{{ listing.category }}</span>
         <span class="inline-flex items-center gap-1 truncate">
           <span class="material-symbols-outlined text-[14px]">location_on</span>
@@ -136,7 +136,7 @@ function handleMessage() {
         </RouterLink>
       </h3>
 
-      <p class="text-sm text-base-content/70 line-clamp-2">{{ listing.description }}</p>
+      <p class="text-sm text-gray-700 line-clamp-2">{{ listing.description }}</p>
 
       <div class="flex flex-wrap items-center gap-2 pt-1 text-xs">
         <BaseTooltip
@@ -152,11 +152,11 @@ function handleMessage() {
         </BaseTooltip>
         <span
           v-if="listing.freeQuote"
-          class="inline-flex items-center gap-1 rounded-full bg-base-200 px-2 py-0.5 font-medium text-base-content/75"
+          class="inline-flex items-center gap-1 rounded-full bg-base-200 px-2 py-0.5 font-medium text-gray-700"
         >
           Free quote
         </span>
-        <span class="ml-auto text-base-content/50">{{ relativeDate }}</span>
+        <span class="ml-auto text-gray-700">{{ relativeDate }}</span>
       </div>
 
       <div class="mt-auto flex items-center justify-between gap-3 border-t border-base-200 pt-3">
@@ -165,7 +165,7 @@ function handleMessage() {
             star
           </span>
           <strong class="text-base-content">{{ listing.rating.toFixed(1) }}</strong>
-          <small class="text-base-content/60">({{ listing.reviews }})</small>
+          <small class="text-gray-700">({{ listing.reviews }})</small>
         </div>
 
         <div class="flex items-center gap-2">

@@ -108,7 +108,7 @@ function runPopularQuery(item: (typeof popularQueries)[number]) {
           <h1 class="text-3xl sm:text-5xl lg:text-[3.35rem] font-extrabold tracking-tight leading-[1.08]">
             Find trusted local pros, homes, and neighborhood deals.
           </h1>
-          <p class="text-base sm:text-lg text-base-content/70 leading-relaxed max-w-2xl">
+          <p class="text-base sm:text-lg text-gray-700 leading-relaxed max-w-2xl">
             Browse verified credentials, upfront Philippine Peso pricing, and direct chat—without the clutter.
           </p>
         </div>
@@ -150,12 +150,12 @@ function runPopularQuery(item: (typeof popularQueries)[number]) {
 
         <!-- Popular Queries (H6 Recognition) -->
         <div class="flex flex-wrap items-center gap-2 text-xs pt-1">
-          <span class="font-semibold text-base-content/60 mr-1">Popular:</span>
+          <span class="font-semibold text-gray-700 mr-1">Popular:</span>
           <button
             v-for="item in popularQueries"
             :key="item.label"
             type="button"
-            class="btn btn-xs btn-ghost border border-base-300 bg-base-100/85 hover:border-primary/40 hover:bg-base-100 rounded-full font-medium px-3"
+            class="btn btn-xs btn-ghost border border-base-300 bg-base-100/85 hover:border-primary/40 hover:bg-base-100 rounded-full font-medium px-3 text-gray-700"
             @click="runPopularQuery(item)"
           >
             {{ item.label }}
@@ -169,7 +169,7 @@ function runPopularQuery(item: (typeof popularQueries)[number]) {
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div class="space-y-1.5">
           <h2 class="text-2xl sm:text-3xl font-bold tracking-tight">Explore by Category</h2>
-          <p class="text-sm sm:text-base text-base-content/65">
+          <p class="text-sm sm:text-base text-gray-700">
             Jump directly into a section with clear subcategories.
           </p>
         </div>
@@ -206,7 +206,7 @@ function runPopularQuery(item: (typeof popularQueries)[number]) {
                   {{ categoryCounts[category.name] ?? 0 }}
                 </span>
               </div>
-              <p class="text-sm text-base-content/65 line-clamp-2 leading-relaxed">
+              <p class="text-sm text-gray-700 line-clamp-2 leading-relaxed">
                 {{ category.description }}
               </p>
             </div>
@@ -220,7 +220,7 @@ function runPopularQuery(item: (typeof popularQueries)[number]) {
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div class="space-y-1.5">
           <h2 class="text-2xl font-bold tracking-tight">Pick up where you left off</h2>
-          <p class="text-sm text-base-content/65">Listings you recently viewed.</p>
+          <p class="text-sm text-gray-700">Listings you recently viewed.</p>
         </div>
         <RouterLink to="/dashboard" class="btn btn-ghost btn-sm">
           Saved ({{ store.savedListings.value.length }})
@@ -238,7 +238,7 @@ function runPopularQuery(item: (typeof popularQueries)[number]) {
             <img :src="item.image" :alt="item.title" class="h-full w-full object-cover" loading="lazy" />
           </figure>
           <div class="card-body p-4 gap-1.5">
-            <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/55">
+            <span class="text-[11px] font-semibold uppercase tracking-wide text-gray-700">
               {{ item.category }} · {{ item.location }}
             </span>
             <h3 class="font-bold text-sm line-clamp-1">{{ item.title }}</h3>
@@ -262,7 +262,7 @@ function runPopularQuery(item: (typeof popularQueries)[number]) {
           <p v-if="isShowingFallbackCity" class="text-sm text-warning font-medium">
             No exact matches in {{ store.state.selectedCity }} yet — showing nearby Metro Manila listings.
           </p>
-          <p v-else class="text-sm sm:text-base text-base-content/65">
+          <p v-else class="text-sm sm:text-base text-gray-700">
             Showing {{ featuredListings.length }} of {{ locationFilteredListings.length }} active posts.
           </p>
         </div>
@@ -324,7 +324,7 @@ function runPopularQuery(item: (typeof popularQueries)[number]) {
 .hero-copy p {
   max-width: 660px;
   margin: 0;
-  color: var(--muted);
+  color: #364153;
   font-size: 1.08rem;
   line-height: 1.8;
 }
@@ -368,7 +368,7 @@ function runPopularQuery(item: (typeof popularQueries)[number]) {
 
 .search-panel__location small {
   display: block;
-  color: var(--muted);
+  color: #364153;
   font-size: 0.68rem;
   text-transform: uppercase;
 }
@@ -383,7 +383,7 @@ function runPopularQuery(item: (typeof popularQueries)[number]) {
   align-items: center;
   gap: 10px;
   margin-top: 18px;
-  color: var(--muted);
+  color: #364153;
   font-size: 0.8rem;
 }
 
@@ -468,7 +468,7 @@ function runPopularQuery(item: (typeof popularQueries)[number]) {
 }
 
 .category-card small {
-  color: var(--muted);
+  color: #364153;
 }
 
 .listing-grid {

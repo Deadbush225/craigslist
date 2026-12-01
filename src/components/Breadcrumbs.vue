@@ -14,7 +14,7 @@ defineProps<{
 
 <template>
   <nav
-    class="breadcrumbs min-w-0 whitespace-nowrap text-sm text-base-content/70 py-0"
+    class="breadcrumbs min-w-0 whitespace-nowrap text-sm text-gray-700 py-0"
     :aria-hidden="items.length === 0"
     aria-label="Breadcrumb"
   >

@@ -65,7 +65,7 @@ function hideWarningsForSession() {
 
     <div class="flex-1 min-w-0">
       <p class="font-bold leading-snug">{{ title }}</p>
-      <p class="text-base-content/80 mt-0.5 leading-relaxed">{{ message }}</p>
+      <p class="text-gray-700 mt-0.5 leading-relaxed">{{ message }}</p>
 
       <div
         class="flex flex-wrap items-center gap-2"
@@ -80,7 +80,7 @@ function hideWarningsForSession() {
         <BaseTooltip text="Hides safety notices until this tab is closed" position="bottom">
           <button
             type="button"
-            class="btn btn-ghost btn-xs text-base-content/65 hover:text-base-content gap-1"
+            class="btn btn-ghost btn-xs text-gray-700 hover:text-base-content gap-1"
             @click="hideWarningsForSession"
           >
             <span class="material-symbols-outlined text-[14px]">visibility_off</span>
