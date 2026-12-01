@@ -457,6 +457,7 @@ onBeforeRouteLeave(async () => {
                   <span>Provider view</span>
                 </div>
                 <p class="text-xs text-base-content/65 leading-relaxed">
+                    Access features for posting listings, managing inquiries, and tracking analytics.
                 </p>
               </div>
             </label>
