@@ -21,6 +21,7 @@ export type NavigationStackContext = {
   canGoBack: ComputedRef<boolean>
   previousEntry: ComputedRef<StackEntry | null>
   goBack: () => void
+  setEntryFullPath: (key: string, fullPath: string) => void
 }
 
 export const navigationStackKey: InjectionKey<NavigationStackContext> = Symbol('navigationStack')
@@ -68,11 +69,26 @@ export function provideNavigationStack() {
 
   const stack = ref<StackEntry[]>([])
   let poppingTargetIndex: number | null = null
+  let lastServicesFullPath = '/services'
+
+  function setEntryFullPath(key: string, fullPath: string) {
+    if (key === '/services') {
+      lastServicesFullPath = fullPath
+    }
+    const idx = stack.value.findIndex((item) => item.key === key)
+    if (idx >= 0) {
+      stack.value[idx] = { ...stack.value[idx]!, fullPath }
+    }
+  }
 
   watch(
     () => route.fullPath,
     () => {
       const key = route.path
+      if (key === '/services') {
+        lastServicesFullPath = route.fullPath
+      }
+
       const entry: StackEntry = {
         key,
         fullPath: route.fullPath,
@@ -101,7 +117,7 @@ export function provideNavigationStack() {
       }
 
       if (stack.value.length === 0) {
-        stack.value = [{ key: '/services', fullPath: '/services', label: 'Browse' }, entry]
+        stack.value = [{ key: '/services', fullPath: lastServicesFullPath, label: 'Browse' }, entry]
         return
       }
 
@@ -125,7 +141,7 @@ export function provideNavigationStack() {
   function goBack() {
     const target = previousEntry.value
     if (!target) {
-      router.push('/services')
+      router.push(lastServicesFullPath)
       return
     }
     poppingTargetIndex = stack.value.length - 2
@@ -137,6 +153,7 @@ export function provideNavigationStack() {
     canGoBack,
     previousEntry,
     goBack,
+    setEntryFullPath,
   }
 
   provide(navigationStackKey, context)

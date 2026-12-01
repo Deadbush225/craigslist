@@ -696,9 +696,7 @@ watch(
                   </button>
                 </BaseTooltip>
 
-                <div class="divider my-1"></div>
-
-                <dl class="space-y-2.5 text-sm">
+                <dl class="mt-1 border-t border-base-200 pt-4 space-y-2.5 text-sm">
                   <div class="flex justify-between gap-2">
                     <dt class="text-gray-700">Primary area</dt>
                     <dd class="font-semibold text-right">{{ profile.city }}</dd>
@@ -720,20 +718,6 @@ watch(
                     <dd class="font-semibold text-right">{{ profile.memberSince }}</dd>
                   </div>
                 </dl>
-
-                <template v-if="!isOwnProfile">
-                  <div class="divider my-1"></div>
-                  <BaseTooltip text="Report suspicious or inaccurate profile" position="left" wrapper-class="w-full">
-                    <button
-                      type="button"
-                      class="btn btn-ghost btn-xs text-error justify-start gap-1.5 w-full"
-                      @click="reportOpen = true"
-                    >
-                      <span class="material-symbols-outlined text-[16px]">flag</span>
-                      Report profile
-                    </button>
-                  </BaseTooltip>
-                </template>
               </div>
             </section>
 
@@ -789,9 +773,28 @@ watch(
               </div>
             </section>
 
-            <SafetyNotice
-              message="Keep agreements in chat and inspect items or verify credentials in person before sending payment."
-            />
+            <!-- Safety Notice & Report Action -->
+            <div class="space-y-2">
+              <SafetyNotice
+                message="Keep agreements in chat and inspect items or verify credentials in person before sending payment."
+              />
+
+              <BaseTooltip
+                v-if="!isOwnProfile"
+                text="Flag a suspicious or inaccurate profile"
+                position="left"
+                wrapper-class="block w-full"
+              >
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-sm w-full gap-1.5 text-error hover:bg-error/10 font-medium"
+                  @click="reportOpen = true"
+                >
+                  <span class="material-symbols-outlined text-[18px]">flag</span>
+                  Report this profile
+                </button>
+              </BaseTooltip>
+            </div>
           </div>
         </aside>
       </div>

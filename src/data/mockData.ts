@@ -71,8 +71,31 @@ export const defaultUsers: UserAccount[] = [
     city: 'Makati',
     role: 'buyer',
     avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=300&q=80',
-    bio: 'Homeowner looking for a trustworthy services',
+    bio: 'Makati homeowner looking for verified, trustworthy local contractors—no sketchy listings or hidden fees.',
     verified: true,
+    notifications: {
+      messages: true,
+      listingAlerts: true,
+      safetyTips: true,
+    },
+    privacy: {
+      showPhone: false,
+      showApproximateLocation: true,
+    },
+  },
+  {
+    id: 104,
+    name: 'Mike Ehrmantraut',
+    email: 'mike.ehrmantraut@localmail.ph',
+    password: 'nohalfmeasures',
+    phone: '+63 917 555 0199',
+    city: 'Makati',
+    role: 'provider',
+    avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=300&q=80',
+    coverImage: 'https://images.unsplash.com/photo-1584622781564-1d987f7333c1?auto=format&fit=crop&w=1200&q=80',
+    bio: 'Licensed Metro Manila master plumber, home security installer, and general fixer. Clear quotes, on-time arrivals, no half measures.',
+    verified: true,
+    providerId: 4,
     notifications: {
       messages: true,
       listingAlerts: true,
@@ -92,6 +115,7 @@ export const defaultUsers: UserAccount[] = [
     city: 'Quezon City',
     role: 'provider',
     avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=300&q=80',
+    coverImage: 'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1200&q=80',
     bio: 'Interior stylist and home-improvement coordinator serving Metro Manila.',
     verified: true,
     providerId: 1,
@@ -129,13 +153,226 @@ export const defaultUsers: UserAccount[] = [
 ]
 
 type RawListing = Omit<Listing, 'status' | 'verified' | 'views' | 'createdAt' | 'ownerId'> & {
-  ownerId?: number
+  ownerId?: number | null
   verified?: boolean
   views?: number
   daysAgo?: number
 }
 
 const rawListings: RawListing[] = [
+  // =========================================================================
+  // STORYLINE: MIKE EHRMANTRAUT'S VERIFIED LISTINGS (providerId: 4, ownerId: 104)
+  // =========================================================================
+  {
+    id: 27,
+    providerId: 4,
+    ownerId: 104,
+    title: 'Emergency Pipe Burst, Slab Leak & Drain Hydro-Jetting',
+    image: 'https://images.unsplash.com/photo-1585704032915-c3400ca199e7?auto=format&fit=crop&w=900&q=80',
+    gallery: [
+      'https://images.unsplash.com/photo-1585704032915-c3400ca199e7?auto=format&fit=crop&w=900&q=80',
+      'https://images.unsplash.com/photo-1607472586893-edb57bdc0e39?auto=format&fit=crop&w=900&q=80',
+      'https://images.unsplash.com/photo-1584622781564-1d987f7333c1?auto=format&fit=crop&w=900&q=80',
+    ],
+    price: 'From ₱1,800',
+    priceValue: 1800,
+    category: 'Services',
+    subcategory: 'Plumbing',
+    location: 'Makati',
+    rating: 4.9,
+    reviews: 94,
+    description:
+      'Same-day emergency plumbing for burst pipes, under-sink leaks, pressure drops, and blocked drains. Itemized quote upfront before any wrench turns—no half measures.',
+    specs: [
+      { label: 'Work scope', value: 'Burst pipes, leaks & hydro-jetting' },
+      { label: 'Arrival window', value: 'Same-day dispatch (Makati / NCR)' },
+      { label: 'Warranty', value: '30-day workmanship guarantee' },
+    ],
+    badge: 'PRC Licensed Plumber',
+    freeQuote: true,
+    verified: true,
+    credentials: ['PRC Licensed Plumber', 'TESDA NC-II', 'Condo work permit ready', 'Background checked'],
+    views: 388,
+    daysAgo: 0,
+  },
+  {
+    id: 59,
+    providerId: 4,
+    ownerId: 104,
+    title: 'Water Heater, Shut-Off Valve & Full Repiping Service',
+    image: 'https://images.unsplash.com/photo-1607472586893-edb57bdc0e39?auto=format&fit=crop&w=900&q=80',
+    gallery: [
+      'https://images.unsplash.com/photo-1607472586893-edb57bdc0e39?auto=format&fit=crop&w=900&q=80',
+      'https://images.unsplash.com/photo-1585704032915-c3400ca199e7?auto=format&fit=crop&w=900&q=80',
+    ],
+    price: 'From ₱2,800',
+    priceValue: 2800,
+    category: 'Services',
+    subcategory: 'Plumbing',
+    location: 'Quezon City',
+    rating: 4.9,
+    reviews: 54,
+    description:
+      'Preventive plumbing upgrades including multipoint water heater setup, heavy-duty brass shut-off valves, and pressure-tested copper/PEX repiping for homes and condos.',
+    specs: [
+      { label: 'Work scope', value: 'Heaters, valves & repiping' },
+      { label: 'Testing', value: 'Full line pressure check included' },
+      { label: 'Cleanup', value: 'Spotless work area guaranteed' },
+    ],
+    badge: 'Top rated',
+    freeQuote: true,
+    verified: true,
+    credentials: ['PRC Licensed Plumber', 'TESDA NC-II', 'Insurance', 'Condo work permit ready'],
+    views: 214,
+    daysAgo: 1,
+  },
+  {
+    id: 60,
+    providerId: 4,
+    ownerId: 104,
+    title: 'Heavy-Duty Deadbolt, Door Reinforcement & CCTV Setup',
+    image: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=900&q=80',
+    gallery: [
+      'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=900&q=80',
+      'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=900&q=80',
+    ],
+    price: '₱3,500',
+    priceValue: 3500,
+    category: 'Services',
+    subcategory: 'Home Services',
+    location: 'Makati',
+    rating: 5.0,
+    reviews: 41,
+    description:
+      'Discreet residential and small-office security upgrades: Grade-1 deadbolts, reinforced strike plates, door closers, and clean indoor/entryway camera mounting.',
+    specs: [
+      { label: 'Turnaround', value: '2-3 hours on site' },
+      { label: 'Hardware', value: 'Commercial-grade locks supported' },
+      { label: 'Privacy', value: 'Local-only camera setup available' },
+    ],
+    badge: 'Verified Pro',
+    freeQuote: true,
+    verified: true,
+    credentials: ['Background checked', 'Tax-compliant', 'Condo work permit ready'],
+    views: 276,
+    daysAgo: 1,
+  },
+  {
+    id: 61,
+    providerId: 4,
+    ownerId: 104,
+    title: 'Breaker Panel & Residential Electrical Safety Check',
+    image: 'https://images.unsplash.com/photo-1621905252507-b35492cc74b4?auto=format&fit=crop&w=900&q=80',
+    price: '₱2,200',
+    priceValue: 2200,
+    category: 'Services',
+    subcategory: 'Electrical',
+    location: 'Taguig',
+    rating: 4.9,
+    reviews: 36,
+    description:
+      'Thorough troubleshooting for tripping breakers, grounded outlets, dedicated appliance lines, and load safety inspections for older condos and townhouses.',
+    specs: [
+      { label: 'Work scope', value: 'Breakers, grounding & outlets' },
+      { label: 'Visit length', value: '1-2 hours' },
+      { label: 'Report', value: 'Written safety checklist' },
+    ],
+    badge: 'Safety check',
+    freeQuote: true,
+    verified: true,
+    credentials: ['TESDA NC-II', 'Background checked', 'Insurance'],
+    views: 192,
+    daysAgo: 2,
+  },
+  {
+    id: 62,
+    providerId: 4,
+    ownerId: 104,
+    title: 'Full Bathroom Fixture & Waterproofing Overhaul',
+    image: 'https://images.unsplash.com/photo-1584622781564-1d987f7333c1?auto=format&fit=crop&w=900&q=80',
+    price: '₱18,500',
+    priceValue: 18500,
+    category: 'Services',
+    subcategory: 'Renovation',
+    location: 'BGC',
+    rating: 4.9,
+    reviews: 29,
+    description:
+      'Complete wet-area overhaul including membrane waterproofing, regrouting, vanity & toilet replacement, and proper slope drainage.',
+    specs: [
+      { label: 'Project length', value: '3-5 days' },
+      { label: 'Permits', value: 'Condo admin forms prepared' },
+      { label: 'Warranty', value: '90-day leak warranty' },
+    ],
+    badge: 'Featured',
+    freeQuote: true,
+    verified: true,
+    credentials: ['PRC Licensed Plumber', 'Tax-compliant', 'Insurance', 'Condo work permit ready'],
+    views: 165,
+    daysAgo: 3,
+  },
+
+  // =========================================================================
+  // UNVERIFIED PLUMBING LISTINGS (Filtered out when "Verified Providers Only" is checked!)
+  // =========================================================================
+  {
+    id: 28,
+    providerId: 5,
+    ownerId: null,
+    title: 'Tubero Manila Express: Cheap Plumbing & Quick Leak Patch',
+    image: 'https://images.unsplash.com/photo-1607472586893-edb57bdc0e39?auto=format&fit=crop&w=900&q=80',
+    price: 'From ₱750',
+    priceValue: 750,
+    category: 'Services',
+    subcategory: 'Plumbing',
+    location: 'Makati',
+    rating: 3.6,
+    reviews: 19,
+    description:
+      'Budget plumbing fixes and drain declogging around Makati. Small reservation fee required via transfer prior to dispatch.',
+    specs: [
+      { label: 'Work scope', value: 'Basic patches & declogging' },
+      { label: 'Payment', value: 'Cash or transfer upfront' },
+      { label: 'Verification', value: 'Not yet verified' },
+    ],
+    badge: 'Unverified',
+    freeQuote: false,
+    verified: false,
+    credentials: [],
+    views: 64,
+    daysAgo: 0,
+  },
+  {
+    id: 8,
+    providerId: 5,
+    ownerId: null,
+    title: 'Same-Day Pipe Repair & Drain Declogging (Cash Only)',
+    image: 'https://images.unsplash.com/photo-1585704032915-c3400ca199e7?auto=format&fit=crop&w=900&q=80',
+    price: '₱900',
+    priceValue: 900,
+    category: 'Services',
+    subcategory: 'Plumbing',
+    location: 'Pasay',
+    rating: 3.4,
+    reviews: 11,
+    description:
+      'Fast pipe patch and sink unclogging across Pasay and nearby cities. No receipts or condo admin paperwork provided.',
+    specs: [
+      { label: 'Work scope', value: 'Pipe patches & clogs' },
+      { label: 'Parts', value: 'Billed separately on site' },
+      { label: 'Verification', value: 'Not yet verified' },
+    ],
+    badge: 'Unverified',
+    freeQuote: false,
+    verified: false,
+    credentials: [],
+    views: 52,
+    daysAgo: 1,
+  },
+
+  // =========================================================================
+  // OTHER MARKETPLACE LISTINGS
+  // =========================================================================
   {
     id: 1,
     providerId: 1,
@@ -311,31 +548,6 @@ const rawListings: RawListing[] = [
     freeQuote: true,
     credentials: ['PRC licensed', 'TESDA NC-II', 'Tax-compliant', 'Condo work permit ready'],
     views: 298,
-    daysAgo: 1,
-  },
-  {
-    id: 8,
-    providerId: 1,
-    ownerId: 101,
-    title: 'Pipe repair and plumbing installation',
-    image: 'https://images.unsplash.com/photo-1585704032915-c3400ca199e7?auto=format&fit=crop&w=900&q=80',
-    price: '₱1,200',
-    priceValue: 1200,
-    category: 'Services',
-    subcategory: 'Plumbing',
-    location: 'Pasay',
-    rating: 4.8,
-    reviews: 96,
-    description: 'Leak detection, faucet replacement, toilet repair, and pipe installation.',
-    specs: [
-      { label: 'Work scope', value: 'Leaks and fixtures' },
-      { label: 'Parts', value: 'Common fittings stocked' },
-      { label: 'Cleanup', value: 'Work area cleared' },
-    ],
-    badge: 'Popular',
-    freeQuote: true,
-    credentials: ['PRC licensed', 'TESDA NC-II', 'Condo work permit ready'],
-    views: 267,
     daysAgo: 1,
   },
   {
@@ -738,56 +950,6 @@ const rawListings: RawListing[] = [
     daysAgo: 3,
   },
   {
-    id: 27,
-    providerId: 4,
-    title: 'Makati Master Plumbing: Emergency Pipe Burst, Slab Leak & Drain Hydro-Jetting',
-    image: 'https://images.unsplash.com/photo-1585704032915-c3400ca199e7?auto=format&fit=crop&w=900&q=80',
-    price: 'From ₱1,800',
-    priceValue: 1800,
-    category: 'Services',
-    subcategory: 'Plumbing',
-    location: 'Makati',
-    rating: 4.97,
-    reviews: 67,
-    description:
-      'Emergency plumbing in Makati for burst pipes, slab leaks, and blocked drains, including professional hydro-jetting.',
-    specs: [
-      { label: 'Work scope', value: 'Burst pipes and leaks' },
-      { label: 'Equipment', value: 'Hydro-jetting available' },
-      { label: 'Visit length', value: '1-2 hours' },
-    ],
-    badge: 'PRC Licensed Plumber',
-    freeQuote: true,
-    credentials: ['PRC Licensed Plumber', 'TESDA NC-II', 'Background checked'],
-    views: 88,
-    daysAgo: 0,
-  },
-  {
-    id: 28,
-    providerId: 5,
-    title: 'Tubero Manila Experts: Plumbing and Declogging Services',
-    image: 'https://images.unsplash.com/photo-1607472586893-edb57bdc0e39?auto=format&fit=crop&w=900&q=80',
-    price: 'From ₱950',
-    priceValue: 950,
-    category: 'Services',
-    subcategory: 'Plumbing',
-    location: 'Makati',
-    rating: 4.1,
-    reviews: 33,
-    description:
-      'Residential plumbing, drain declogging, leak repair, and fixture installation across Makati.',
-    specs: [
-      { label: 'Work scope', value: 'Leaks and drain clogs' },
-      { label: 'Parts', value: 'Standard fittings stocked' },
-      { label: 'Visit length', value: '1-2 hours' },
-    ],
-    badge: 'PRC Licensed Plumber',
-    freeQuote: true,
-    credentials: ['PRC Licensed Plumber', 'TESDA NC-II'],
-    views: 54,
-    daysAgo: 0,
-  },
-  {
     id: 29,
     title: 'Air-conditioning cleaning and tune-up',
     image: 'https://images.unsplash.com/photo-1631545806609-4b1f8d3e64a4?auto=format&fit=crop&w=900&q=80',
@@ -1042,6 +1204,7 @@ const rawListings: RawListing[] = [
   },
   {
     id: 43,
+    providerId: 2,
     title: 'Basic electrical inspection and repairs',
     image: 'https://images.unsplash.com/photo-1621905252507-b35492cc74b4?auto=format&fit=crop&w=900&q=80',
     price: 'From ₱1,500',
@@ -1150,6 +1313,7 @@ const rawListings: RawListing[] = [
   },
   {
     id: 49,
+    providerId: 2,
     title: 'TESDA-certified automotive technician resume',
     image: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=900&q=80',
     price: 'Negotiable',
@@ -1370,7 +1534,7 @@ function defaultProviderIdFor(item: RawListing): number {
   const title = item.title.toLowerCase()
 
   if (subcategory === 'plumbing' || /plumb|pipe|drain|declogg/.test(title)) {
-    return title.includes('tubero manila experts') ? 5 : 4
+    return item.verified === false ? 5 : 4
   }
   if (
     subcategory === 'technology' ||
@@ -1390,9 +1554,6 @@ function defaultProviderIdFor(item: RawListing): number {
   ) {
     return 3
   }
-  if (subcategory === 'construction' || /electrical|automotive|technician/.test(title)) {
-    return 4
-  }
   return 1
 }
 
@@ -1410,12 +1571,25 @@ function defaultReviewsFor(item: RawListing): Review[] {
 export const listings: Listing[] = rawListings.map(({ daysAgo = 2, ...item }) => {
   const createdAt = isoDaysAgo(daysAgo)
   const providerId =
-    item.providerId ?? (item.ownerId !== undefined ? null : defaultProviderIdFor(item))
+    item.providerId !== undefined
+      ? item.providerId
+      : item.ownerId !== undefined
+        ? null
+        : defaultProviderIdFor(item)
+
+  const ownerId =
+    item.ownerId !== undefined
+      ? item.ownerId
+      : providerId === 1
+        ? 101
+        : providerId === 4
+          ? 104
+          : null
 
   return {
     ...item,
     providerId,
-    ownerId: item.ownerId ?? (providerId === 1 ? 101 : null),
+    ownerId,
     status: 'active',
     verified: item.verified ?? item.credentials.length > 0,
     views: item.views ?? 100,
@@ -1429,6 +1603,23 @@ export const listings: Listing[] = rawListings.map(({ daysAgo = 2, ...item }) =>
 
 export const providers: Provider[] = [
   {
+    id: 4,
+    name: 'Mike Ehrmantraut',
+    role: 'Master Plumber & Home Fixer',
+    city: 'Makati',
+    rating: 4.9,
+    reviews: 148,
+    responseTime: 'Usually replies in 15 mins',
+    completedJobs: 420,
+    price: 'From ₱1,800',
+    bio: 'Licensed Metro Manila master plumber, home security installer, and general fixer. Clear quotes, on-time arrivals, no half measures.',
+    specialties: ['Emergency pipe repair', 'Slab leak detection', 'Home security & locks', 'Electrical safety'],
+    image: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=900&q=80',
+    coverImage: 'https://images.unsplash.com/photo-1584622781564-1d987f7333c1?auto=format&fit=crop&w=1200&q=80',
+    verified: true,
+    memberSince: '2020',
+  },
+  {
     id: 1,
     name: 'Angela Flores',
     role: 'Interior stylist',
@@ -1436,11 +1627,12 @@ export const providers: Provider[] = [
     rating: 4.9,
     reviews: 128,
     responseTime: 'Usually replies in 1 hour',
-    completedJobs: 420,
+    completedJobs: 315,
     price: 'From ₱1,800',
     bio: 'Helps homeowners refresh small spaces with modern styling and practical organizing.',
     specialties: ['Room styling', 'DIY advice', 'Color planning'],
     image: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=900&q=80',
+    coverImage: 'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1200&q=80',
     verified: true,
     memberSince: '2022',
   },
@@ -1477,36 +1669,20 @@ export const providers: Provider[] = [
     memberSince: '2024',
   },
   {
-    id: 4,
-    name: 'Makati Master Plumbing',
-    role: 'Licensed plumbing contractor',
-    city: 'Makati',
-    rating: 4.97,
-    reviews: 67,
-    responseTime: 'Usually replies in 30 mins',
-    completedJobs: 67,
-    price: 'From ₱1,800',
-    bio: 'Makati-based emergency plumbing team specializing in pipe bursts, slab leaks, and drain hydro-jetting.',
-    specialties: ['Emergency pipe repair', 'Slab leak detection', 'Drain hydro-jetting'],
-    image: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=900&q=80',
-    verified: true,
-    memberSince: '2021',
-  },
-  {
     id: 5,
-    name: 'Tubero Manila Experts',
-    role: 'Licensed plumbing contractor',
+    name: 'Tubero Manila Express',
+    role: 'Unverified plumbing crew',
     city: 'Makati',
-    rating: 4.1,
-    reviews: 33,
-    responseTime: 'Usually replies in 1 hour',
-    completedJobs: 33,
-    price: 'From ₱950',
-    bio: 'Local plumbing and declogging services for Makati homes, rentals, and small businesses.',
-    specialties: ['Drain declogging', 'Leak repair', 'Fixture installation'],
+    rating: 3.5,
+    reviews: 30,
+    responseTime: 'Usually replies in 4 hours',
+    completedJobs: 22,
+    price: 'From ₱750',
+    bio: 'Budget pipe patches and drain declogging across Makati and Pasay.',
+    specialties: ['Drain declogging', 'Quick leak patches'],
     image: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=900&q=80',
-    verified: true,
-    memberSince: '2023',
+    verified: false,
+    memberSince: '2025',
   },
 ]
 
@@ -1518,8 +1694,78 @@ export const dashboardStats = [
 ]
 
 export const messages: Conversation[] = [
+  // =========================================================================
+  // STORYLINE CHATS: SAUL GOODMAN (103) & MIKE EHRMANTRAUT (104 / providerId: 4)
+  // =========================================================================
+  {
+    id: 7,
+    ownerId: 104,
+    name: 'Gustavo Fring',
+    role: 'Restaurant owner',
+    image: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=300&q=80',
+    preview: 'Acceptable. Punctuality is appreciated.',
+    time: '14m ago',
+    unread: 1,
+    category: 'Services',
+    contextTitle: 'Heavy-Duty Deadbolt, Door Reinforcement & CCTV Setup',
+    listingId: 60,
+    online: true,
+    thread: [
+      {
+        id: 1,
+        from: 'them',
+        text: 'Good morning, Mike. We are opening a new branch kitchen in Makati and require commercial-grade locks and discreet security installation.',
+        time: '9:40 AM',
+      },
+      {
+        id: 2,
+        from: 'me',
+        text: "Understood. I'll inspect the back entryways Thursday at 7:00 AM before your staff arrives.",
+        time: '9:46 AM',
+      },
+      {
+        id: 3,
+        from: 'them',
+        text: 'Acceptable. Punctuality is appreciated.',
+        time: '9:49 AM',
+      },
+    ],
+  },
+  {
+    id: 8,
+    ownerId: 103,
+    name: 'Kim Wexler',
+    role: 'Verified seller',
+    image: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=300&q=80',
+    preview: 'You can inspect it in person at the lobby before paying—no advance deposit needed.',
+    time: 'Yesterday',
+    unread: 0,
+    category: 'For Sale',
+    contextTitle: 'Mid-century modern lounge chair',
+    listingId: 23,
+    online: false,
+    thread: [
+      {
+        id: 1,
+        from: 'me',
+        text: 'Hey! Is the mid-century lounge chair still available for pickup in Quezon City?',
+        time: 'Yesterday, 2:10 PM',
+      },
+      {
+        id: 2,
+        from: 'them',
+        text: 'Yes, still available. You can inspect it in person at the lobby before paying—no advance deposit needed.',
+        time: 'Yesterday, 2:24 PM',
+      },
+    ],
+  },
+
+  // =========================================================================
+  // EXISTING DEMO CHATS (Angela / Jobs)
+  // =========================================================================
   {
     id: 1,
+    ownerId: 101,
     name: 'Lina J.',
     role: 'Residential painter',
     image: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=300&q=80',
@@ -1539,24 +1785,26 @@ export const messages: Conversation[] = [
   },
   {
     id: 2,
+    ownerId: 101,
     name: 'Rico M.',
     role: 'Homeowner',
     image: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=300&q=80',
-    preview: 'Thanks for the quote. I will send the details.',
+    preview: 'Thanks for the quote. I will send the bathroom photos.',
     time: '1h ago',
     unread: 0,
     category: 'Services',
-    contextTitle: 'Pipe repair and plumbing installation',
-    listingId: 8,
+    contextTitle: 'Bathroom renovation package',
+    listingId: 10,
     providerId: 1,
     online: false,
     thread: [
-      { id: 1, from: 'me', text: 'Hello, Rico. I reviewed the pipe leak details you shared.', time: '10:02 AM' },
+      { id: 1, from: 'me', text: 'Hello, Rico. I reviewed the tile and waterproofing measurements you shared.', time: '10:02 AM' },
       { id: 2, from: 'them', text: 'Thanks for the quote. I will send the bathroom photos and available schedule.', time: '10:14 AM' },
     ],
   },
   {
     id: 3,
+    ownerId: 101,
     name: 'Ana P.',
     role: 'Design client',
     image: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=300&q=80',

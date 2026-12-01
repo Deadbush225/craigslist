@@ -240,7 +240,9 @@ onBeforeUnmount(() => {
                     <span class="material-symbols-outlined">chevron_left</span>
                   </button>
                 </BaseTooltip>
-                <span class="badge bg-base-100/95 font-semibold shadow-sm">
+                <span
+                  class="inline-flex items-center rounded-full border border-base-300/80 bg-base-100/95 px-3 py-1 text-xs font-semibold shadow-sm backdrop-blur-xs tabular-nums"
+                >
                   {{ activeImage + 1 }} / {{ gallery.length }}
                 </span>
                 <BaseTooltip text="Next photo" shortcut="→" position="left">
@@ -283,10 +285,16 @@ onBeforeUnmount(() => {
             <div class="card-body p-5 sm:p-7 gap-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex flex-wrap items-center gap-2">
-                  <span class="badge badge-primary badge-outline font-semibold">
+                  <span
+                    class="inline-flex items-center rounded-full border border-primary/25 bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary"
+                  >
                     {{ listing.category }} · {{ listing.subcategory }}
                   </span>
-                  <span class="badge badge-neutral badge-soft">{{ listing.badge }}</span>
+                  <span
+                    class="inline-flex items-center rounded-full border border-base-300 bg-base-200/80 px-2.5 py-0.5 text-xs font-medium text-gray-700"
+                  >
+                    {{ listing.badge }}
+                  </span>
                 </div>
                 <span class="text-xs text-gray-700 inline-flex items-center gap-1">
                   <span class="material-symbols-outlined text-[16px]">visibility</span>
@@ -316,15 +324,19 @@ onBeforeUnmount(() => {
 
               <div v-if="listing.credentials.length > 0" class="flex flex-wrap gap-2 pt-2">
                 <BaseTooltip
-                    v-for="credential in listing.credentials"
-                    :key="credential"
-                    text="Verified credential submitted by poster"
-                    position="top"
+                  v-for="credential in listing.credentials"
+                  :key="credential"
+                  text="Verified credential submitted by poster"
+                  position="top"
                 >
-                    <span class="badge badge-lg bg-success/10 text-success border-0 font-semibold gap-1">
-                    <span class="material-symbols-outlined material-symbols-filled text-[16px]">verified</span>
-                    {{ credential }}
+                  <span
+                    class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-900"
+                  >
+                    <span class="material-symbols-outlined material-symbols-filled text-[15px] text-emerald-600">
+                      verified
                     </span>
+                    {{ credential }}
+                  </span>
                 </BaseTooltip>
               </div>
             </div>
@@ -451,69 +463,100 @@ onBeforeUnmount(() => {
                   </button>
                 </BaseTooltip>
 
-                <!-- Poster Profile Card -->
+                <!-- Poster Profile Group -->
                 <template v-if="poster">
-                  <div class="divider my-1"></div>
-                  <div class="flex items-center gap-3">
-                    <div class="avatar">
-                      <div class="w-12 rounded-full ring ring-base-300 overflow-hidden bg-base-200">
-                        <img v-if="poster.avatar" :src="poster.avatar" :alt="poster.name" />
-                      </div>
-                    </div>
-                    <div class="min-w-0 flex-1">
-                      <RouterLink
-                        :to="{ name: 'provider', params: { id: String(poster.id) } }"
-                        class="font-bold hover:text-primary inline-flex items-center gap-1"
-                      >
-                        <span class="truncate">{{ poster.name }}</span>
-                        <BaseTooltip v-if="poster.verified" text="Verified account" position="left">
-                          <span class="material-symbols-outlined material-symbols-filled text-[16px] text-success">
-                            verified
-                          </span>
-                        </BaseTooltip>
-                      </RouterLink>
-                      <p class="text-xs text-gray-700">
-                        {{ poster.roleLabel }} · {{ poster.city }}
-                      </p>
-                      <p v-if="poster.rating !== null" class="mt-0.5 flex items-center gap-1 text-xs">
-                        <span class="material-symbols-outlined material-symbols-filled text-[14px] text-warning">
-                          star
-                        </span>
-                        <strong>{{ poster.rating.toFixed(1) }}</strong>
-                        <span class="text-gray-700">({{ poster.reviews }} reviews)</span>
-                      </p>
-                    </div>
-                  </div>
+                  <div class="mt-1 border-t border-base-200 pt-4 space-y-2.5">
+                    <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+                      {{ listing.category === 'Services' ? 'Service provider' : 'Listed by' }}
+                    </p>
 
-                  <div class="rounded-box bg-base-200/80 p-3 text-xs text-gray-700 flex items-center justify-between gap-2">
-                    <span class="inline-flex items-center gap-1.5">
-                      <span class="status status-success"></span>
-                      {{ poster.responseTime }}
-                    </span>
-                    <BaseTooltip text="View profile and active listings" position="left">
-                      <RouterLink
-                        :to="{ name: 'provider', params: { id: String(poster.id) } }"
-                        class="link link-primary font-semibold shrink-0"
-                      >
-                        View profile
-                      </RouterLink>
+                    <BaseTooltip position="left" text="View profile and active listings" wrapper-class="w-full">
+                        <RouterLink
+                          :to="{ name: 'provider', params: { id: String(poster.id) } }"
+                          class="group flex w-full items-center gap-3 rounded-lg text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+                        >
+                          <div class="avatar shrink-0">
+                            <div class="w-11 rounded-full border border-base-300 group-hover:border-primary/50 overflow-hidden bg-base-200 transition-colors">
+                              <img v-if="poster.avatar" :src="poster.avatar" :alt="poster.name" />
+                              <span
+                                v-else
+                                class="grid h-full w-full place-items-center bg-primary text-sm font-bold text-primary-content"
+                              >
+                                {{ poster.name.slice(0, 1).toUpperCase() }}
+                              </span>
+                            </div>
+                          </div>
+                          <div class="min-w-0 flex-1">
+                            <div class="font-bold text-sm text-base-content group-hover:text-primary transition-colors inline-flex items-center gap-1 max-w-full">
+                              <span class="truncate">{{ poster.name }}</span>
+                              <span
+                                v-if="poster.verified"
+                                class="material-symbols-outlined material-symbols-filled text-[16px] text-emerald-600 shrink-0"
+                                aria-label="Verified account"
+                              >
+                                verified
+                              </span>
+                            </div>
+                            <p class="text-xs text-gray-700 truncate">
+                              {{ poster.roleLabel }} · {{ poster.city }}
+                            </p>
+                            <p v-if="poster.rating !== null" class="mt-0.5 flex items-center gap-1 text-xs">
+                              <span class="material-symbols-outlined material-symbols-filled text-[14px] text-warning">
+                                star
+                              </span>
+                              <strong class="text-base-content">{{ poster.rating.toFixed(1) }}</strong>
+                              <span class="text-gray-700">({{ poster.reviews }} reviews)</span>
+                            </p>
+                          </div>
+                          <span
+                            class="material-symbols-outlined text-[20px] text-base-content/40 group-hover:text-primary group-hover:translate-x-0.5 transition shrink-0"
+                            aria-hidden="true"
+                          >
+                            chevron_right
+                          </span>
+                        </RouterLink>
                     </BaseTooltip>
+
+                    <p class="flex items-center gap-1.5 text-xs text-gray-700 justify-center">
+                      <span class="status status-success shrink-0"></span>
+                      <span class="truncate">{{ poster.responseTime }}</span>
+                    </p>
                   </div>
                 </template>
-
-                <div class="divider my-1"></div>
-                <BaseTooltip text="Report suspicious or inaccurate listing" position="left" wrapper-class="w-full">
-                  <button
-                      type="button"
-                      class="btn btn-ghost btn-xs text-error justify-start gap-1.5 w-full"
-                      @click="reportOpen = true"
-                  >
-                      <span class="material-symbols-outlined text-[16px]">flag</span>
-                      Report suspicious or inaccurate listing
-                  </button>
-                </BaseTooltip>
                 </div>
             </section>
+
+            <!-- Safety Notice & Report Action (H5 / H10) -->
+            <div class="space-y-2">
+              <SafetyNotice
+                v-if="listing.category === 'For Sale'"
+                message="Never wire money before seeing the item or verifying its authenticity."
+              />
+              <SafetyNotice
+                v-else-if="listing.category === 'Services'"
+                message="Never wire money before meeting the provider in person, or verifying their credentials."
+              />
+              <SafetyNotice
+                v-else
+                message="Check the listing's details before making any transactions."
+              />
+
+              <BaseTooltip
+                v-if="!isOwner"
+                text="Flag a suspicious or inaccurate listing"
+                position="left"
+                wrapper-class="w-full"
+              >
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-sm w-full gap-1.5 text-error hover:bg-error/10 font-medium"
+                  @click="reportOpen = true"
+                >
+                  <span class="material-symbols-outlined text-[18px]">flag</span>
+                  Report this listing
+                </button>
+              </BaseTooltip>
+            </div>
             
             <!-- Safety Notice (H5 / H10) -->
             <SafetyNotice v-if="listing.category === 'For Sale'" message="Never wire money before seeing the item or verifying its authenticity." />

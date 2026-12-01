@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import BaseTooltip from '../components/BaseTooltip.vue'
 import type { BreadcrumbItem } from '../components/Breadcrumbs.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ListingCard from '../components/ListingCard.vue'
 import { usePageBreadcrumbs } from '../composables/pageBreadcrumbs'
+import { useNavigationStack } from '../composables/useNavigationStack'
 import { categories, categorySubcategories } from '../data/mockData'
 import { useAppStore } from '../stores/useAppStore'
 import type { CategoryName, SavedFilterPreset } from '../types/models'
@@ -20,6 +21,7 @@ const PIVOT_STEP = 750
 const route = useRoute()
 const router = useRouter()
 const store = useAppStore()
+const navStack = useNavigationStack()
 
 const validCategories = new Set<string>(categories.map((c) => c.name))
 
@@ -27,6 +29,13 @@ function parseCategory(raw: unknown): CategoryFilter {
   return typeof raw === 'string' && validCategories.has(raw)
     ? (raw as CategoryName)
     : 'All Categories'
+}
+
+function parseCredentials(raw: unknown): string[] {
+  if (Array.isArray(raw)) {
+    return raw.filter((value): value is string => typeof value === 'string' && value.length > 0)
+  }
+  return typeof raw === 'string' && raw.length > 0 ? [raw] : []
 }
 
 const selectedCategory = ref<CategoryFilter>(parseCategory(route.query.category))
@@ -46,7 +55,7 @@ const sortBy = ref<SortOption>(
     ? route.query.sort
     : 'newest',
 )
-const selectedCredentials = ref<string[]>([])
+const selectedCredentials = ref<string[]>(parseCredentials(route.query.credentials))
 const mobileFiltersOpen = ref(false)
 const presetLabelInput = ref('')
 const showSavePresetInput = ref(false)
@@ -247,12 +256,14 @@ function handleMinPriceInput() {
   const { min, max } = actualPriceBounds.value
   const clamped = Math.min(max, Math.max(min, Number(minimumPrice.value) || min))
   minimumPrice.value = Math.min(clamped, maximumPrice.value)
+  updateRoute()
 }
 
 function handleMaxPriceInput() {
   const { min, max } = actualPriceBounds.value
   const clamped = Math.min(max, Math.max(min, Number(maximumPrice.value) || max))
   maximumPrice.value = Math.max(clamped, minimumPrice.value)
+  updateRoute()
 }
 
 const credentialOptions = computed(() => {
@@ -402,8 +413,8 @@ function syncBoundsToCategory() {
   maximumPrice.value = actualPriceBounds.value.max
 }
 
-function updateRoute() {
-  const query: Record<string, string> = {}
+function buildQuery(): Record<string, string | string[]> {
+  const query: Record<string, string | string[]> = {}
   if (selectedCategory.value !== 'All Categories') query.category = selectedCategory.value
   if (selectedSubcategory.value !== 'All') query.subcategory = selectedSubcategory.value
   if (selectedLocation.value !== 'All Metro Manila') query.location = selectedLocation.value
@@ -411,13 +422,23 @@ function updateRoute() {
   if (freeQuoteOnly.value) query.freeQuote = 'true'
   if (verifiedOnly.value) query.verified = 'true'
   if (sortBy.value !== 'newest') query.sort = sortBy.value
+  if (selectedCredentials.value.length > 0) {
+    query.credentials = [...selectedCredentials.value]
+  }
   if (minimumPrice.value > actualPriceBounds.value.min) {
     query.minPrice = String(minimumPrice.value)
   }
   if (maximumPrice.value < actualPriceBounds.value.max) {
     query.maxPrice = String(maximumPrice.value)
   }
+  return query
+}
 
+function updateRoute() {
+  if (route.path !== '/services') return
+  const query = buildQuery()
+  const resolved = router.resolve({ path: '/services', query })
+  if (resolved.fullPath === route.fullPath) return
   router.replace({ query })
 }
 
@@ -511,36 +532,94 @@ function resetFilters() {
   }
 }
 
+let searchSyncTimer: number | undefined
+
 onMounted(() => window.addEventListener('app:reset-filters', handleResetShortcut))
-onBeforeUnmount(() => window.removeEventListener('app:reset-filters', handleResetShortcut))
+onBeforeUnmount(() => {
+  if (searchSyncTimer !== undefined) window.clearTimeout(searchSyncTimer)
+  window.removeEventListener('app:reset-filters', handleResetShortcut)
+})
+
+watch(searchQuery, () => {
+  if (searchSyncTimer !== undefined) window.clearTimeout(searchSyncTimer)
+  searchSyncTimer = window.setTimeout(() => {
+    searchSyncTimer = undefined
+    updateRoute()
+  }, 200)
+})
+
+onBeforeRouteLeave(() => {
+  if (searchSyncTimer !== undefined) {
+    window.clearTimeout(searchSyncTimer)
+    searchSyncTimer = undefined
+  }
+  const resolved = router.resolve({ path: '/services', query: buildQuery() })
+  navStack.setEntryFullPath('/services', resolved.fullPath)
+})
 
 // Keep state in sync if navigated externally (e.g., top navbar search or category links)
 watch(
   () => route.query,
   (query) => {
+    if (route.path !== '/services') return
+
     const nextCat = parseCategory(query.category)
     const categoryChanged = nextCat !== selectedCategory.value
     selectedCategory.value = nextCat
     selectedSubcategory.value = typeof query.subcategory === 'string' ? query.subcategory : 'All'
     selectedLocation.value =
       typeof query.location === 'string' ? query.location : 'All Metro Manila'
-    searchQuery.value = typeof query.q === 'string' ? query.q : ''
+
+    const nextQ = typeof query.q === 'string' ? query.q : ''
+    if (nextQ !== searchQuery.value.trim()) {
+      searchQuery.value = nextQ
+    }
+
     freeQuoteOnly.value = query.freeQuote === 'true'
     verifiedOnly.value = query.verified === 'true'
+    sortBy.value =
+      query.sort === 'price-asc' ||
+      query.sort === 'price-desc' ||
+      query.sort === 'rating'
+        ? query.sort
+        : 'newest'
+
+    const nextCreds = parseCredentials(query.credentials)
+    if (
+      nextCreds.length !== selectedCredentials.value.length ||
+      nextCreds.some((cred, idx) => cred !== selectedCredentials.value[idx])
+    ) {
+      selectedCredentials.value = nextCreds
+    }
+
     if (categoryChanged) {
       minimumPrice.value = actualPriceBounds.value.min
       maximumPrice.value = actualPriceBounds.value.max
     }
     if (typeof query.minPrice === 'string' && !Number.isNaN(Number(query.minPrice))) {
-      minimumPrice.value = Math.max(Number(query.minPrice), actualPriceBounds.value.min)
+      minimumPrice.value = Math.min(
+        actualPriceBounds.value.max,
+        Math.max(Number(query.minPrice), actualPriceBounds.value.min),
+      )
+    } else {
+      minimumPrice.value = actualPriceBounds.value.min
     }
     if (typeof query.maxPrice === 'string' && !Number.isNaN(Number(query.maxPrice))) {
-      maximumPrice.value = Math.min(Number(query.maxPrice), actualPriceBounds.value.max)
+      maximumPrice.value = Math.max(
+        minimumPrice.value,
+        Math.min(Number(query.maxPrice), actualPriceBounds.value.max),
+      )
+    } else {
+      maximumPrice.value = actualPriceBounds.value.max
     }
   },
 )
 
-watch([selectedLocation, freeQuoteOnly, verifiedOnly, sortBy], updateRoute)
+watch(
+  [selectedLocation, freeQuoteOnly, verifiedOnly, sortBy, selectedCredentials],
+  updateRoute,
+  { deep: true },
+)
 
 watch(
   () => route.query.tab,
@@ -806,6 +885,7 @@ function setActiveView(view: 'browse' | 'inquiries') {
                   :disabled="priceScale.isSinglePoint"
                   aria-label="Minimum price"
                   @input="handleMinStepInput"
+                  @change="updateRoute"
                 />
                 <input
                   type="range"
@@ -816,6 +896,7 @@ function setActiveView(view: 'browse' | 'inquiries') {
                   :disabled="priceScale.isSinglePoint"
                   aria-label="Maximum price"
                   @input="handleMaxStepInput"
+                  @change="updateRoute"
                 />
               </div>
             </BaseTooltip>

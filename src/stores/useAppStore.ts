@@ -11,6 +11,7 @@ import type {
   CategoryName,
   ConfirmOptions,
   Conversation,
+  ChatMessage,
   Listing,
   ListingDraft,
   ListingStatus,
@@ -24,7 +25,7 @@ import type {
 } from '../types/models'
 
 const STORAGE_KEY = 'craigslist_hci_state_v1'
-const STATE_VERSION = 4
+const STATE_VERSION = 5
 const PREVIOUS_STATE_VERSION = 2
 const ADDED_LISTING_IDS = new Set([27, 28])
 const ADDED_PROVIDER_IDS = new Set([4, 5])
@@ -310,20 +311,71 @@ export function useAppStore() {
   )
 
   const myConversations = computed(() => {
-    const userId = currentUser.value?.id
-    if (userId === 103) {
-      return state.conversations.filter((conversation) => conversation.ownerId === userId)
-    }
-    return state.conversations.filter(
-      (conversation) => conversation.ownerId === undefined || conversation.ownerId === userId,
-    )
+    const user = currentUser.value
+    if (!user) return []
+    return state.conversations.filter((conv) => {
+        if (conv.ownerId === user.id) return true
+        if (user.providerId !== undefined && conv.providerId === user.providerId) {
+        // Show buyer-initiated threads to the provider only after the buyer sends a message
+        return conv.thread.length > 0
+        }
+        return conv.ownerId === undefined && user.id !== 103 && user.id !== 104
+    })
   })
 
-  const totalUnreadMessages = computed(() =>
-    myConversations.value.reduce((sum, conv) => sum + (conv.blocked ? 0 : conv.unread), 0),
-  )
+    function getUnreadCountForUser(conv: Conversation, userId = currentUser.value?.id): number {
+    if (!userId || conv.blocked || conv.unread <= 0) return 0
+    if (conv.lastSenderId !== undefined && conv.lastSenderId === userId) return 0
+    return conv.unread
+    }
 
-  const hasSavedDraft = computed(() =>
+    const totalUnreadMessages = computed(() =>
+    myConversations.value.reduce((sum, conv) => sum + getUnreadCountForUser(conv), 0),
+    )
+
+    function getConversationPeer(conv: Conversation) {
+    const user = currentUser.value
+    const isProviderSide =
+        user?.providerId !== undefined &&
+        conv.providerId === user.providerId &&
+        conv.ownerId !== undefined &&
+        conv.ownerId !== user.id
+
+    if (isProviderSide) {
+        const buyer = state.users.find((u) => u.id === conv.ownerId)
+        if (buyer) {
+        return {
+            name: buyer.name,
+            role: `Homeowner · ${buyer.city}`,
+            image: buyer.avatar,
+            profileId: buyer.id,
+        }
+        }
+    }
+
+    return {
+        name: conv.name,
+        role: conv.role,
+        image: conv.image,
+        profileId: conv.providerId ?? conv.ownerId,
+    }
+    }
+
+    function isOwnMessage(message: ChatMessage, conv: Conversation): boolean {
+    const user = currentUser.value
+    if (!user) return message.from === 'me'
+    if (message.senderId !== undefined) return message.senderId === user.id
+
+    const isProviderSide =
+        user.providerId !== undefined &&
+        conv.providerId === user.providerId &&
+        conv.ownerId !== undefined &&
+        conv.ownerId !== user.id
+
+    return isProviderSide ? message.from === 'them' : message.from === 'me'
+    }
+
+    const hasSavedDraft = computed(() =>
     Boolean(
       state.listingDraft.title.trim() ||
         state.listingDraft.description.trim() ||
@@ -744,49 +796,60 @@ export function useAppStore() {
   }
 
   function addAutomatedReply(conversationId: number, text: string) {
-    const conv = state.conversations.find((c) => c.id === conversationId)
-    if (!conv || conv.blocked || conv.thread.some((message) => message.automated)) return
+  const conv = state.conversations.find((c) => c.id === conversationId)
+  if (!conv || conv.blocked || conv.thread.some((message) => message.automated)) return
 
-    conv.thread.push({
-      id: Math.max(0, ...conv.thread.map((message) => message.id)) + 1,
-      from: 'them',
-      text,
-      time: currentTimeLabel(),
-      automated: true,
-    })
-    conv.preview = text
-    conv.time = 'Just now'
-    conv.unread = 0
-    state.conversations = [conv, ...state.conversations.filter((c) => c.id !== conv.id)]
-  }
+  const providerUser =
+    conv.providerId !== undefined
+      ? state.users.find((u) => u.providerId === conv.providerId)
+      : undefined
 
-  function sendMessage(conversationId: number, text: string) {
-    const cleaned = text.trim()
-    if (!cleaned) return
+  conv.thread.push({
+    id: Math.max(0, ...conv.thread.map((message) => message.id)) + 1,
+    from: 'them',
+    senderId: providerUser?.id,
+    text,
+    time: currentTimeLabel(),
+    automated: true,
+  })
+  // Keep conv.preview, conv.lastSenderId, and conv.unread pointing to Saul's real message
+  conv.time = 'Just now'
+}
 
-    const conv = state.conversations.find((c) => c.id === conversationId)
-    if (!conv || conv.blocked) return
+function sendMessage(conversationId: number, text: string) {
+  const cleaned = text.trim()
+  if (!cleaned) return
 
-    const nextMsgId = Math.max(0, ...conv.thread.map((m) => m.id)) + 1
-    conv.thread.push({
-      id: nextMsgId,
-      from: 'me',
-      text: cleaned,
-      time: currentTimeLabel(),
-    })
-    conv.preview = cleaned
-    conv.time = 'Just now'
-    conv.unread = 0
+  const conv = state.conversations.find((c) => c.id === conversationId)
+  const uid = currentUser.value?.id
+  if (!conv || conv.blocked) return
 
-    // Move updated conversation to top
-    state.conversations = [conv, ...state.conversations.filter((c) => c.id !== conv.id)]
-    showToast({ message: 'Message sent', type: 'success' })
-  }
+  const nextMsgId = Math.max(0, ...conv.thread.map((m) => m.id)) + 1
+  conv.thread.push({
+    id: nextMsgId,
+    from: 'me',
+    senderId: uid,
+    text: cleaned,
+    time: currentTimeLabel(),
+  })
+  conv.preview = cleaned
+  conv.time = 'Just now'
+  conv.unread = conv.lastSenderId === uid ? conv.unread + 1 : 1
+  conv.lastSenderId = uid
 
-  function markConversationRead(conversationId: number) {
-    const conv = state.conversations.find((c) => c.id === conversationId)
-    if (conv) conv.unread = 0
-  }
+  // Move updated conversation to top
+  state.conversations = [conv, ...state.conversations.filter((c) => c.id !== conv.id)]
+  showToast({ message: 'Message sent', type: 'success' })
+}
+
+function markConversationRead(conversationId: number) {
+  const conv = state.conversations.find((c) => c.id === conversationId)
+  const uid = currentUser.value?.id
+  if (!conv) return
+  // Only the recipient should clear the unread badge
+  if (conv.lastSenderId !== undefined && conv.lastSenderId === uid) return
+  conv.unread = 0
+}
 
   function toggleBlockConversation(conversationId: number) {
     const conv = state.conversations.find((c) => c.id === conversationId)
@@ -896,6 +959,10 @@ export function useAppStore() {
     submitReport,
     resetDemoData,
     setCurrentUserRole,
+    // Message helpers
+    getUnreadCountForUser,
+    getConversationPeer,
+    isOwnMessage,
     // UI Feedback
     showToast,
     dismissToast,
