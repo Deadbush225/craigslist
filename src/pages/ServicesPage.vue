@@ -685,7 +685,7 @@ function setActiveView(view: 'browse' | 'inquiries') {
       <div class="card-body p-5 sm:p-6 gap-2">
         <div>
           <h2 class="card-title">My service inquiries</h2>
-          <p class="text-sm text-gray-700">
+          <p class="text-sm text-base-content/80">
             Continue conversations and keep track of provider replies.
           </p>
         </div>
@@ -706,9 +706,9 @@ function setActiveView(view: 'browse' | 'inquiries') {
               <div class="min-w-0 flex-1">
                 <div class="flex items-center justify-between gap-2">
                   <strong class="truncate">{{ conversation.name }}</strong>
-                  <span class="text-xs text-gray-700 shrink-0">{{ conversation.time }}</span>
+                  <span class="text-xs text-base-content/80 shrink-0">{{ conversation.time }}</span>
                 </div>
-                <p class="mt-1 text-sm text-gray-700 truncate">{{ conversation.preview }}</p>
+                <p class="mt-1 text-sm text-base-content/80 truncate">{{ conversation.preview }}</p>
                 <span class="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary">
                   Open conversation
                   <span class="material-symbols-outlined text-[15px]">arrow_forward</span>
@@ -802,7 +802,7 @@ function setActiveView(view: 'browse' | 'inquiries') {
 
           <!-- Dual-Range Price Slider -->
           <fieldset class="fieldset shrink-0">
-            <legend class="fieldset-legend text-xs uppercase tracking-wide text-gray-700">
+            <legend class="fieldset-legend text-xs uppercase tracking-wide text-base-content/80">
               Price range (PHP)
             </legend>
             <div class="grid grid-cols-2 gap-2.5">
@@ -812,7 +812,7 @@ function setActiveView(view: 'browse' | 'inquiries') {
                 wrapper-class="w-full"
               >
                 <label class="form-control">
-                  <span class="label-text text-xs text-gray-700 mb-1 block">Minimum</span>
+                  <span class="label-text text-xs text-base-content/80 mb-1 block">Minimum</span>
                   <input
                     v-model.number="minimumPrice"
                     type="number"
@@ -830,7 +830,7 @@ function setActiveView(view: 'browse' | 'inquiries') {
                 wrapper-class="w-full"
               >
                 <label class="form-control">
-                  <span class="label-text text-xs text-gray-700 mb-1 block">Maximum</span>
+                  <span class="label-text text-xs text-base-content/80 mb-1 block">Maximum</span>
                   <input
                     v-model.number="maximumPrice"
                     type="number"
@@ -903,13 +903,13 @@ function setActiveView(view: 'browse' | 'inquiries') {
 
             <div
               v-if="priceScale.isSinglePoint"
-              class="flex justify-between text-xs text-gray-700"
+              class="flex justify-between text-xs text-base-content/80"
             >
               <span>₱{{ actualPriceBounds.min.toLocaleString() }}</span>
               <span>Single price point</span>
             </div>
 
-            <div v-else class="dual-range__scale text-xs text-gray-700">
+            <div v-else class="dual-range__scale text-xs text-base-content/80">
               <div
                 v-for="marker in scaleMarkers"
                 :key="marker.label"
@@ -925,7 +925,7 @@ function setActiveView(view: 'browse' | 'inquiries') {
 
           <!-- Trust & Availability -->
           <fieldset class="fieldset shrink-0">
-            <legend class="fieldset-legend text-xs uppercase tracking-wide text-gray-700">
+            <legend class="fieldset-legend text-xs uppercase tracking-wide text-base-content/80">
               Trust & availability
             </legend>
             <label class="label cursor-pointer justify-start gap-3 py-1">
@@ -955,7 +955,7 @@ function setActiveView(view: 'browse' | 'inquiries') {
           >
             <p
               id="credentials-filter-heading"
-              class="fieldset-legend text-xs uppercase tracking-wide text-gray-700 shrink-0"
+              class="fieldset-legend text-xs uppercase tracking-wide text-base-content/80 shrink-0"
             >
               Credentials
             </p>
@@ -1016,7 +1016,7 @@ function setActiveView(view: 'browse' | 'inquiries') {
               v-if="store.state.savedFilterPresets.length"
               class="space-y-1.5 border-t border-base-200 pt-3"
             >
-              <p class="text-xs font-semibold text-gray-700">Saved presets</p>
+              <p class="text-xs font-semibold text-base-content/80">Saved presets</p>
               <div class="max-h-32 overflow-y-auto space-y-1 pr-0.5">
                 <div
                   v-for="preset in store.state.savedFilterPresets"
@@ -1056,13 +1056,13 @@ function setActiveView(view: 'browse' | 'inquiries') {
               {{ filteredListings.length }}
               {{ filteredListings.length === 1 ? 'listing' : 'listings' }} found
             </p>
-            <p class="text-xs text-gray-700">
+            <p class="text-xs text-base-content/80">
               Showing active posts in {{ selectedLocation }}
             </p>
           </div>
 
           <div class="hidden lg:flex items-center gap-2">
-            <label for="desktop-sort" class="text-xs font-semibold text-gray-700 text-nowrap">Sort by</label>
+            <label for="desktop-sort" class="text-xs font-semibold text-base-content/80 text-nowrap">Sort by</label>
             <BaseSelect
             id="desktop-sort"
             v-model="sortBy"

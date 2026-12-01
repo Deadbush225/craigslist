@@ -431,7 +431,7 @@ onBeforeUnmount(cancelAutomatedReply)
     <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
       <div>
         <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Messages</h1>
-        <p class="text-sm mt-1 text-gray-700">
+        <p class="text-sm mt-1 text-base-content/80">
           Keep negotiations, schedules, and quotes in one safe place.
         </p>
       </div>
@@ -451,7 +451,7 @@ onBeforeUnmount(cancelAutomatedReply)
             <input
               v-model="inboxSearch"
               type="search"
-              class="grow"
+              class="grow placeholder:text-base-content/80"
               placeholder="Search chats or listings..."
               aria-label="Search conversations"
               data-shortcut-search
@@ -483,7 +483,7 @@ onBeforeUnmount(cancelAutomatedReply)
           </div>
 
           <!-- Thread List -->
-          <div v-if="filteredConversations.length === 0" class="py-8 text-center text-sm text-gray-700">
+          <div v-if="filteredConversations.length === 0" class="py-8 text-center text-sm text-base-content/80">
             No conversations match your filter.
           </div>
 
@@ -511,9 +511,9 @@ onBeforeUnmount(cancelAutomatedReply)
                 <div class="min-w-0 flex-1">
                     <div class="flex items-center justify-between gap-2">
                         <strong class="text-sm truncate">{{ store.getConversationPeer(conv).name }}</strong>
-                        <span class="text-[11px] text-gray-700 shrink-0">{{ conv.time }}</span>
+                        <span class="text-[11px] text-base-content/80 shrink-0">{{ conv.time }}</span>
                     </div>
-                    <p class="text-xs text-gray-700 truncate mt-0.5">
+                    <p class="text-xs text-base-content/80 truncate mt-0.5">
                         <span v-if="conv.blocked" class="text-error font-semibold">[Blocked] </span>
                         {{ conv.preview }}
                     </p>
@@ -555,7 +555,7 @@ onBeforeUnmount(cancelAutomatedReply)
                Blocked
              </span>
            </div>
-           <div class="flex items-center gap-1.5 text-xs text-gray-700">
+           <div class="flex items-center gap-1.5 text-xs text-base-content/80">
              <BaseTooltip
                :text="selectedConversation.online && !selectedConversation.blocked ? 'Active now' : 'Offline'"
                position="right"
@@ -592,7 +592,7 @@ onBeforeUnmount(cancelAutomatedReply)
               <button
                 type="button"
                 class="btn btn-ghost btn-xs gap-1"
-                :class="selectedConversation.blocked ? 'text-primary' : 'text-gray-700'"
+                :class="selectedConversation.blocked ? 'text-primary' : 'text-base-content/80'"
                 @click="handleToggleBlock"
               >
                 <span class="material-symbols-outlined text-[16px]">
@@ -619,7 +619,7 @@ onBeforeUnmount(cancelAutomatedReply)
           class="flex flex-wrap items-center justify-between gap-2 border-b border-base-200 bg-base-200/40 px-5 py-2.5 text-sm"
         >
           <div class="min-w-0">
-            <span class="text-[11px] font-bold uppercase tracking-wide text-gray-700 block">
+            <span class="text-[11px] font-bold uppercase tracking-wide text-base-content/80 block">
               {{ selectedConversation.category }}
               <template v-if="linkedListing"> · {{ linkedListing.location }}</template>
             </span>
@@ -674,11 +674,11 @@ onBeforeUnmount(cancelAutomatedReply)
           <div class="border-b border-base-300 bg-base-100 px-5 py-3.5 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
             <div>
-              <h3 class="text-xs font-bold uppercase tracking-wide text-gray-700 flex items-center gap-1.5">
+              <h3 class="text-xs font-bold uppercase tracking-wide text-base-content/80 flex items-center gap-1.5">
                 <span class="material-symbols-outlined text-success text-[16px]">shield</span>
                 Pre-Meetup Safety Checklist
               </h3>
-              <p class="text-xs text-gray-700">
+              <p class="text-xs text-base-content/80">
                 Tick these off before meeting {{ selectedPeer?.name }}.
               </p>
             </div>
@@ -686,7 +686,7 @@ onBeforeUnmount(cancelAutomatedReply)
               <button
                 v-if="checkedCount > 0"
                 type="button"
-                class="btn btn-ghost btn-xs text-gray-700"
+                class="btn btn-ghost btn-xs text-base-content/80"
                 @click="resetCurrentChecklist"
               >
                 Reset
@@ -724,8 +724,8 @@ onBeforeUnmount(cancelAutomatedReply)
                 class="text-xs leading-snug"
                 :class="
                   currentCheckedIds.includes(item.id)
-                    ? 'line-through text-gray-700'
-                    : 'text-gray-700'
+                    ? 'line-through text-base-content/80'
+                    : 'text-base-content/80'
                 "
               >
                 {{ item.label }}
@@ -768,7 +768,7 @@ onBeforeUnmount(cancelAutomatedReply)
          >
            <span
              v-if="message.automated"
-             class="chat-header mb-1 text-[11px] font-semibold text-gray-700"
+             class="chat-header mb-1 text-[11px] font-semibold text-base-content/80"
            >
              {{
                store.isOwnMessage(message, selectedConversation)
@@ -786,7 +786,7 @@ onBeforeUnmount(cancelAutomatedReply)
            >
              {{ message.text }}
            </div>
-           <time class="chat-footer text-[11px] text-gray-700 mt-0.5">{{ message.time }}</time>
+           <time class="chat-footer text-[11px] text-base-content/80 mt-0.5">{{ message.time }}</time>
          </div>
             <div
               v-if="providerTyping"
@@ -805,7 +805,7 @@ onBeforeUnmount(cancelAutomatedReply)
 
         <!-- Blocked Banner OR Composer -->
         <div v-if="selectedConversation.blocked" class="border-t border-base-300 p-4 text-center bg-base-100 space-y-2">
-          <p class="text-sm text-gray-700">
+          <p class="text-sm text-base-content/80">
             You blocked messages with <strong>{{ selectedConversation.name }}</strong>.
           </p>
           <BaseTooltip text="Unblock this user" position="top">
@@ -872,7 +872,7 @@ onBeforeUnmount(cancelAutomatedReply)
       <div class="modal-box max-w-xl space-y-4">
         <div>
           <h3 class="text-lg font-bold">Start a new inquiry</h3>
-          <p class="text-sm text-gray-700 mt-1">
+          <p class="text-sm text-base-content/80 mt-1">
             Select an active listing to open a direct conversation with the poster.
           </p>
         </div>

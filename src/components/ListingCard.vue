@@ -44,12 +44,12 @@ const statusPillStyle = computed<{ pill: string; dot: string }>(() => {
       }
     case 'draft':
       return {
-        pill: 'border-base-300/90 bg-base-100/95 text-gray-700',
+        pill: 'border-base-300/90 bg-base-100/95 text-base-content/80',
         dot: 'bg-base-content/45',
       }
     default:
       return {
-        pill: 'border-base-300/90 bg-base-100/95 text-gray-700',
+        pill: 'border-base-300/90 bg-base-100/95 text-base-content/80',
         dot: 'bg-base-content/40',
       }
   }
@@ -136,7 +136,7 @@ function handleMessage() {
     </figure>
 
     <div class="card-body flex-1 gap-2.5 p-4">
-      <div class="flex items-center justify-between gap-2 text-xs font-semibold text-gray-700">
+      <div class="flex items-center justify-between gap-2 text-xs font-semibold text-base-content/80">
         <span class="uppercase tracking-wide">{{ listing.category }}</span>
         <span class="inline-flex items-center gap-1 truncate">
           <span class="material-symbols-outlined text-[14px]">location_on</span>
@@ -153,7 +153,7 @@ function handleMessage() {
         </RouterLink>
       </h3>
 
-      <p class="text-sm text-gray-700 line-clamp-2">{{ listing.description }}</p>
+      <p class="text-sm text-base-content/80 line-clamp-2">{{ listing.description }}</p>
 
       <div class="flex flex-wrap items-center gap-2 pt-1 text-xs">
         <BaseTooltip
@@ -173,11 +173,11 @@ function handleMessage() {
         </BaseTooltip>
         <span
           v-if="listing.freeQuote"
-          class="inline-flex items-center rounded-full border border-base-300 bg-base-200/80 px-2.5 py-0.5 font-medium text-gray-700"
+          class="inline-flex items-center rounded-full border border-base-300 bg-base-200/80 px-2.5 py-0.5 font-medium text-base-content/80"
         >
           Free quote
         </span>
-        <span class="ml-auto text-gray-700">{{ relativeDate }}</span>
+        <span class="ml-auto text-base-content/80">{{ relativeDate }}</span>
       </div>
 
       <div class="mt-auto flex items-center justify-between gap-3 border-t border-base-200 pt-3">
@@ -186,7 +186,7 @@ function handleMessage() {
             star
           </span>
           <strong class="text-base-content">{{ listing.rating.toFixed(1) }}</strong>
-          <small class="text-gray-700">({{ listing.reviews }})</small>
+          <small class="text-base-content/80">({{ listing.reviews }})</small>
         </div>
 
         <div class="flex items-center gap-2">
