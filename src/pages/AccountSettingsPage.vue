@@ -45,7 +45,10 @@ const password = reactive({
   confirm: '',
 })
 
+const isChangingPassword = ref(false)
 const showPassword = ref(false)
+const passwordSubmitError = ref('')
+const passwordUpdatedJustNow = ref(false)
 const avatarError = ref('')
 
 function loadFromCurrentUser() {
@@ -60,9 +63,20 @@ function loadFromCurrentUser() {
   form.avatar = user.avatar
   form.notifications = { ...user.notifications }
   form.privacy = { ...user.privacy }
+}
+
+function resetPasswordEditor() {
   password.current = ''
   password.next = ''
   password.confirm = ''
+  showPassword.value = false
+  passwordSubmitError.value = ''
+  isChangingPassword.value = false
+}
+
+function openPasswordEditor() {
+  passwordSubmitError.value = ''
+  isChangingPassword.value = true
 }
 
 watch(
@@ -81,7 +95,14 @@ watch(
 
 loadFromCurrentUser()
 
-watch(() => store.state.currentUserId, loadFromCurrentUser)
+watch(
+  () => store.state.currentUserId,
+  () => {
+    loadFromCurrentUser()
+    resetPasswordEditor()
+    passwordUpdatedJustNow.value = false
+  },
+)
 
 const dirty = computed(() => {
   const user = store.currentUser.value
@@ -99,8 +120,7 @@ const dirty = computed(() => {
     form.notifications.listingAlerts !== user.notifications.listingAlerts ||
     form.notifications.safetyTips !== user.notifications.safetyTips ||
     form.privacy.showPhone !== user.privacy.showPhone ||
-    form.privacy.showApproximateLocation !== user.privacy.showApproximateLocation ||
-    Boolean(password.current || password.next || password.confirm)
+    form.privacy.showApproximateLocation !== user.privacy.showApproximateLocation
   )
 })
 
@@ -112,17 +132,30 @@ const validationErrors = computed(() => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
     errs.email = 'Enter a valid email address.'
   }
-  if (password.next || password.confirm) {https://github.com/Deadbush225/craigslist/pull/3/conflict?name=src%252Fstyle.css&ancestor_oid=15ce37edeebd57e2f74fc294aaa978c7a0e3dd8c&base_oid=ba30885c625011983aef376caafbe7a8bf9e3808&head_oid=7fbad5da3e13b00b43c4174f26f643f3b20a506f
-    if (password.next.length < 6) {
-      errs.password = 'New password must be at least 6 characters.'
-    } else if (password.next !== password.confirm) {
-      errs.password = 'New password and confirmation do not match.'
-    }
-  }
   return errs
 })
 
 const isValid = computed(() => Object.keys(validationErrors.value).length === 0)
+
+const requiresCurrentPassword = computed(() => Boolean(store.currentUser.value?.password))
+
+const passwordRules = computed(() => ({
+  minLength: password.next.length >= 6,
+  different: !requiresCurrentPassword.value || !password.current || password.next !== password.current,
+  matches: password.confirm.length > 0 && password.next === password.confirm,
+}))
+
+const hasUnsavedPassword = computed(
+  () => isChangingPassword.value && Boolean(password.current || password.next || password.confirm),
+)
+
+const canSubmitPassword = computed(
+  () =>
+    (!requiresCurrentPassword.value || password.current.length > 0) &&
+    passwordRules.value.minLength &&
+    passwordRules.value.different &&
+    passwordRules.value.matches,
+)
 
 function handleAvatarUpload(event: Event) {
   avatarError.value = ''
@@ -176,13 +209,21 @@ function saveChanges() {
     privacy: { ...form.privacy },
   })
   loadFromCurrentUser()
+}
 
-  if (password.next) {
-    password.current = ''
-    password.next = ''
-    password.confirm = ''
-    store.showToast({ message: 'Password updated for this demo session', type: 'success' })
+function submitPasswordChange() {
+  passwordSubmitError.value = ''
+  const user = store.currentUser.value
+  if (!user || !canSubmitPassword.value) return
+
+  if (user.password && password.current !== user.password) {
+    passwordSubmitError.value = 'Your current password is incorrect.'
+    return
   }
+
+  store.updateCurrentUser({ password: password.next })
+  passwordUpdatedJustNow.value = true
+  resetPasswordEditor()
 }
 
 async function discardChanges() {
@@ -215,7 +256,7 @@ async function handleSignOut() {
 }
 
 onBeforeRouteLeave(async () => {
-  if (!dirty.value || !store.isAuthenticated.value) return true
+  if ((!dirty.value && !hasUnsavedPassword.value) || !store.isAuthenticated.value) return true
   return await store.askConfirm({
     title: 'Unsaved settings',
     message: 'You have unsaved changes in Account Settings. Leave without saving?',
@@ -241,7 +282,7 @@ onBeforeRouteLeave(async () => {
       </RouterLink>
     </EmptyState>
 
-    <form v-else class="space-y-6" novalidate @submit.prevent="saveChanges">
+    <div v-else class="space-y-6">
       <header>
         <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight">Account settings</h1>
         <p class="mt-1 text-sm text-base-content/65">
@@ -249,336 +290,472 @@ onBeforeRouteLeave(async () => {
         </p>
       </header>
 
-      <!-- Profile Section -->
-      <section class="card bg-base-100 border border-base-300 shadow-sm">
-        <div class="card-body p-5 sm:p-7 gap-5">
-          <h2 class="card-title text-lg">Profile information</h2>
+      <form
+        id="profile-settings-form"
+        class="space-y-6"
+        autocomplete="off"
+        novalidate
+        @submit.prevent="saveChanges"
+      >
+        <!-- Profile Section -->
+        <section class="card bg-base-100 border border-base-300 shadow-sm">
+          <div class="card-body p-5 sm:p-7 gap-5">
+            <h2 class="card-title text-lg">Profile information</h2>
 
-          <div class="grid grid-cols-1 md:grid-cols-[160px_minmax(0,1fr)] gap-6">
-            <div class="flex flex-col items-center gap-3">
-              <div class="avatar">
-                <div class="w-28 rounded-full ring ring-base-300 ring-offset-2 ring-offset-base-100">
-                  <Transition name="fade-scale" mode="out-in">
-                    <img :key="form.avatar" :src="form.avatar" :alt="form.name" />
-                  </Transition>
+            <div class="grid grid-cols-1 md:grid-cols-[160px_minmax(0,1fr)] gap-6">
+              <div class="flex flex-col items-center gap-3">
+                <div class="avatar">
+                  <div class="w-28 rounded-full ring ring-base-300 ring-offset-2 ring-offset-base-100">
+                    <Transition name="fade-scale" mode="out-in">
+                      <img :key="form.avatar" :src="form.avatar" :alt="form.name" />
+                    </Transition>
+                  </div>
                 </div>
+                <label class="btn btn-outline btn-xs gap-1 cursor-pointer">
+                  <span class="material-symbols-outlined text-[16px]">upload</span>
+                  Change photo
+                  <input type="file" accept="image/*" class="hidden" @change="handleAvatarUpload" />
+                </label>
+                <p v-if="avatarError" class="text-xs text-error text-center">{{ avatarError }}</p>
+                <p v-else class="text-[11px] text-base-content/50 text-center">JPG, PNG, or WebP</p>
               </div>
-              <label class="btn btn-outline btn-xs gap-1 cursor-pointer">
-                <span class="material-symbols-outlined text-[16px]">upload</span>
-                Change photo
-                <input type="file" accept="image/*" class="hidden" @change="handleAvatarUpload" />
-              </label>
-              <p v-if="avatarError" class="text-xs text-error text-center">{{ avatarError }}</p>
-              <p v-else class="text-[11px] text-base-content/50 text-center">JPG, PNG, or WebP</p>
-            </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <fieldset class="fieldset">
-                <legend class="fieldset-legend">Full name <span class="text-error">*</span></legend>
-                <input
-                  v-model="form.name"
-                  type="text"
-                  class="input input-bordered w-full"
-                  :class="{ 'input-error': validationErrors.name }"
-                />
-                <Transition name="fade-scale">
-                  <span v-if="validationErrors.name" class="text-xs text-error pt-1">
-                    {{ validationErrors.name }}
-                  </span>
-                </Transition>
-              </fieldset>
-
-              <fieldset class="fieldset">
-                <legend class="fieldset-legend">Primary city</legend>
-                <BaseSelect
-                v-model="form.city"
-                :options="selectableCities"
-                menu-title="Metro Manila area"
-                icon="location_on"
-                class="w-full"
-                />
-              </fieldset>
-
-              <fieldset class="fieldset">
-                <legend class="fieldset-legend">Email address <span class="text-error">*</span></legend>
-                <input
-                  v-model="form.email"
-                  type="email"
-                  class="input input-bordered w-full"
-                  :class="{ 'input-error': validationErrors.email }"
-                />
-                <Transition name="fade-scale">
-                  <span v-if="validationErrors.email" class="text-xs text-error pt-1">
-                    {{ validationErrors.email }}
-                  </span>
-                </Transition>
-              </fieldset>
-
-              <fieldset class="fieldset">
-                <legend class="fieldset-legend">Mobile number</legend>
-                <input v-model="form.phone" type="tel" class="input input-bordered w-full" />
-              </fieldset>
-
-              <fieldset class="fieldset sm:col-span-2">
-                <legend class="fieldset-legend">About you</legend>
-                <textarea
-                  v-model="form.bio"
-                  rows="3"
-                  maxlength="240"
-                  class="textarea textarea-bordered w-full"
-                ></textarea>
-                <div class="text-right text-xs text-base-content/50 pt-1">
-                  {{ form.bio.length }} / 240
-                </div>
-              </fieldset>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Notifications & Privacy -->
-      <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div class="card bg-base-100 border border-base-300 shadow-sm">
-          <div class="card-body p-5 sm:p-6 gap-2">
-            <h2 class="card-title text-lg">Notifications</h2>
-            <div class="divide-y divide-base-200">
-              <BaseTooltip text="Controls alerts when messages arrive" position="left" wrapper-class="w-full">
-                <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
-                  <span>
-                    <strong class="text-sm">Direct messages</strong>
-                    <small class="block text-xs text-base-content/60">Alerts when buyers or providers reply</small>
-                  </span>
-                  <input v-model="form.notifications.messages" type="checkbox" class="toggle toggle-primary toggle-sm" />
-                </label>
-              </BaseTooltip>
-              <BaseTooltip text="Controls notifications about listing activity" position="left" wrapper-class="w-full">
-                <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
-                  <span>
-                    <strong class="text-sm">Listing activity</strong>
-                    <small class="block text-xs text-base-content/60">Saves, views, and expiration reminders</small>
-                  </span>
-                  <input v-model="form.notifications.listingAlerts" type="checkbox" class="toggle toggle-primary toggle-sm" />
-                </label>
-              </BaseTooltip>
-              <BaseTooltip text="Controls safety reminders inside new chats" position="left" wrapper-class="w-full">
-                <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
-                  <span>
-                    <strong class="text-sm">Safety reminders</strong>
-                    <small class="block text-xs text-base-content/60">Show anti-scam tips inside new chats</small>
-                  </span>
-                  <input v-model="form.notifications.safetyTips" type="checkbox" class="toggle toggle-primary toggle-sm" />
-                </label>
-              </BaseTooltip>
-            </div>
-          </div>
-        </div>
-
-        <div class="card bg-base-100 border border-base-300 shadow-sm">
-          <div class="card-body p-5 sm:p-6 gap-2">
-            <h2 class="card-title text-lg">Privacy & contact safety</h2>
-            <div class="divide-y divide-base-200">
-              <BaseTooltip text="Makes your phone number visible on your profile" position="left" wrapper-class="w-full">
-                <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
-                  <span>
-                    <strong class="text-sm">Show mobile number publicly</strong>
-                    <small class="block text-xs text-base-content/60">Off by default to reduce spam calls</small>
-                  </span>
-                  <input v-model="form.privacy.showPhone" type="checkbox" class="toggle toggle-primary toggle-sm" />
-                </label>
-              </BaseTooltip>
-              <BaseTooltip text="Shows your city instead of your exact street address" position="left" wrapper-class="w-full">
-                <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
-                  <span>
-                    <strong class="text-sm">Show approximate city only</strong>
-                    <small class="block text-xs text-base-content/60">Hides your exact street until meetup</small>
-                  </span>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <fieldset class="fieldset">
+                  <legend class="fieldset-legend">Full name <span class="text-error">*</span></legend>
                   <input
-                    v-model="form.privacy.showApproximateLocation"
-                    type="checkbox"
-                    class="toggle toggle-primary toggle-sm"
+                    v-model="form.name"
+                    type="text"
+                    class="input input-bordered w-full"
+                    :class="{ 'input-error': validationErrors.name }"
                   />
-                </label>
-              </BaseTooltip>
+                  <Transition name="fade-scale">
+                    <span v-if="validationErrors.name" class="text-xs text-error pt-1">
+                      {{ validationErrors.name }}
+                    </span>
+                  </Transition>
+                </fieldset>
+
+                <fieldset class="fieldset">
+                  <legend class="fieldset-legend">Primary city</legend>
+                  <BaseSelect
+                    v-model="form.city"
+                    :options="selectableCities"
+                    menu-title="Metro Manila area"
+                    icon="location_on"
+                    class="w-full"
+                  />
+                </fieldset>
+
+                <fieldset class="fieldset">
+                  <legend class="fieldset-legend">Email address <span class="text-error">*</span></legend>
+                  <input
+                    v-model="form.email"
+                    name="profile-contact-email"
+                    type="email"
+                    autocomplete="off"
+                    class="input input-bordered w-full"
+                    :class="{ 'input-error': validationErrors.email }"
+                  />
+                  <Transition name="fade-scale">
+                    <span v-if="validationErrors.email" class="text-xs text-error pt-1">
+                      {{ validationErrors.email }}
+                    </span>
+                  </Transition>
+                </fieldset>
+
+                <fieldset class="fieldset">
+                  <legend class="fieldset-legend">Mobile number</legend>
+                  <input v-model="form.phone" type="tel" class="input input-bordered w-full" />
+                </fieldset>
+
+                <fieldset class="fieldset sm:col-span-2">
+                  <legend class="fieldset-legend">About you</legend>
+                  <textarea
+                    v-model="form.bio"
+                    rows="3"
+                    maxlength="240"
+                    class="textarea textarea-bordered w-full"
+                  ></textarea>
+                  <div class="text-right text-xs text-base-content/50 pt-1">
+                    {{ form.bio.length }} / 240
+                  </div>
+                </fieldset>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <!-- Account Mode / View Switcher -->
-      <section class="card bg-base-100 border border-base-300 shadow-sm">
-        <div class="card-body p-5 sm:p-7 gap-4">
-          <div class="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <h2 class="card-title text-lg">Account type &amp; view</h2>
-              <p class="text-xs text-base-content/60">
-                Choose how your dashboard, navigation, and posting tools are tailored. You can switch anytime.
-              </p>
+        <!-- Notifications & Privacy -->
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="card bg-base-100 border border-base-300 shadow-sm">
+            <div class="card-body p-5 sm:p-6 gap-2">
+              <h2 class="card-title text-lg">Notifications</h2>
+              <div class="divide-y divide-base-200">
+                <BaseTooltip text="Controls alerts when messages arrive" position="left" wrapper-class="w-full">
+                  <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
+                    <span>
+                      <strong class="text-sm">Direct messages</strong>
+                      <small class="block text-xs text-base-content/60">Alerts when buyers or providers reply</small>
+                    </span>
+                    <input v-model="form.notifications.messages" type="checkbox" class="toggle toggle-primary toggle-sm" />
+                  </label>
+                </BaseTooltip>
+                <BaseTooltip text="Controls notifications about listing activity" position="left" wrapper-class="w-full">
+                  <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
+                    <span>
+                      <strong class="text-sm">Listing activity</strong>
+                      <small class="block text-xs text-base-content/60">Saves, views, and expiration reminders</small>
+                    </span>
+                    <input v-model="form.notifications.listingAlerts" type="checkbox" class="toggle toggle-primary toggle-sm" />
+                  </label>
+                </BaseTooltip>
+                <BaseTooltip text="Controls safety reminders inside new chats" position="left" wrapper-class="w-full">
+                  <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
+                    <span>
+                      <strong class="text-sm">Safety reminders</strong>
+                      <small class="block text-xs text-base-content/60">Show anti-scam tips inside new chats</small>
+                    </span>
+                    <input v-model="form.notifications.safetyTips" type="checkbox" class="toggle toggle-primary toggle-sm" />
+                  </label>
+                </BaseTooltip>
+              </div>
             </div>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Account type">
-            <label
-              class="flex items-start gap-3.5 rounded-box border p-4 cursor-pointer transition-colors"
-              :class="
-                form.role === 'buyer'
-                  ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
-                  : 'border-base-300 bg-base-100 hover:border-base-content/25'
-              "
-            >
-              <input
-                v-model="form.role"
-                type="radio"
-                name="account-role"
-                value="buyer"
-                class="radio radio-primary radio-sm mt-0.5"
-              />
-              <div class="min-w-0 space-y-1">
-                <div class="flex items-center gap-1.5 font-bold text-sm">
-                  <span class="material-symbols-outlined text-[18px] text-primary">shopping_bag</span>
-                  <span>Buyer view</span>
-                </div>
-                <p class="text-xs text-base-content/65 leading-relaxed">
-                  Focused on browsing listings, saving favorites, and messaging sellers or service pros.
+          <div class="card bg-base-100 border border-base-300 shadow-sm">
+            <div class="card-body p-5 sm:p-6 gap-2">
+              <h2 class="card-title text-lg">Privacy &amp; contact safety</h2>
+              <div class="divide-y divide-base-200">
+                <BaseTooltip text="Makes your phone number visible on your profile" position="left" wrapper-class="w-full">
+                  <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
+                    <span>
+                      <strong class="text-sm">Show mobile number publicly</strong>
+                      <small class="block text-xs text-base-content/60">Off by default to reduce spam calls</small>
+                    </span>
+                    <input v-model="form.privacy.showPhone" type="checkbox" class="toggle toggle-primary toggle-sm" />
+                  </label>
+                </BaseTooltip>
+                <BaseTooltip text="Shows your city instead of your exact street address" position="left" wrapper-class="w-full">
+                  <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
+                    <span>
+                      <strong class="text-sm">Show approximate city only</strong>
+                      <small class="block text-xs text-base-content/60">Hides your exact street until meetup</small>
+                    </span>
+                    <input
+                      v-model="form.privacy.showApproximateLocation"
+                      type="checkbox"
+                      class="toggle toggle-primary toggle-sm"
+                    />
+                  </label>
+                </BaseTooltip>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Account Mode / View Switcher -->
+        <section class="card bg-base-100 border border-base-300 shadow-sm">
+          <div class="card-body p-5 sm:p-7 gap-4">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 class="card-title text-lg">Account type &amp; view</h2>
+                <p class="text-xs text-base-content/60">
+                  Choose how your dashboard, navigation, and posting tools are tailored. You can switch anytime.
                 </p>
               </div>
-            </label>
+            </div>
 
-            <label
-              class="flex items-start gap-3.5 rounded-box border p-4 cursor-pointer transition-colors"
-              :class="
-                form.role === 'provider'
-                  ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
-                  : 'border-base-300 bg-base-100 hover:border-base-content/25'
-              "
-            >
-              <input
-                v-model="form.role"
-                type="radio"
-                name="account-role"
-                value="provider"
-                class="radio radio-primary radio-sm mt-0.5"
-              />
-              <div class="min-w-0 space-y-1">
-                <div class="flex items-center gap-1.5 font-bold text-sm">
-                  <span class="material-symbols-outlined text-[18px] text-primary">storefront</span>
-                  <span>Provider view</span>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Account type">
+              <label
+                class="flex items-start gap-3.5 rounded-box border p-4 cursor-pointer transition-colors"
+                :class="
+                  form.role === 'buyer'
+                    ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
+                    : 'border-base-300 bg-base-100 hover:border-base-content/25'
+                "
+              >
+                <input
+                  v-model="form.role"
+                  type="radio"
+                  name="account-role"
+                  value="buyer"
+                  class="radio radio-primary radio-sm mt-0.5"
+                />
+                <div class="min-w-0 space-y-1">
+                  <div class="flex items-center gap-1.5 font-bold text-sm">
+                    <span class="material-symbols-outlined text-[18px] text-primary">shopping_bag</span>
+                    <span>Buyer view</span>
+                  </div>
+                  <p class="text-xs text-base-content/65 leading-relaxed">
+                    Focused on browsing listings, saving favorites, and messaging sellers or service pros.
+                  </p>
                 </div>
-                <p class="text-xs text-base-content/65 leading-relaxed">
+              </label>
+
+              <label
+                class="flex items-start gap-3.5 rounded-box border p-4 cursor-pointer transition-colors"
+                :class="
+                  form.role === 'provider'
+                    ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
+                    : 'border-base-300 bg-base-100 hover:border-base-content/25'
+                "
+              >
+                <input
+                  v-model="form.role"
+                  type="radio"
+                  name="account-role"
+                  value="provider"
+                  class="radio radio-primary radio-sm mt-0.5"
+                />
+                <div class="min-w-0 space-y-1">
+                  <div class="flex items-center gap-1.5 font-bold text-sm">
+                    <span class="material-symbols-outlined text-[18px] text-primary">storefront</span>
+                    <span>Provider view</span>
+                  </div>
+                  <p class="text-xs text-base-content/65 leading-relaxed">
                     Access features for posting listings, managing inquiries, and tracking analytics.
-                </p>
-              </div>
-            </label>
+                  </p>
+                </div>
+              </label>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </form>
 
-      <!-- Accessibility -->
+      <!-- Accessibility (applies immediately) -->
       <section class="card bg-base-100 border border-base-300 shadow-sm">
         <div class="card-body p-5 sm:p-6 gap-2">
-          <div>
-            <h2 class="card-title text-lg">Accessibility</h2>
-            <p class="text-xs text-base-content/60">
-              Changes apply immediately across the site and are saved in this browser.
-            </p>
-          </div>
+          <h2 class="card-title text-lg">Accessibility</h2>
           <div class="divide-y divide-base-200">
-            <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
-              <span>
-                <strong class="text-sm">High-contrast mode</strong>
-                <small class="block text-xs text-base-content/60">
-                  Increases text, border, and focus ring contrast
-                </small>
-              </span>
-              <input
-                type="checkbox"
-                role="switch"
-                class="toggle toggle-primary toggle-sm"
-                aria-label="Toggle high-contrast mode"
-                :aria-checked="store.state.accessibility.highContrast"
-                :checked="store.state.accessibility.highContrast"
-                @change="store.toggleHighContrast()"
-              />
-            </label>
-            <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
-              <span>
-                <strong class="text-sm">OpenDyslexic font</strong>
-                <small class="block text-xs text-base-content/60">
-                  Uses the OpenDyslexic typeface with wider letter spacing
-                </small>
-              </span>
-              <input
-                type="checkbox"
-                role="switch"
-                class="toggle toggle-primary toggle-sm"
-                aria-label="Toggle OpenDyslexic font"
-                :aria-checked="store.state.accessibility.dyslexicFont"
-                :checked="store.state.accessibility.dyslexicFont"
-                @change="store.toggleDyslexicFont()"
-              />
-            </label>
+            <BaseTooltip
+              text="Increases contrast for text, borders, and focus rings across the site"
+              position="left"
+              wrapper-class="w-full"
+            >
+              <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
+                <span>
+                  <strong class="text-sm">High-contrast mode</strong>
+                  <small class="block text-xs text-base-content/60">
+                    Increases text, border, and focus ring contrast
+                  </small>
+                </span>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  class="toggle toggle-primary toggle-sm"
+                  aria-label="Toggle high-contrast mode"
+                  :aria-checked="store.state.accessibility.highContrast"
+                  :checked="store.state.accessibility.highContrast"
+                  @change="store.toggleHighContrast()"
+                />
+              </label>
+            </BaseTooltip>
+
+            <BaseTooltip
+              text="Switches the site typeface to OpenDyslexic for easier reading"
+              position="left"
+              wrapper-class="w-full"
+            >
+              <label class="flex items-center justify-between gap-4 py-3 cursor-pointer">
+                <span>
+                  <strong class="text-sm">OpenDyslexic font</strong>
+                  <small class="block text-xs text-base-content/60">
+                    Uses the OpenDyslexic typeface with wider letter spacing
+                  </small>
+                </span>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  class="toggle toggle-primary toggle-sm"
+                  aria-label="Toggle OpenDyslexic font"
+                  :aria-checked="store.state.accessibility.dyslexicFont"
+                  :checked="store.state.accessibility.dyslexicFont"
+                  @change="store.toggleDyslexicFont()"
+                />
+              </label>
+            </BaseTooltip>
           </div>
         </div>
       </section>
 
-      <!-- Password & Security -->
+      <!-- Password & Security (isolated from profile form) -->
       <section class="card bg-base-100 border border-base-300 shadow-sm">
-        <div class="card-body p-5 sm:p-7 gap-4">
-          <div>
-            <h2 class="card-title text-lg">Password & session</h2>
-            <p class="text-xs text-base-content/60">Leave thisblank to keep your current password.</p>
-          </div>
+        <div class="card-body p-5 sm:p-6 gap-2">
+          <h2 class="card-title text-lg">Password &amp; session</h2>
 
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <fieldset class="fieldset">
-              <legend class="fieldset-legend">Current password</legend>
-              <input
-                v-model="password.current"
-                :type="showPassword ? 'text' : 'password'"
-                class="input input-bordered w-full"
-              />
-            </fieldset>
-            <fieldset class="fieldset">
-              <legend class="fieldset-legend">New password</legend>
-              <input
-                v-model="password.next"
-                :type="showPassword ? 'text' : 'password'"
-                class="input input-bordered w-full"
-                :class="{ 'input-error': validationErrors.password }"
-              />
-            </fieldset>
-            <fieldset class="fieldset">
-              <legend class="fieldset-legend">Confirm new password</legend>
-              <input
-                v-model="password.confirm"
-                :type="showPassword ? 'text' : 'password'"
-                class="input input-bordered w-full"
-                :class="{ 'input-error': validationErrors.password }"
-              />
-            </fieldset>
-          </div>
+          <div class="divide-y divide-base-200">
+            <!-- Row 1: Password summary + Progressive Disclosure editor -->
+            <div class="py-3 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-4">
+                <span>
+                  <strong class="text-sm">Password</strong>
+                  <small
+                    v-if="passwordUpdatedJustNow"
+                    class="flex items-center gap-1 text-xs font-medium text-success"
+                  >
+                    <span class="material-symbols-outlined text-[15px]">check_circle</span>
+                    Updated just now for this browser session
+                  </small>
+                  <small v-else class="block text-xs text-base-content/60">
+                    •••••••••••• · Keep your account protected with a strong password
+                  </small>
+                </span>
 
-          <Transition name="fade-scale">
-            <p v-if="validationErrors.password" class="text-xs text-error font-medium">
-              {{ validationErrors.password }}
-            </p>
-          </Transition>
+                <button
+                  v-if="!isChangingPassword"
+                  type="button"
+                  class="btn btn-outline btn-sm gap-1.5"
+                  @click="openPasswordEditor"
+                >
+                  <span class="material-symbols-outlined text-[17px]">key</span>
+                  Change password
+                </button>
+                <button
+                  v-else
+                  type="button"
+                  class="btn btn-ghost btn-sm"
+                  @click="resetPasswordEditor"
+                >
+                  Cancel
+                </button>
+              </div>
 
-          <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <label class="label cursor-pointer gap-2 p-0">
-              <input v-model="showPassword" type="checkbox" class="checkbox checkbox-xs" />
-              <span class="label-text text-xs">Show passwords</span>
-            </label>
+              <Transition name="fade-scale">
+                <form
+                  v-if="isChangingPassword"
+                  class="rounded-box border border-base-300 bg-base-200/40 p-4 sm:p-5 space-y-4"
+                  autocomplete="off"
+                  novalidate
+                  @submit.prevent="submitPasswordChange"
+                >
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <fieldset v-if="requiresCurrentPassword" class="fieldset">
+                      <legend class="fieldset-legend">Current password</legend>
+                      <input
+                        v-model="password.current"
+                        name="current-pass"
+                        :type="showPassword ? 'text' : 'password'"
+                        autocomplete="current-password"
+                        class="input input-bordered w-full bg-base-100"
+                        :class="{ 'input-error': Boolean(passwordSubmitError) }"
+                        @input="passwordSubmitError = ''"
+                      />
+                    </fieldset>
 
-            <button type="button" class="btn btn-outline btn-error btn-xs gap-1" @click="handleSignOut">
-              <span class="material-symbols-outlined text-[16px]">logout</span>
-              Sign out
-            </button>
+                    <fieldset class="fieldset">
+                      <legend class="fieldset-legend">New password</legend>
+                      <input
+                        v-model="password.next"
+                        name="new-pass"
+                        :type="showPassword ? 'text' : 'password'"
+                        autocomplete="new-password"
+                        class="input input-bordered w-full bg-base-100"
+                      />
+                    </fieldset>
+
+                    <fieldset class="fieldset">
+                      <legend class="fieldset-legend">Confirm new password</legend>
+                      <input
+                        v-model="password.confirm"
+                        name="confirm-pass"
+                        :type="showPassword ? 'text' : 'password'"
+                        autocomplete="new-password"
+                        class="input input-bordered w-full bg-base-100"
+                        :class="{
+                          'input-error': password.confirm.length > 0 && !passwordRules.matches,
+                        }"
+                      />
+                    </fieldset>
+                  </div>
+
+                  <ul class="flex flex-wrap gap-x-5 gap-y-1.5 text-xs">
+                    <li
+                      class="flex items-center gap-1.5 transition-colors"
+                      :class="passwordRules.minLength ? 'text-success font-medium' : 'text-base-content/60'"
+                    >
+                      <span class="material-symbols-outlined text-[16px]">
+                        {{ passwordRules.minLength ? 'check_circle' : 'radio_button_unchecked' }}
+                      </span>
+                      At least 6 characters
+                    </li>
+                    <li
+                      v-if="requiresCurrentPassword"
+                      class="flex items-center gap-1.5 transition-colors"
+                      :class="
+                        password.next.length > 0 && passwordRules.different
+                          ? 'text-success font-medium'
+                          : 'text-base-content/60'
+                      "
+                    >
+                      <span class="material-symbols-outlined text-[16px]">
+                        {{
+                          password.next.length > 0 && passwordRules.different
+                            ? 'check_circle'
+                            : 'radio_button_unchecked'
+                        }}
+                      </span>
+                      Different from current password
+                    </li>
+                    <li
+                      class="flex items-center gap-1.5 transition-colors"
+                      :class="passwordRules.matches ? 'text-success font-medium' : 'text-base-content/60'"
+                    >
+                      <span class="material-symbols-outlined text-[16px]">
+                        {{ passwordRules.matches ? 'check_circle' : 'radio_button_unchecked' }}
+                      </span>
+                      Passwords match
+                    </li>
+                  </ul>
+
+                  <Transition name="fade-scale">
+                    <p v-if="passwordSubmitError" class="text-xs text-error font-medium">
+                      {{ passwordSubmitError }}
+                    </p>
+                  </Transition>
+
+                  <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <label class="label cursor-pointer gap-2 p-0">
+                      <input v-model="showPassword" type="checkbox" class="checkbox checkbox-xs" />
+                      <span class="label-text text-xs">Show passwords</span>
+                    </label>
+
+                    <div class="flex items-center gap-2 ml-auto">
+                      <button type="button" class="btn btn-ghost btn-sm" @click="resetPasswordEditor">
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        class="btn btn-primary btn-sm gap-1.5"
+                        :disabled="!canSubmitPassword"
+                      >
+                        <span class="material-symbols-outlined text-[17px]">lock_reset</span>
+                        Update password
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              </Transition>
+            </div>
+
+            <!-- Row 2: Active session & Sign out -->
+            <div class="flex flex-wrap items-center justify-between gap-4 py-3">
+              <span>
+                <strong class="text-sm">Active session</strong>
+                <small class="block text-xs text-base-content/60">
+                  Signed in on this browser · Saved items and drafts stay stored locally
+                </small>
+              </span>
+              <button type="button" class="btn btn-outline btn-error btn-sm gap-1.5" @click="handleSignOut">
+                <span class="material-symbols-outlined text-[17px]">logout</span>
+                Sign out
+              </button>
+            </div>
           </div>
         </div>
       </section>
 
-      <!-- Always-Visible Sticky Save Bar -->
-      <!-- Sticky Save Bar (Visible Only When Unsaved Changes Exist) -->
+      <!-- Sticky Save Bar (Visible Only When Unsaved Profile Changes Exist) -->
       <Transition name="save-bar">
         <div v-if="dirty" class="sticky bottom-4 z-20 pt-2">
           <div
@@ -592,7 +769,11 @@ onBeforeRouteLeave(async () => {
               <button type="button" class="btn btn-ghost btn-sm" @click="discardChanges">
                 Discard
               </button>
-              <button type="submit" class="btn btn-primary btn-sm gap-1.5">
+              <button
+                type="submit"
+                form="profile-settings-form"
+                class="btn btn-primary btn-sm gap-1.5"
+              >
                 <span class="material-symbols-outlined text-[18px]">save</span>
                 Save Changes
               </button>
@@ -600,7 +781,7 @@ onBeforeRouteLeave(async () => {
           </div>
         </div>
       </Transition>
-    </form>
+    </div>
   </div>
 </template>
 
